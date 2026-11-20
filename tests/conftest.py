@@ -1,0 +1,123 @@
+"""Shared pytest configuration for the 0001 scoring-method test suite.
+
+- Registers the markers `model`, `data`, `synthetic` (no pyproject edit needed).
+- Skips marked tests when the git-ignored files they need are absent.
+- Blocks outbound network connections in every test (tests must be offline).
+
+Owned by qa-reviewer. Builders must not edit anything under tests/.
+"""
+
+from __future__ import annotations
+
+import os
+import socket
+from pathlib import Path
+
+import pytest
+
+TESTS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = TESTS_DIR.parent
+
+HEAD_DIRNAME = "typhoon-whisper-medium-ctc"
+ENCODER_DIRNAME = "typhoon-whisper-medium"
+
+
+def _find_upwards(relative: str) -> Path | None:
+    """Return the first ancestor of the repo root that contains `relative`.
+
+    Agent worktrees live inside the main checkout (.claude/worktrees/<id>), and
+    models/ and data/ live only in the main checkout, so we search upwards.
+    """
+    for base in (REPO_ROOT, *REPO_ROOT.parents):
+        candidate = base / relative
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def models_dir() -> Path | None:
+    env = os.environ.get("MASKED_ASR_MODELS_DIR")
+    if env:
+        p = Path(env)
+        return p if p.is_dir() else None
+    found = _find_upwards(f"models/{HEAD_DIRNAME}/ctc_vocab.json")
+    return found.parent.parent if found else None
+
+
+def data_dir() -> Path | None:
+    env = os.environ.get("MASKED_ASR_DATA_DIR")
+    if env:
+        p = Path(env)
+        return p if p.is_dir() else None
+    found = _find_upwards("data/raw")
+    return found.parent if found else None
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line(
+        "markers", "model: needs the local model files under models/ (skipped if absent)"
+    )
+    config.addinivalue_line(
+        "markers", "data: needs the local datasets under data/raw/ (skipped if absent)"
+    )
+    config.addinivalue_line(
+        "markers",
+        "synthetic: needs the local TTS fixtures under data/synthetic/ (skipped if absent)",
+    )
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    mdir = models_dir()
+    ddir = data_dir()
+    have_synth = ddir is not None and (ddir / "synthetic").is_dir()
+    skip_model = pytest.mark.skip(reason="models/ not found (set MASKED_ASR_MODELS_DIR)")
+    skip_data = pytest.mark.skip(reason="data/raw/ not found (set MASKED_ASR_DATA_DIR)")
+    skip_synth = pytest.mark.skip(reason="data/synthetic/ not found")
+    for item in items:
+        if "model" in item.keywords and mdir is None:
+            item.add_marker(skip_model)
+        if "data" in item.keywords and ddir is None:
+            item.add_marker(skip_data)
+        if "synthetic" in item.keywords and not have_synth:
+            item.add_marker(skip_synth)
+
+
+# --------------------------------------------------------------------------
+# Offline guard: any attempt to open an internet socket fails the test.
+# --------------------------------------------------------------------------
+class NetworkBlocked(RuntimeError):
+    pass
+
+
+@pytest.fixture(autouse=True)
+def _block_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    real_connect = socket.socket.connect
+
+    def guarded_connect(self: socket.socket, address, *args, **kwargs):  # type: ignore[no-untyped-def]
+        if self.family in (socket.AF_INET, socket.AF_INET6):
+            raise NetworkBlocked(f"network access attempted in a test: {address!r}")
+        return real_connect(self, address, *args, **kwargs)
+
+    def guarded_create_connection(address, *args, **kwargs):  # type: ignore[no-untyped-def]
+        raise NetworkBlocked(f"network access attempted in a test: {address!r}")
+
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    monkeypatch.setattr(socket, "create_connection", guarded_create_connection)
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("TRANSFORMERS_OFFLINE", "1")
+
+
+@pytest.fixture
+def models_path() -> Path:
+    p = models_dir()
+    if p is None:
+        pytest.skip("models/ not found")
+    return p
+
+
+@pytest.fixture
+def data_path() -> Path:
+    p = data_dir()
+    if p is None:
+        pytest.skip("data/ not found")
+    return p
