@@ -1,0 +1,9 @@
+# Copy to config.yaml and fill in real values. Never commit config.yaml.
+# Keep secrets here, or reference them from .env.
+
+huggingface:
+  token: your-hf-token-here
+  model_id: your-asr-model-id-here
+
+logging:
+  level: INFO

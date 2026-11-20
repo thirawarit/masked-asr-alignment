@@ -1,0 +1,16 @@
+# ASR + alignment core
+torch
+torchaudio
+transformers
+
+# Audio + data
+soundfile
+librosa
+numpy
+pandas
+
+# Thai text
+pythainlp
+
+manim
+# khammoon: added separately (pinned) via add-opensource-segmenter
