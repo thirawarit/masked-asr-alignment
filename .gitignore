@@ -20,3 +20,9 @@ id_rsa
 id_ed25519
 credentials.json
 service-account*.json
+
+# Agent team (research-lead)
+/.claude/worktrees/
+/data/
+/models/
+/media/
