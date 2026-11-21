@@ -1,0 +1,348 @@
+"""Number spans, 0001 §3.7 and §4 with 0002 clarifications 1, 3 and 4.
+
+Public interface (docs/quality/catalog.md):
+
+- `FORMATS == ("price", "time", "phone", "date", "plain")`
+- `Span` (frozen): `start, end, text, format, value, latin_adjacent, label,
+  multi_span, single_digit`. Offsets are half-open into the text passed in, and
+  `text[start:end] == span.text`.
+  - `text` is the number plus its unit words (บาท, สตางค์, นาฬิกา, โมง, นาที,
+    วินาที, a month name, ปี). ปี and a month name may stand before the number
+    (ปี 2567, มีนาคม 2017); the other units follow it. A plain number written
+    with % keeps the % inside the span.
+  - `value` is the number in Arabic digits without thousands or phone
+    separators ("30000", "0812345678"); decimals keep the point ("2.4") and
+    clock times keep their separator ("23:35", "06.30").
+  - `latin_adjacent`: the word right next to the span, on either side, is Latin
+    (spaces and punctuation in between are skipped).
+  - `label`: None for `detect_spans`; "digit" or "cardinal" for
+    `recover_spoken_spans` (the reading as transcribed, the silver label).
+  - `multi_span`: the transcript has more than one span (single-digit spans count).
+  - `single_digit`: the integer part is one digit, so the digit and cardinal
+    readings are the same words (5, and also decimals such as 2.4). These spans
+    are left out and counted (0002 cl. 4).
+- `detect_spans(text) -> list[Span]`: Arabic-digit spans in `prenormalize()`
+  output, sorted and disjoint. "15 มกราคม 2567" gives two spans (day with the
+  month, then the year).
+- `recover_spoken_spans(text) -> list[Span]`: TVSpeech. Runs of Thai number
+  words (pythainlp newmm tokens made only of number morphemes) are parsed with
+  pythainlp `thaiword_to_num`. A run of two or more digit words (สองศูนย์) is the
+  digit reading; a valid cardinal (ยี่สิบ, ร้อยแห่ง) is the cardinal reading. Two
+  consecutive digit words such as สามสี่ ("three or four") are read as two
+  single-digit numbers, not as 34.
+
+Format rules (first match wins):
+- phone: a group starting with 0, groups split by "-" or a space, 9-10 digits
+  (detected); a digit-word run starting with ศูนย์ of 9+ digits, or one after
+  เบอร์/โทร/หมายเลข (recovered).
+- time: HH:MM; HH.MM followed by นาฬิกา/โมง (น. is expanded by prenormalize),
+  or with a two-digit hour after เวลา or in a range ending in a clock unit; any
+  number followed by นาฬิกา, โมง, นาที, วินาที.
+- price: followed by บาท or สตางค์.
+- date: followed by a month name; ปี before or after the number; after a month
+  name, an era word (พุทธศักราช, คริสต์ศักราช) or วันที่; a bare 4-digit number
+  1000-2999 without a thousands comma (FLEURS writes years this way).
+- plain: everything else.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import re
+from dataclasses import dataclass
+
+from pythainlp.util import thaiword_to_num
+
+from masked_asr_alignment.numbers._thai import (
+    CLOCK_UNITS,
+    DAY_WORD,
+    DIGIT_WORDS,
+    ERA_WORDS,
+    MONTHS,
+    MORPHEME_RE,
+    MULTIPLIERS,
+    NUMBER_TOKEN_RE,
+    PHONE_WORDS,
+    SPACE_CHARS,
+    UNIT_FORMAT,
+    UNIT_WORDS,
+    YEAR_WORD,
+    cardinal_forms,
+    latin_next_to,
+    tokens,
+    unit_after,
+    word_before,
+)
+
+__all__ = ["FORMATS", "Span", "detect_spans", "recover_spoken_spans"]
+
+FORMATS: tuple[str, ...] = ("price", "time", "phone", "date", "plain")
+
+
+@dataclass(frozen=True)
+class Span:
+    start: int
+    end: int
+    text: str
+    format: str
+    value: str
+    latin_adjacent: bool = False
+    label: str | None = None
+    multi_span: bool = False
+    single_digit: bool = False
+
+
+# ---- Arabic-digit spans --------------------------------------------------------------
+_NOT_AFTER = r"(?<![0-9.,:])"
+_PHONE_RE = re.compile(_NOT_AFTER + r"(?:0[0-9]{1,2}(?:[- ][0-9]{3,4}){1,3}|0[0-9]{8,9})(?![0-9])")
+_CLOCK_RE = re.compile(_NOT_AFTER + r"([0-9]{1,2})([.:])([0-9]{2})(?![0-9]|[.,:][0-9])")
+_NUMBER_RE = re.compile(
+    _NOT_AFTER + r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?(?![0-9])"
+)
+_CLOCK_RANGE_RE = re.compile(
+    r"\s*(?:-|–|ถึง|and|to)\s*[0-9]{1,2}[.:][0-9]{2}\s*(?:" + "|".join(CLOCK_UNITS) + ")"
+)
+_YEAR_RE = re.compile(r"[12][0-9]{3}")
+
+
+def _is_clock(text: str, m: re.Match) -> bool:
+    hour, sep, minute = m.group(1), m.group(2), m.group(3)
+    if int(hour) > 24 or int(minute) > 59:
+        return False
+    if sep == ":":
+        return True
+    if unit_after(text, m.end(), CLOCK_UNITS):
+        return True
+    if len(hour) != 2:
+        return False
+    if "เวลา" in text[max(0, m.start() - 20) : m.start()]:
+        return True
+    return bool(_CLOCK_RANGE_RE.match(text, m.end()))
+
+
+def _next_number(text: str, pos: int) -> tuple[str, int, int] | None:
+    """The next number at or after `pos`: (kind, start, end), kind in phone/clock/number."""
+    m = _NUMBER_RE.search(text, pos)
+    while m is not None:
+        s = m.start()
+        p = _PHONE_RE.match(text, s)
+        if p and 9 <= sum(c.isdigit() for c in p.group(0)) <= 10:
+            return "phone", s, p.end()
+        c = _CLOCK_RE.match(text, s)
+        if c and _is_clock(text, c):
+            return "clock", s, c.end()
+        return "number", s, m.end()
+    return None
+
+
+def _date_context_before(text: str, pos: int, floor: int) -> tuple[int | None, bool]:
+    """(start of a prefix to include, is_date) from the words before `pos`.
+
+    ปี and a month name are included when they are not inside the previous span
+    (`floor`); era words and วันที่ mark a date without being included.
+    """
+    hit = word_before(text, pos, (YEAR_WORD, *MONTHS))
+    if hit:
+        return (hit[1] if hit[1] >= floor else None), True
+    if word_before(text, pos, (*ERA_WORDS, DAY_WORD)):
+        return None, True
+    return None, False
+
+
+def _detect_one(text: str, kind: str, s: int, e: int, floor: int) -> tuple[int, int, str, str]:
+    core = text[s:e]
+    if kind == "phone":
+        return s, e, "phone", re.sub(r"[- ]", "", core)
+    if kind == "clock":
+        unit = unit_after(text, e, CLOCK_UNITS)
+        return s, (unit[2] if unit else e), "time", core
+    value = core.replace(",", "")
+    start, end = s, e
+    unit = unit_after(text, e, UNIT_WORDS)
+    fmt = UNIT_FORMAT[unit[0]] if unit else None
+    if unit and unit[0] != YEAR_WORD:
+        end = unit[2]
+    else:
+        prefix, is_date = _date_context_before(text, s, floor)
+        if is_date:
+            fmt = "date"
+            if prefix is not None:
+                start = prefix
+            elif unit:
+                end = unit[2]
+        elif unit:  # N ปี
+            end = unit[2]
+        elif _YEAR_RE.fullmatch(core):
+            fmt = "date"
+    if fmt is None:
+        fmt = "plain"
+        j = e
+        while j < len(text) and text[j] in SPACE_CHARS and j - e < 1:
+            j += 1
+        if j < len(text) and text[j] == "%":
+            end = j + 1
+    return start, end, fmt, value
+
+
+def _single_digit(value: str) -> bool:
+    whole = value.split(".")[0]
+    return len(whole) == 1 and whole.isdigit()
+
+
+def _finish(text: str, raw: list[tuple[int, int, str, str, str | None]]) -> list[Span]:
+    multi = len(raw) > 1
+    return [
+        Span(
+            start=s,
+            end=e,
+            text=text[s:e],
+            format=fmt,
+            value=value,
+            latin_adjacent=latin_next_to(text, s, e),
+            label=label,
+            multi_span=multi,
+            single_digit=_single_digit(value) and fmt != "phone",
+        )
+        for s, e, fmt, value, label in raw
+    ]
+
+
+def detect_spans(text: str) -> list[Span]:
+    """Arabic-digit number spans in prenormalized text, sorted and disjoint."""
+    raw: list[tuple[int, int, str, str, str | None]] = []
+    pos = 0
+    floor = 0
+    while (found := _next_number(text, pos)) is not None:
+        kind, s, e = found
+        start, end, fmt, value = _detect_one(text, kind, s, e, floor)
+        raw.append((start, end, fmt, value, None))
+        pos = floor = end
+    return _finish(text, raw)
+
+
+# ---- spoken-number spans (TVSpeech) -----------------------------------------------------
+_DIGIT_VALUE = {w: i for i, w in enumerate(DIGIT_WORDS)}
+
+
+def _morphemes(text: str) -> list[tuple[str, int, int]]:
+    """Number morphemes (word, start, end) of every all-number newmm token, in order."""
+    out: list[tuple[str, int, int]] = []
+    pos = 0
+    for tok in tokens(text):
+        if NUMBER_TOKEN_RE.fullmatch(tok):
+            for m in MORPHEME_RE.finditer(tok):
+                out.append((m.group(0), pos + m.start(), pos + m.end()))
+        pos += len(tok)
+    return out
+
+
+def _runs(morphs: list[tuple[str, int, int]]) -> list[list[tuple[str, int, int]]]:
+    runs: list[list[tuple[str, int, int]]] = []
+    for m in morphs:
+        if runs and runs[-1][-1][2] == m[1]:
+            runs[-1].append(m)
+        else:
+            runs.append([m])
+    return runs
+
+
+def _valid_cardinal(words: list[str]) -> int | None:
+    s = "".join(words)
+    try:
+        v = thaiword_to_num(s)
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(v, int) or v < 0:
+        return None
+    return v if s in cardinal_forms(v) else None
+
+
+def _parse_run(run: list[tuple[str, int, int]]) -> list[tuple[int, int, str, str]]:
+    """Split one run of number morphemes into numbers: (start, end, value, label)."""
+    words = [w for w, _, _ in run]
+    n = len(words)
+    out: list[tuple[int, int, str, str]] = []
+    i = 0
+    while i < n:
+        w = words[i]
+        if w in _DIGIT_VALUE and i + 1 < n and words[i + 1] in _DIGIT_VALUE:
+            k = i
+            while k < n and words[k] in _DIGIT_VALUE:
+                if k > i and k + 1 < n and words[k + 1] in MULTIPLIERS:
+                    break  # this digit word starts a cardinal (สองสามร้อย -> สอง + สามร้อย)
+                k += 1
+            digits = "".join(str(_DIGIT_VALUE[x]) for x in words[i:k])
+            if len(digits) == 2 and digits[0] != "0" and int(digits[1]) == int(digits[0]) + 1:
+                # สามสี่ = "three or four": two single-digit numbers, not 34
+                out.append((run[i][1], run[i][2], digits[0], "cardinal"))
+                out.append((run[i + 1][1], run[i + 1][2], digits[1], "cardinal"))
+            elif k - i == 1:
+                out.append((run[i][1], run[i][2], digits, "cardinal"))
+            else:
+                out.append((run[i][1], run[k - 1][2], digits, "digit"))
+            i = k
+            continue
+        for j in range(n, i, -1):
+            v = _valid_cardinal(words[i:j])
+            if v is not None:
+                out.append((run[i][1], run[j - 1][2], str(v), "cardinal"))
+                i = j
+                break
+        else:
+            i += 1  # a lone ยี่ or เอ็ด: not a number
+    return out
+
+
+def _decimal_after(text: str, end: int) -> tuple[int, str] | None:
+    """จุด followed by digit words right after `end`: (new end, fraction digits)."""
+    if not text.startswith("จุด", end):
+        return None
+    pos = end + len("จุด")
+    digits = ""
+    for m in MORPHEME_RE.finditer(text, pos):
+        if m.start() != pos or m.group(0) not in _DIGIT_VALUE:
+            break
+        digits += str(_DIGIT_VALUE[m.group(0)])
+        pos = m.end()
+    return (pos, digits) if digits else None
+
+
+def recover_spoken_spans(text: str) -> list[Span]:
+    """TVSpeech: spans of Thai number words, labelled with the reading as transcribed."""
+    numbers: list[tuple[int, int, str, str]] = []
+    for run in _runs(_morphemes(text)):
+        numbers.extend(_parse_run(run))
+    raw: list[tuple[int, int, str, str, str | None]] = []
+    floor = 0
+    for idx, (s, e, value, label) in enumerate(numbers):
+        if s < floor:
+            continue  # swallowed by the previous span's decimal part
+        dec = _decimal_after(text, e)
+        if dec:
+            e, frac = dec
+            value = f"{value}.{frac}"
+        start, end = s, e
+        unit = unit_after(text, e, UNIT_WORDS)
+        fmt = UNIT_FORMAT[unit[0]] if unit else None
+        if unit and unit[0] != YEAR_WORD:
+            end = unit[2]
+        else:
+            prefix, is_date = _date_context_before(text, s, floor)
+            if is_date:
+                fmt = "date"
+                if prefix is not None:
+                    start = prefix
+                elif unit:
+                    end = unit[2]
+            elif unit:
+                end = unit[2]
+        if fmt is None:
+            if value.startswith("0") and label == "digit" and (
+                len(value) >= 9 or word_before(text, s, PHONE_WORDS)
+            ):
+                fmt = "phone"
+            else:
+                fmt = "plain"
+        raw.append((start, end, fmt, value, label))
+        floor = end
+    return _finish(text, raw)
