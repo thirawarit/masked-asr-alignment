@@ -119,6 +119,17 @@ The pipeline is:
 ### `masked_asr_alignment.data` (data-curator)
 Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extraction`, `tvspeech.load_tvspeech`.
 
+### Lead decisions on data (recorded 2026-11-21, Phase B of `data-curator/data-build`)
+- **Manifests** live at `<data root>/interim/manifests/<dataset>.jsonl`, one record per kept clip (`Clip` fields), plus `<dataset>.meta.json`. The meta holds the source revision, licence, counts, dropped ids with durations, and the source sha256 values.
+- **FLEURS spans are built on TSV column 3** (`transcript`, the raw transcription). Column 4 (`fleurs_transcription`) is kept as an extra field.
+  - The lead's description: column 4 differs only by lowercasing Latin text, the digits are the same, and 137 clips have digits in each column.
+  - qa-reviewer measured (Phase B report N5):
+    - Column 4 also removes `" ( ) . , ' :` and U+200B: 278 of 1,460 rows differ from `col3.lower()`.
+    - The number tokens, separators included, are identical in all rows.
+    - 293 rows have digits (286 kept, 98 unique sentence ids).
+  - The decision is unaffected. The "137" figure is open (report, question 2).
+- **TVSpeech audio stays inside the parquet file**, addressed by `audio_row`. `audio_path` points at the parquet file relative to the data root.
+
 ## Tests
 
 Counts are collected items, with each parametrized case counted. Total: 348 items in 17 files: 261 before 0002, 334 after round 1, and +14 for round 2 (EVM-35 … 44 and SELF-04).
@@ -313,8 +324,9 @@ Round 2 also changed `toy_table` s5 and `report_table` s8 and s9. Each gained ex
 | PLAN-03 | TTS end-to-end: the known reading wins (`synthetic`, `model`) | §2, 0002 evidence | Fixture manifest format and expected pass rate not given |
 | PLAN-08 | secondary variant table | §4 | Format not specified |
 | PLAN-10 | run report: TVSpeech credit, licence version unknown, dropped ids, and the prior-check stop rule | §2, §8, ch. 6 | Report format not specified (the manifest part is RUN-04) |
-| PLAN-13 | after extraction, `data/interim/fleurs_th_th/` matches the TSVs (`data`) | §2 | Waiting for the extraction layout |
+| PLAN-13 | after extraction, `data/interim/fleurs_th_th/` matches the TSVs, and the manifests match the raw sources (`data`) | §2, §9 | The layout is now known (lead decisions above). The Phase B spot checks confirmed it by hand; the test will be written on a test branch from main. |
 | PLAN-14 | `proj_out` is tied to `embed_tokens` | 0002 ch. 3 | Needs a model-loader interface; DEC-13 covers it only indirectly |
+| PLAN-15 | U+200B (zero-width space, found in 9 kept FLEURS transcripts) is removed by `finalize_target` | §3.5, §3.6 | Waiting for research-lead: does "remove spaces" cover U+200B? (Phase B report N4) |
 
 Retired from the planned list:
 - PLAN-04: now EMI-01 … 03.
