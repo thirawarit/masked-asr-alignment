@@ -18,15 +18,13 @@ uv sync --frozen
 uv run --frozen pytest
 ```
 
-- **pytest and pyarrow.** 0002 approved pyarrow (`>=26.0.1`) and a dev group with pytest (`>=9.2.0`). They are in the main checkout's `pyproject.toml` and `uv.lock` but not committed yet, so this branch does not have them.
-  - Until they land, run `uv run --frozen --with pytest pytest`. This temporary overlay changes no project file.
-  - DATA-09 (pyarrow importable) fails until then.
+- **pytest and pyarrow** (`pytest>=9.2.0` in the dev group, `pyarrow>=26.0.1`) are in `pyproject.toml` and `uv.lock` since f2b44a7. Plain `uv run --frozen pytest` works.
 - **Markers** (registered in `tests/conftest.py`):
-  - `model`: needs `models/` (the CTC head and the Typhoon Whisper checkpoint).
+  - `model`: needs `models/` (the CTC head and the Typhoon Whisper checkpoint). **Skipped unless `MASKED_ASR_RUN_MODEL=1`**, even when `models/` is present (0002 cl. 11).
   - `data`: needs `data/raw/`.
   - `synthetic`: needs `data/synthetic/`.
-- **Finding those folders.** Marked tests are skipped when the folders are absent. The folders are found by searching upwards from the repo root, so a worktree inside the main checkout finds them. Override the search with `MASKED_ASR_MODELS_DIR` or `MASKED_ASR_DATA_DIR`.
-- **Cost of `model` tests.** They load the real checkpoint (about 3 GB on disk, about 5 GB peak memory per 0002). They run whenever `models/` is present. Use `-m "not model"` for a fast run.
+- **Running the model tests.** Use `MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model`. They load about 3 GB and peak at about 5 GB.
+- **Finding the folders.** Marked tests are also skipped when their folders are absent. The tests find the folders by searching upwards from the repo root, so a worktree inside the main checkout finds them. Override the search with `MASKED_ASR_MODELS_DIR` or `MASKED_ASR_DATA_DIR`. The real-model loaders under test get `MASKED_ASR_MODELS_DIR` set to that folder.
 - **Offline.** An autouse fixture blocks every internet socket during tests and sets `HF_HUB_OFFLINE=1`.
 - **Lazy imports.** The package under test is imported inside each test, so a missing module shows up as a failing test, not as a collection error.
 - **Import mode.** `tests/` relies on pytest's default `prepend` import mode (`from _helpers import ...`, no `__init__.py`). Setting `--import-mode=importlib` would break that import.
@@ -98,19 +96,22 @@ The pipeline is:
 ### `masked_asr_alignment.eval` (evaluation-analyst)
 | Module | Name | Signature / contract |
 |---|---|---|
-| `eval.metrics` | `SpanResult` | Adds the fields `multi_span=False`, `single_digit=False`, `scorer="ctc"`, `dec_ce_digit`, `dec_ce_cardinal`, `dec_sentence_ce_digit`, `dec_sentence_ce_cardinal`, `bpe_cross=False`. Raises `ValueError` unless `scorer == ("decoder" if digit_leak else "ctc")`. |
+| `eval.metrics` | `SpanResult` | Adds the fields `multi_span=False`, `single_digit=False`, `scorer="ctc"`, `dec_ce_digit`, `dec_ce_cardinal`, `dec_sentence_ce_digit`, `dec_sentence_ce_cardinal`, `dec_mean_ce_digit`, `dec_mean_ce_cardinal`, `bpe_cross=False`. Raises `ValueError` unless `scorer == ("decoder" if digit_leak else "ctc")`. |
 | | `delta`, `span_winner`, `sentence_winner` | unchanged |
+| | `decoder_sentence_winner` | `(r)`. The lower decoder sentence CE wins (cl. 7). |
+| | `decoder_vs_ctc_sentence` | `(results, eps, eps_dec) -> (rate, [(clip, span)])`. Information only: decoder-decided winners vs the CTC sentence-loss winner (cl. 7). |
+| | `decoder_mean_flip_share` | `(results, eps_dec)`. Decoder-decided spans; the mean-per-token winner goes by sign only, no ε; decoder ties excluded (cl. 10). |
 | | `decoder_delta` | `(r) -> float`. ΔDEC, with the sentence-CE fallback when `bpe_cross`. |
 | | `winner` | `(r, eps, eps_dec) -> str`. Uses the span's own scorer. |
 | | **left-out spans** | `latin_adjacent` and `single_digit` spans are never in win rates, agreement, the flip share or silver accuracy. |
 | | `win_rates` | `(results, eps, eps_dec, scorer=None)`. `scorer=None` gives the combined main win rate; `"ctc"` or `"decoder"` gives one scorer. Ties count half. **digit_leak spans are included** (decided by the decoder). |
 | | `mean_delta`, `mean_decoder_delta` | `(results)`. CTC Δ over CTC-decided spans, and ΔDEC over decoder-decided spans. |
-| | `agreement` | `(results, eps, eps_dec) -> (rate, [(clip, span)])`. Span winner vs sentence winner; ties and left-out spans excluded. |
-| | `scorer_agreement` | `(results, eps, eps_dec) -> (rate, [(clip, span)])`. CTC vs decoder on clean spans; ties and left-out spans excluded. |
-| | `per_char_flip_share` | `(results, eps)`. Main ties are excluded. The per-character winner goes by sign only, with no ε. |
+| | `agreement` | `(results, eps, eps_dec) -> (rate, [(clip, span)])`. The span winner vs the sentence winner **of the same scorer**: CTC sentence loss for CTC-decided spans, decoder sentence CE for decoder-decided spans (cl. 7). The deciding scorer's ties and left-out spans are excluded. |
+| | `scorer_agreement` | `(results, eps, eps_dec) -> (rate, [(clip, span)])`. CTC vs decoder on clean spans; leaves out spans where **either** scorer ties (cl. 10), and left-out spans. |
+| | `per_char_flip_share` | `(results, eps)`. CTC-decided spans only. Main ties are excluded. The per-character winner goes by sign only, with no ε. |
 | | `silver_accuracy` | `(results, eps, eps_dec)`. Uses each span's scorer; ties and left-out spans excluded. |
 | | `prior_check` | `(results, eps_dec, max_gap_points=PRIOR_GAP_POINTS) -> dict`. Keys: `accuracy_digit_spoken`, `accuracy_cardinal_spoken`, `n_digit_spoken`, `n_cardinal_spoken`, `gap_points`, `flag`. Uses the decoder's decision for every span; `flag` is `gap_points > max_gap_points`. Raises `ValueError` on unlabelled rows. |
-| | `summarize` | `(results, eps, eps_dec, n_resamples=1000, seed=...)`. Keys per format and `overall`: `n_spans, n_digit_leak, n_latin_adjacent, n_single_digit, n_multi_span, n_ties, n_bpe_cross, win_rate_cardinal, win_rate_digit, win_rate_cardinal_ci, win_rate_cardinal_ctc, win_rate_cardinal_decoder, mean_delta, mean_delta_ci, mean_decoder_delta, agreement, disagreements, scorer_agreement, scorer_disagreements, latin_adjacent_win_rate_cardinal`. Raises `ValueError` on mixed datasets. |
+| | `summarize` | `(results, eps, eps_dec, n_resamples=1000, seed=...)`. Keys per format and `overall`: `n_spans, n_digit_leak, n_latin_adjacent, n_single_digit, n_multi_span, n_ties, n_bpe_cross, win_rate_cardinal, win_rate_digit, win_rate_cardinal_ci, win_rate_cardinal_ctc, win_rate_cardinal_decoder, mean_delta, mean_delta_ci, mean_decoder_delta, mean_decoder_delta_ci, agreement, disagreements, info_decoder_vs_ctc_sentence, scorer_agreement, scorer_disagreements, bpe_cross_share_all, bpe_cross_share_decoder, per_char_flip_share, decoder_mean_flip_share, latin_adjacent_win_rate_cardinal`. Each mean Δ has its own bootstrap CI, and the two are never combined (cl. 8). `bpe_cross` is reported over all scored spans and over decoder-decided spans (cl. 9). Raises `ValueError` on mixed datasets. |
 | `eval.bootstrap` | `bootstrap_replicates`, `bootstrap_ci` | unchanged |
 | `eval.run_io` | `REQUIRED_RECORD_KEYS` | adds `scorer, dec_span_ce, dec_n_tokens, dec_sentence_ce, dec_prior_subtracted, bpe_cross` |
 | | `write_run_manifest` | adds `eps_dec` |
@@ -120,7 +121,7 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 334 items in 17 files (261 before 0002).
+Counts are collected items, with each parametrized case counted. Total: 348 items in 17 files: 261 before 0002, 334 after round 1, and +14 for round 2 (EVM-35 … 44 and SELF-04).
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -134,13 +135,13 @@ Counts are collected items, with each parametrized case counted. Total: 334 item
 | `test_align_emissions.py` | align.emissions | 4 (all `model`) | new |
 | `test_scoring_span_score.py` | scoring.span_score | 21 | +2 |
 | `test_scoring_decoder_score.py` | scoring.decoder_score | 17 (2 `model`) | new |
-| `test_eval_metrics.py` | eval.metrics | 49 | rewritten (was 25) |
+| `test_eval_metrics.py` | eval.metrics | 59 | rewritten (was 25); +10 in round 2 |
 | `test_eval_bootstrap.py` | eval.bootstrap | 8 | — |
 | `test_eval_run_io.py` | eval.run_io | 7 | +2 (RUN-03 parametrized) |
 | `test_constants.py` | constants | 8 | +2 |
 | `test_data_loading.py` | data.* | 13 (2 `data`) | — |
 | `test_project_limits.py` | all of src/ (static) | 21 | — |
-| `test_helpers_selfcheck.py` | test oracles only | 3 | — |
+| `test_helpers_selfcheck.py` | test oracles and the `model` gate | 7 | +4 in round 2 (SELF-04) |
 
 ### numbers.normalize (§3; 0002 cl. 3–4)
 | ID | Checks | Spec | Status |
@@ -279,9 +280,22 @@ The toy tables are hand-computed in the test docstrings.
 | EVM-32 | mean Δ and mean ΔDEC per format and overall | ch. 1 | active |
 | EVM-33 | CTC–decoder agreement per format and overall | ch. 1 | active |
 | EVM-34 | the latin_adjacent win rate is reported separately | cl. 2 | active |
+| EVM-35 | decoder sentence winner: the lower decoder sentence CE | cl. 7 | active |
+| EVM-36 | agreement checks a decoder-decided span against the decoder's own sentence CE (3/4; against CTC it would be 2/4) | cl. 7 | active |
+| EVM-37 | decoder-decided spans vs the CTC sentence winner, reported as information: 0.0, `[(c3, s5)]` | cl. 7 | active |
+| EVM-38 | CTC–decoder agreement leaves out a clean span where the decoder ties | cl. 10 | active |
+| EVM-39 | decoder mean-per-token flip share is 2/4: no ε; decoder ties, latin_adjacent and CTC-decided spans excluded | cl. 10 | active |
+| EVM-40 | the CTC per-character flip share ignores decoder-decided spans | cl. 10 | active |
+| EVM-41 | `summarize` agreement per scorer (price 3/4, time 1, overall 5/6), plus the CTC-sentence information line | cl. 7 | active |
+| EVM-42 | `bpe_cross` share over all scored spans and over decoder-decided spans | cl. 9 | active |
+| EVM-43 | `summarize` reports both flip shares | cl. 10 | active |
+| EVM-44 | mean CTC Δ and mean ΔDEC each have their own CI, inside their own range; never combined | cl. 8 | active |
+
+Round 2 also changed `toy_table` s5 and `report_table` s8 and s9. Each gained explicit sentence losses so that the cl. 7 cross-check has hand-computed answers. EVM-01 … 34 give the same results as before.
 
 ### eval.bootstrap, eval.run_io, constants, data, project limits, oracle self-checks
 - BOOT-01 … BOOT-08, DATA-01 … DATA-11, LIM-00 … LIM-06 and SELF-01 … SELF-03 are unchanged.
+- SELF-04 (4 cases) is new: `model` tests run only with `MASKED_ASR_RUN_MODEL=1`, not with it unset, `0` or empty (0002 cl. 11). The 9 `model` items are VOC-08 … 10, EMI-01 … 03 and DEC-12 … 13.
 - RUN-01 … RUN-05 are unchanged, with these additions:
   - RUN-03 now covers missing `scorer` and `dec_span_ce`;
   - RUN-04 checks `eps_dec`;
@@ -317,11 +331,20 @@ Retired from the planned list:
 - That TTS clips are never used as evidence.
 - The licence terms.
 
-## Assumptions in these tests that 0002 does not state (open questions to research-lead)
-1. **Span-vs-sentence agreement for decoder-decided spans.** The tests check only CTC-decided spans. Should a digit_leak span's decoder winner be compared with the CTC sentence loss or with the decoder's sentence CE?
-2. **Mean Δ under change 1.** The tests report mean CTC Δ over CTC-decided spans and mean ΔDEC over decoder-decided spans separately, because their units differ. The `mean_delta_ci` is the CTC one.
-3. **`bpe_cross` with one crossing candidate.** The span is flagged (sentence-CE fallback) when *either* main candidate has a crossing token. The tests check the `bpe_cross` count; the denominator for the reported share (all spans or decoder-decided spans) is not fixed.
-4. **CTC–decoder agreement and the flip share.**
-   - CTC–decoder agreement excludes spans where *either* scorer ties.
-   - The per-character flip share covers CTC-decided spans only. Should the decoder's mean-per-token check get its own flip share?
-5. **Cost of `model` tests.** They load about 3 GB and use about 5 GB of memory. Keep them under `model` only, or add a `slow` marker? Also, the `MASKED_ASR_MODELS_DIR` convention for real-model loaders needs confirming.
+## Round-2 resolutions (0002 clarifications 7–11, decision E)
+The round-1 questions are resolved as follows:
+
+| Q | Resolved by | Tests |
+|---|---|---|
+| 1 | cl. 7: each scorer is checked against its own sentence score; the CTC sentence winner is information only | EVM-35, 36, 37, 41 |
+| 2 | cl. 8: separate means, each with its own CI, never added | EVM-08, 32, 44 |
+| 3 (denominator) | cl. 9: the share is reported over all scored spans and over decoder-decided spans | EVM-42 |
+| 4 | cl. 10: either-scorer ties are excluded; the decoder gets its own flip share | EVM-38, 39, 40, 43 |
+| 5 | cl. 11: `model` tests need `MASKED_ASR_RUN_MODEL=1`; loaders use `MASKED_ASR_MODELS_DIR` | SELF-04, conftest |
+
+## Open questions to research-lead (assumptions in these tests that 0002 does not state)
+1. **Either-scorer ties in span-vs-sentence agreement.** Cl. 10 ("agreement leaves out spans where either scorer ties") is applied to CTC–decoder agreement. Should it also drop a CTC-decided span from span-vs-sentence agreement when its ΔDEC ties, and the reverse? No test asserts that case.
+2. **"All scored spans" for the `bpe_cross` share.** Do latin_adjacent and single-digit spans count as scored? Tests assert only the shares that don't depend on the answer: the time group, and the decoder-decided share.
+3. **Bootstrap CI for mean ΔDEC.** Few spans leak, so many clip resamples contain no decoder-decided span. Should those resamples be skipped, or the CI marked undefined below some count? EVM-44 uses a table where every clip has one.
+4. **Decoder flip share for `bpe_cross` spans.** Their main decision uses the sentence CE, while the mean-per-token check is span-based. Should they count, or be excluded? No test covers this.
+5. **`bpe_cross` with one crossing candidate.** This is still an assumption: the span is flagged, with the sentence-CE fallback, when *either* main candidate has a crossing token (DEC-07, EVM-21). Cl. 9 answered only the denominator.
