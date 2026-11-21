@@ -13,6 +13,10 @@ Interface (docs/quality/catalog.md):
         span_score: float     # sum_logprob / n_frames  (main measure)
         per_char: float       # sum_logprob / n_chars   (sensitivity check)
         sentence_loss: float  # full-transcript all-paths CTC loss
+        # decoder fields (0002), None until attach_decoder() fills them:
+        dec_span_ce: float | None = None; dec_n_tokens: int | None = None
+        dec_mean_ce: float | None = None; dec_sentence_ce: float | None = None
+        dec_prior_subtracted: float | None = None; bpe_cross: bool = False
     score_span(log_probs: Tensor, candidates: Sequence[Candidate], symbols: Sequence[str], blank: int = 0)
         -> list[CandidateScore]   # same order as `candidates`
         Aligns every candidate, computes W as the union of the two main
@@ -209,6 +213,27 @@ def test_variants_are_scored_too():
     assert [s.reading for s in scores] == ["digit", "cardinal", "cardinal_variant"]
     assert scores[2].main is False
     assert scores[0].main and scores[1].main
+
+
+def test_variants_are_scored_on_the_main_pairs_window():
+    # SCO-18 (0002 clarification 5): a variant's own window would be (3, 5) on
+    # these emissions; it is scored on the main pair's W (2, 5) instead, and it
+    # does not widen W.
+    rows = [peak("a"), peak("b"), peaked_row({"c": 0.5, "b": 0.3}), peak("d"), peak("-"), peak("e")]
+    lp = log_probs_from_probs(rows)
+    variant = cand("cardinal_variant", "abde", 2, 3, main=False)
+    scores = sc().score_span(lp, pair() + [variant], TINY_SYMBOLS)
+    assert scores[2].window == scores[0].window == (2, 5)
+    assert scores[2].n_frames == 3
+    assert scores[2].sum_logprob == pytest.approx(math.log(0.3) + 2 * LOG09, abs=1e-4)
+
+
+def test_variant_does_not_change_the_main_window():
+    # SCO-19: adding a variant (here a longer span "ccd") leaves W as the main pair's
+    lp = peaked_log_probs(["a", "a", "b", "-", "d", "d", "d", "-", "e", "-"])
+    base = sc().score_span(lp, pair(), TINY_SYMBOLS)[0].window
+    scores = sc().score_span(lp, pair() + [cand("digit_variant", "abccde", 2, 5, main=False)], TINY_SYMBOLS)
+    assert all(s.window == base for s in scores)
 
 
 @pytest.mark.parametrize(
