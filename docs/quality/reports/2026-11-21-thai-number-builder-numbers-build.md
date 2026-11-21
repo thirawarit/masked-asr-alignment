@@ -88,3 +88,54 @@ On 862d973, 39 pass and 3 fail (B1). The catalog also adds `spoken_approximation
 1. **N2:** does "two consecutive single-digit words" in decision 4 mean consecutive *values* (n, n+1, as built), or any two adjacent digit words? The second would also catch สามห้า, but it would turn every two-digit digit reading without a date cue (สองศูนย์) into an approximation.
 2. **N3:** outside วันที่, how should "ที่ + digit word + multiplier" be split? It is an ordinal in "ปีที่สี่ สิบล้าน" and a quantity in "อยู่ที่สี่พัน". Accept the build's ordinal default (1 known wrong span), or exclude such spans as ambiguous and count them?
 3. **B1 scope:** besides วันที่, should other date cues that newmm might glue (for example "ปีที่", "ครั้งที่", where the ordinal is not a date) be left alone? My suggested fix is limited to วันที่.
+
+---
+
+## Addendum, round 2: re-check at cd2ace2 (2026-11-21)
+
+- **Delivery:** 1 commit on top of 862d973 ("numbers: split ที่ off a glued number word (qa B1, N1)"). It touches only `numbers/spans.py` (`_morphemes`, `spans.py:263-282`) and `numbers/candidates.py:124`. `git diff 862d973..cd2ace2 -- tests/` is empty.
+- **Spec:** 0003 "Lead clarifications after acceptance", the items raised by qa-reviewer: the ที่ rule, ordinals after ปีที่/ครั้งที่, and the (n, n+1) approximation rule.
+- **Method:** cd2ace2 was checked out detached in the qa-reviewer worktree, with this branch's `tests/test_numbers_0003.py` copied in. The builder's worktree was not touched.
+
+### Verdict, round 2: **pass with notes**
+B1 and N1 are fixed. There are no blocking findings, and the splitting of ที่ introduced no regression. One non-blocking note (R2-N1) says the builder's "scored set unchanged except N3" is not exact. R2-N2 records an error in my round-1 wording that the lead's rule inherited.
+
+### Builder's claims
+
+| Claim | Result |
+|---|---|
+| With `test_numbers_0003.py`: 247 / 155 / 9, all 155 failures `ModuleNotFoundError`; F3-13, 14, 15 pass | **confirmed** (411 items; failures: eval 74, align 39, scoring 33, constants 9) |
+| TVSpeech dry run 12 / 8 / 0 / 74 / 692; FLEURS unchanged | **confirmed**. FLEURS is 6 / 21 / 0 / 112 / 316 again. TVSpeech single-digit spans rose 263 → 316 (+53); approximations stay 17; `tv_arabic_digits` stays 15. |
+| "The 53 new spans are all single-digit ordinals and are left out, so the scored silver set is unchanged except that N3 is now 4000" | **Partly.** The scored *counts* are unchanged (date 36 / 33, plain 23 / 354), but a span-by-span diff of 862d973 vs cd2ace2 changes **3** scored spans, not 1 (R2-N1). The 53 added single-digit spans are correct. |
+| Side effect: "อยู่ที่หนึ่งจุดสามหนึ่ง" becomes the decimal 1.31, single-digit, left out | confirmed (now F3-21). This follows the recorded rule that decimals with a one-digit integer part are `single_digit`. |
+| N1: `sep` removed | confirmed (`hour, _, minute`) |
+
+### Regression search for "split ที่ off generally"
+- **Span-by-span diff of all 1,188 → 1,241 spans** (FLEURS and TVSpeech): 56 added and 3 removed. FLEURS is unchanged. The 3 removals are replaced by the 3 changed spans in R2-N1. The other 53 additions are single-digit TVSpeech spans, mostly ordinals such as ที่หนึ่ง and ที่สอง, all left out.
+- **Candidate texts:** for all 463 scored TVSpeech spans, the main candidate texts are **identical** to 862d973, apart from the 3 spans whose offsets changed. The new single-digit "other spans" are written as transcribed (they carry a label), so no context changed.
+- **The regex only fires when the whole remainder of the token after ที่ is number words** (`_GLUED_THI_RE` with `fullmatch`). So words that merely start with a number word don't match: ที่สามารถ, ที่สี่แยก, คนที่หกล้ม, ที่ห้าม, ที่เก้าอี้ and ที่สองแง่สองง่าม give no spans (now F3-23).
+- **ที่ inside a non-number word** (เจ้าหน้า\|ที่สอง, สถาน\|ที่สาม, หน้า\|ที่หนึ่ง): only single-digit spans result, and they are left out (F3-24).
+- **Pre-existing, not caused by cd2ace2:** after a *separate* ที่ token, a lone multiplier homograph is still a span (ที่แสนหวาน → 100000, ที่พันกัน → 1000, ที่ร้อยเรียง → 100). In the real TVSpeech data all 50 lone-multiplier spans are genuine numbers (ร้อยเปอร์เซ็นต์, สิบกว่าปี, หมื่นคน, …), so there is no current impact.
+
+### Findings, round 2
+
+| # | Severity | Where | Finding |
+|---|---|---|---|
+| B1 | **resolved** | `spans.py:263-282` | F3-13, F3-14 and F3-15 pass. Day 31, digit-read 23, and the single-digit day 1 are all handled. |
+| N1 | **resolved** | `candidates.py:124` | `sep` replaced by `_` |
+| N3 | **resolved** | TVSpeech `5nc1cE0oRQM_1290336_1319584` | "ราคาอยู่ที่สี่พันเหรียญ" → 4000 |
+| R2-N1 | non-blocking | TVSpeech, 3 scored spans | The scored set changed in 3 spans: **(a)** `5nc1cE0oRQM…` 1000 → 4000, correct (N3). **(b)** `4OjNzVsrxBI_749664_778912` "พอปีที่สี่สิบล้านชุดแรก": 10,000,000 → **40,000,000**. The transcript has **no space** between สี่ and สิบล้าน, so the rule joins them. In context it means "by year four, ten million", so the new value is rule-consistent but semantically wrong (see R2-N2). **(c)** `NDR985mXdBY_154784_184032`: the day span is now "หนึ่งมีนาคม", so the year span shrank from "มีนาคมสองห้าหกเจ็ด" to "สองห้าหกเจ็ด". The value (2567, digit, date) is unchanged. It is consistent with "15 มกราคม 2567" (day with the month, then the year). |
+| R2-N2 | non-blocking (reviewer error) | this report, round-1 question 2 | **Round-1 question 2 quoted the TVSpeech case as "ปีที่สี่ สิบล้าน", with a space. The transcript has none.** The round-1 findings table wrote it "ปีที่สี่\|สิบล้าน", where `\|` meant a token boundary. The lead's clarification copied the spaced version as its example, so the rule's own example ("separate, because of the space") does not match the real clip, which now gives 40,000,000. The impact is 1 scored silver span: its label (`cardinal`) is still right, and its cardinal candidate still equals the transcript. |
+
+### Tests added in round 2
+`tests/test_numbers_0003.py` has 14 more items, F3-21 … F3-24 (56 in total). All pass on cd2ace2.
+- **F3-21 (×3):** the lead's examples. อยู่ที่สี่พันเหรียญ = 4000; ปีที่สี่ สิบล้าน (with the space) = 4 and 10,000,000; อยู่ที่หนึ่งจุดสามหนึ่ง = 1.31, single-digit.
+- **F3-22 (×2):** ordinals after ปีที่ and ครั้งที่ are `plain`.
+- **F3-23 (×6):** words starting with a number word after ที่ are not numbers.
+- **F3-24 (×3):** ที่ inside a word yields only single-digit spans.
+
+The full suite on cd2ace2 is then 425 items: 261 pass, 155 `ModuleNotFoundError`, 9 skip.
+
+### Questions, round 2 (to research-lead)
+1. **R2-N1(b) / R2-N2:** with no space, "ปีที่สี่สิบล้าน" now gives 40,000,000, but the speaker means "year four, ten million". Should an ordinal digit word after ปีที่ or ครั้งที่ stay a separate single-digit ordinal even without a space? Or is the rule as written ("unless a space separates them") final, accepting 1 semantically wrong scored span?
+2. Lone multiplier homographs after a separate ที่ (ที่แสนหวาน → 100000) are pre-existing and don't occur in the current data. Leave them as they are, or add a rule before new data arrives from the data-curator scouting?

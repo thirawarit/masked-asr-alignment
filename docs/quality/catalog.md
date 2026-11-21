@@ -133,12 +133,13 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 411 items in 19 files.
+Counts are collected items, with each parametrized case counted. Total: 425 items in 19 files.
 - 261 before 0002.
 - 334 after round 1.
 - 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
 - 369 after PLAN-13/15 (+10 NORM-21 … 24, +11 MAN-01 … 10).
-- 411 now: +42 F3-00 … 20 for 0003.
+- 411 after the 0003 tests (+42 F3-00 … 20).
+- 425 now: +14 F3-21 … 24 for the lead's ที่ clarification.
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -146,7 +147,7 @@ Counts are collected items, with each parametrized case counted. Total: 411 item
 | `test_numbers_spans.py` | numbers.spans | 35 | +7 (SPAN-05 rewritten) |
 | `test_numbers_candidates.py` | numbers.candidates | 51 | +7 |
 | `test_numbers_recover.py` | TVSpeech recovery | 14 | +1 |
-| `test_numbers_0003.py` | numbers (0003 span rules) | 42 | new (0003 decisions 1–6 and the lead clarifications) |
+| `test_numbers_0003.py` | numbers (0003 span rules) | 56 | new (0003 decisions 1–6 and the lead clarifications; +14 for the ที่ rule) |
 | `test_align_vocab.py` | align.vocab | 16 (3 `model`) | — |
 | `test_align_ctc.py` | align.ctc | 12 | — |
 | `test_align_window.py` | align.window | 12 | — |
@@ -246,14 +247,18 @@ Counts are collected items, with each parametrized case counted. Total: 411 item
 | F3-10 | Arabic digits stay as transcribed in every candidate | dec. 3 | active |
 | F3-11 | สามสี่ is not a span; `spoken_approximations` returns its offsets | dec. 4 | active |
 | F3-12 (×3) | after ปี, a month name or an era word, the pair is one digit-read date (67, 34, 23) | dec. 4 | active |
-| F3-13 | after วันที่, the pair is one digit-read date (วันที่สองสาม = 23) | dec. 4 | active (**fails on 862d973**: newmm splits วัน\|ที่สอง\|สาม) |
-| F3-14 | a day after วันที่ is not split by an ordinal token (วันที่สามสิบเอ็ดธันวาคม = 31) | lead clarification "วันที่ N stays date" | active (**fails on 862d973**: 11) |
-| F3-15 | a single-digit day after วันที่ is detected and flagged `single_digit` (real TVSpeech case) | dec. 4, 0002 cl. 4 | active (**fails on 862d973**: no span) |
+| F3-13 | after วันที่, the pair is one digit-read date (วันที่สองสาม = 23) | dec. 4 | active (failed on 862d973: newmm splits วัน\|ที่สอง\|สาม; passes on cd2ace2) |
+| F3-14 | a day after วันที่ is not split by an ordinal token (วันที่สามสิบเอ็ดธันวาคม = 31) | lead clarification "วันที่ N stays date" | active (failed on 862d973 with 11; passes on cd2ace2) |
+| F3-15 | a single-digit day after วันที่ is detected and flagged `single_digit` (real TVSpeech case) | dec. 4, 0002 cl. 4 | active (failed on 862d973 with no span; passes on cd2ace2) |
 | F3-16 | an approximation stays as transcribed context | dec. 4 | active |
 | F3-17 (×5) | a bare 4-digit year is a date only with no unit, classifier, % or comma after it | dec. 5 | active |
 | F3-18 (×7) | ดอลลาร์, ยูโร, เยน, ปอนด์, ฟรังก์, หยวน and เหรียญสหรัฐ are `price` | dec. 6 | active |
 | F3-19 (×2) | เหรียญ alone (medals) is not a price | dec. 6 | active |
 | F3-20 | ½ and ¾ are not spans and survive normalization, so §3.6 skips the clip | dec. 6 | active |
+| F3-21 (×3) | ที่ is split off a glued number word, and the word joins the following run unless a space separates them: อยู่ที่สี่พันเหรียญ = 4000; ปีที่สี่ สิบล้าน = 4 and 10,000,000; อยู่ที่หนึ่งจุดสามหนึ่ง = 1.31 (single-digit) | lead clarification "ที่ glued to a number word" | active |
+| F3-22 (×2) | ordinals after ปีที่ and ครั้งที่ are `plain` (ปีที่สามสิบ = 30, ครั้งที่สามสิบห้า = 35) | lead clarification "Ordinals after ปีที่ and ครั้งที่" | active |
+| F3-23 (×6) | regression guard: สามารถ, สี่แยก, หกล้ม, ห้าม, เก้าอี้ and สองแง่สองง่าม after ที่ are not numbers | lead clarification "ที่ glued …" | active |
+| F3-24 (×3) | ที่ inside a word (เจ้าหน้าที่, สถานที่, ได้ที่หนึ่ง) yields only single-digit spans, which are left out | lead clarification "ที่ glued …", 0002 cl. 4 | active |
 
 ### align.vocab, align.ctc, align.window
 VOC-01 … VOC-10, CTC-01 … CTC-11 and WIN-01 … WIN-10 are unchanged and `active`. WIN-03 (W ends at the clip's real last frame) now has its rule confirmed by 0002 cl. 5.
