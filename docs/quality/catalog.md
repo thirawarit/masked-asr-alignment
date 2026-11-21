@@ -1,0 +1,350 @@
+# Test catalog: 0001 scoring method, amended by 0002
+
+- Owner: qa-reviewer
+- Source specs (all Accepted):
+  - `docs/decisions/0000-gate-1-model-and-data.md`
+  - `docs/decisions/0001-scoring-method.md` (Gate 2, 2026-11-21)
+  - `docs/decisions/0002-decoder-scorer-for-digit-leak.md` (2026-11-21; amends 0001 §7 and answers the Phase A questions in "Clarifications of 0001")
+- Branch: `qa-reviewer/phase-a-0001-tests`
+- Status values:
+  - `active`: written; it runs now and fails until the module is built.
+  - `planned`: not written; a number or a rule is missing.
+  - `retired`: no longer applies.
+
+## How to run
+
+```
+uv sync --frozen
+uv run --frozen pytest
+```
+
+- **pytest and pyarrow** (`pytest>=9.2.0` in the dev group, `pyarrow>=26.0.1`) are in `pyproject.toml` and `uv.lock` since f2b44a7. Plain `uv run --frozen pytest` works.
+- **Markers** (registered in `tests/conftest.py`):
+  - `model`: needs `models/` (the CTC head and the Typhoon Whisper checkpoint). **Skipped unless `MASKED_ASR_RUN_MODEL=1`**, even when `models/` is present (0002 cl. 11).
+  - `data`: needs `data/raw/`.
+  - `synthetic`: needs `data/synthetic/`.
+- **Running the model tests.** Use `MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model`. They load about 3 GB and peak at about 5 GB.
+- **Finding the folders.** Marked tests are also skipped when their folders are absent. The tests find the folders by searching upwards from the repo root, so a worktree inside the main checkout finds them. Override the search with `MASKED_ASR_MODELS_DIR` or `MASKED_ASR_DATA_DIR`. The real-model loaders under test get `MASKED_ASR_MODELS_DIR` set to that folder.
+- **Offline.** An autouse fixture blocks every internet socket during tests and sets `HF_HUB_OFFLINE=1`.
+- **Lazy imports.** The package under test is imported inside each test, so a missing module shows up as a failing test, not as a collection error.
+- **Import mode.** `tests/` relies on pytest's default `prepend` import mode (`from _helpers import ...`, no `__init__.py`). Setting `--import-mode=importlib` would break that import.
+
+## Public interface (accepted in 0002 clarification 6, extended for 0002)
+
+Builders follow these names and signatures; anything not listed is private.
+- Offsets are half-open `[start, end)`.
+- Frames are 20 ms.
+- The blank id is 0.
+- Real-model loaders read the models folder from `MASKED_ASR_MODELS_DIR` (default: `<repo>/models`).
+
+### `masked_asr_alignment.constants` (alignment-engineer; read by all)
+| Constant | Value |
+|---|---|
+| `ENCODER_ID`, `ENCODER_REVISION`, `HEAD_ID`, `HEAD_REVISION` | the 0000 pins |
+| `VOCAB_SIZE` | 80 |
+| `FRAME_SECONDS` | 0.02 |
+| `MAX_CLIP_SECONDS` | 30.0 |
+| `EPS` | starts at 0.02 nats per frame |
+| `EPS_DEC` | starts at 0.5 nats per span (0002 change 5) |
+| `LEAK_THRESHOLD` | 0.5 |
+| `PRIOR_GAP_POINTS` | 10.0 (0002 change 6) |
+| `N_BOOTSTRAP` | 1000 |
+| `CI_LEVEL` | 0.95 |
+| `BOOTSTRAP_SEED` | an `int` |
+
+Function defaults must use these constants.
+
+### `masked_asr_alignment.numbers` (thai-number-builder)
+The pipeline is:
+1. `prenormalize`
+2. span detection
+3. candidate generation (which calls `finalize_target` on the context)
+
+| Module | Name | Signature / contract |
+|---|---|---|
+| `numbers.normalize` | `prenormalize` | `(text) -> str`. Implements §3.1–3.3: ํ+า→ำ, **ฌ→ช**, **ฯ expanded from a table** (e.g. กรุงเทพฯ→กรุงเทพมหานคร; anything else dropped), Thai→Arabic digits, ๆ expansion, the พ.ศ./ค.ศ. table. Keeps spaces, punctuation and Latin words. |
+| | `finalize_target` | `(text) -> str`. Strips punctuation, spaces and **Latin words** (0002 cl. 3). |
+| `numbers.spans` | `FORMATS` | `("price", "time", "phone", "date", "plain")` |
+| | `Span` | frozen dataclass: `start, end, text, format, value, latin_adjacent, label, multi_span, single_digit`. `latin_adjacent` means the word right next to the span, on either side, is Latin. `multi_span` means the transcript has more than one span. `single_digit` means a one-digit number. |
+| | `detect_spans` | `(text) -> list[Span]`, sorted and disjoint. "15 มกราคม 2567" gives **two** spans. |
+| | `recover_spoken_spans` | `(text) -> list[Span]`. For TVSpeech; `label` is the reading as transcribed. |
+| `numbers.candidates` | `digit_reading` | `(digits) -> str`. 0 → ศูนย์. |
+| | `Candidate` | frozen dataclass: `reading, main, text, span_start, span_end` |
+| | `make_candidates` | `(text, span, other_spans=()) -> list[Candidate]`. Returns one main `digit`, one main `cardinal`, and variants with `main=False`. Each **other** span is written in its cardinal reading, or kept as transcribed if it has a `label` (TVSpeech). The context is identical across all candidates. The phone cardinal reads each dash or space group as a cardinal, with a leading 0 → ศูนย์. |
+
+### `masked_asr_alignment.align` (alignment-engineer)
+| Module | Name | Signature / contract |
+|---|---|---|
+| `align.vocab` | `VocabError`, `load_vocab`, `encode_target`, `targets_in_vocab` | unchanged |
+| `align.ctc` | `force_align`, `char_frame_ranges`, `sentence_ctc_loss` | unchanged |
+| `align.window` | `candidate_window`, `common_window`, `frames_to_seconds`, `n_clip_frames` | unchanged. W never includes the padding. |
+| `align.emissions` | `clip_log_probs` | `(audio: np.ndarray, sr: int) -> Tensor[T_clip, 80]`. fp32 log-softmax, padded to 30 s and cropped to `n_clip_frames`. Raises `ValueError` for audio over 30 s. |
+
+### `masked_asr_alignment.scoring` (alignment-engineer)
+| Module | Name | Signature / contract |
+|---|---|---|
+| `scoring.span_score` | `CandidateScore` | The CTC fields as before, plus decoder fields that default to `None`/`False`: `dec_span_ce, dec_n_tokens, dec_mean_ce, dec_sentence_ce, dec_prior_subtracted, bpe_cross` |
+| | `window_stats`, `score_span`, `digit_leak` | as before. Variants are scored on the **main pair's** W and never widen it. |
+| `scoring.decoder_score` | `span_token_indices` | `(token_offsets, span_start, span_end) -> list[int]`. A token is a span token if it overlaps the span (`s < span_end and e > span_start`). |
+| | `DecoderScore` | frozen dataclass: `reading, main, span_ce, n_span_tokens, mean_ce, sentence_ce, prior_subtracted, bpe_cross` |
+| | `decoder_span_score` | `(candidate, token_logprobs, token_offsets, silent_token_logprobs=None) -> DecoderScore`. `span_ce` is −Σ log p over the span tokens. `prior_subtracted` is `span_ce` minus `span_ce` with 1 s of silent input. Raises `ValueError` on a length mismatch. |
+| | `decoder_delta` | `(digit, cardinal) -> float`. ΔDEC = CE(digit) − CE(cardinal). Uses `sentence_ce` if either candidate is `bpe_cross`. |
+| | `attach_decoder` | `(score: CandidateScore, dec: DecoderScore) -> CandidateScore`. Raises `ValueError` if `reading` or `main` differ. |
+| | `token_char_offsets` | `(text) -> list[(s, e)]`. Real tokenizer; offsets into the normalized text, ordered, covering it. |
+| | `decoder_token_logprobs` | `(audio, sr, text) -> (list[float], list[(s, e)])`. Real model, teacher-forced. The prompt `<\|startoftranscript\|><\|th\|><\|transcribe\|><\|notimestamps\|>` is excluded. |
+
+### `masked_asr_alignment.eval` (evaluation-analyst)
+| Module | Name | Signature / contract |
+|---|---|---|
+| `eval.metrics` | `SpanResult` | Adds the fields `multi_span=False`, `single_digit=False`, `scorer="ctc"`, `dec_ce_digit`, `dec_ce_cardinal`, `dec_sentence_ce_digit`, `dec_sentence_ce_cardinal`, `dec_mean_ce_digit`, `dec_mean_ce_cardinal`, `bpe_cross=False`. Raises `ValueError` unless `scorer == ("decoder" if digit_leak else "ctc")`. |
+| | `delta`, `span_winner`, `sentence_winner` | unchanged |
+| | `decoder_sentence_winner` | `(r)`. The lower decoder sentence CE wins (cl. 7). |
+| | `decoder_vs_ctc_sentence` | `(results, eps, eps_dec) -> (rate, [(clip, span)])`. Information only: decoder-decided winners vs the CTC sentence-loss winner (cl. 7). |
+| | `decoder_mean_flip_share` | `(results, eps_dec)`. Decoder-decided spans; the mean-per-token winner goes by sign only, no ε; decoder ties excluded (cl. 10). |
+| | `decoder_delta` | `(r) -> float`. ΔDEC, with the sentence-CE fallback when `bpe_cross`. |
+| | `winner` | `(r, eps, eps_dec) -> str`. Uses the span's own scorer. |
+| | **left-out spans** | `latin_adjacent` and `single_digit` spans are never in win rates, agreement, the flip share or silver accuracy. |
+| | `win_rates` | `(results, eps, eps_dec, scorer=None)`. `scorer=None` gives the combined main win rate; `"ctc"` or `"decoder"` gives one scorer. Ties count half. **digit_leak spans are included** (decided by the decoder). |
+| | `mean_delta`, `mean_decoder_delta` | `(results)`. CTC Δ over CTC-decided spans, and ΔDEC over decoder-decided spans. |
+| | `agreement` | `(results, eps, eps_dec) -> (rate, [(clip, span)])`. The span winner vs the sentence winner **of the same scorer**: CTC sentence loss for CTC-decided spans, decoder sentence CE for decoder-decided spans (cl. 7). The deciding scorer's ties and left-out spans are excluded. |
+| | `scorer_agreement` | `(results, eps, eps_dec) -> (rate, [(clip, span)])`. CTC vs decoder on clean spans; leaves out spans where **either** scorer ties (cl. 10), and left-out spans. |
+| | `per_char_flip_share` | `(results, eps)`. CTC-decided spans only. Main ties are excluded. The per-character winner goes by sign only, with no ε. |
+| | `silver_accuracy` | `(results, eps, eps_dec)`. Uses each span's scorer; ties and left-out spans excluded. |
+| | `prior_check` | `(results, eps_dec, max_gap_points=PRIOR_GAP_POINTS) -> dict`. Keys: `accuracy_digit_spoken`, `accuracy_cardinal_spoken`, `n_digit_spoken`, `n_cardinal_spoken`, `gap_points`, `flag`. Uses the decoder's decision for every span; `flag` is `gap_points > max_gap_points`. Raises `ValueError` on unlabelled rows. |
+| | `summarize` | `(results, eps, eps_dec, n_resamples=1000, seed=...)`. Keys per format and `overall`: `n_spans, n_digit_leak, n_latin_adjacent, n_single_digit, n_multi_span, n_ties, n_bpe_cross, win_rate_cardinal, win_rate_digit, win_rate_cardinal_ci, win_rate_cardinal_ctc, win_rate_cardinal_decoder, mean_delta, mean_delta_ci, mean_decoder_delta, mean_decoder_delta_ci, agreement, disagreements, info_decoder_vs_ctc_sentence, scorer_agreement, scorer_disagreements, bpe_cross_share_all, bpe_cross_share_decoder, per_char_flip_share, decoder_mean_flip_share, latin_adjacent_win_rate_cardinal`. Each mean Δ has its own bootstrap CI, and the two are never combined (cl. 8). `bpe_cross` is reported over all scored spans and over decoder-decided spans (cl. 9). Raises `ValueError` on mixed datasets. |
+| `eval.bootstrap` | `bootstrap_replicates`, `bootstrap_ci` | unchanged |
+| `eval.run_io` | `REQUIRED_RECORD_KEYS` | adds `scorer, dec_span_ce, dec_n_tokens, dec_sentence_ce, dec_prior_subtracted, bpe_cross` |
+| | `write_run_manifest` | adds `eps_dec` |
+
+### `masked_asr_alignment.data` (data-curator)
+Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extraction`, `tvspeech.load_tvspeech`.
+
+## Tests
+
+Counts are collected items, with each parametrized case counted. Total: 348 items in 17 files: 261 before 0002, 334 after round 1, and +14 for round 2 (EVM-35 … 44 and SELF-04).
+
+| File | Module | Items | Change for 0002 |
+|---|---|---|---|
+| `test_numbers_normalize.py` | numbers.normalize | 43 | +7 |
+| `test_numbers_spans.py` | numbers.spans | 35 | +7 (SPAN-05 rewritten) |
+| `test_numbers_candidates.py` | numbers.candidates | 51 | +7 |
+| `test_numbers_recover.py` | TVSpeech recovery | 14 | +1 |
+| `test_align_vocab.py` | align.vocab | 16 (3 `model`) | — |
+| `test_align_ctc.py` | align.ctc | 12 | — |
+| `test_align_window.py` | align.window | 12 | — |
+| `test_align_emissions.py` | align.emissions | 4 (all `model`) | new |
+| `test_scoring_span_score.py` | scoring.span_score | 21 | +2 |
+| `test_scoring_decoder_score.py` | scoring.decoder_score | 17 (2 `model`) | new |
+| `test_eval_metrics.py` | eval.metrics | 59 | rewritten (was 25); +10 in round 2 |
+| `test_eval_bootstrap.py` | eval.bootstrap | 8 | — |
+| `test_eval_run_io.py` | eval.run_io | 7 | +2 (RUN-03 parametrized) |
+| `test_constants.py` | constants | 8 | +2 |
+| `test_data_loading.py` | data.* | 13 (2 `data`) | — |
+| `test_project_limits.py` | all of src/ (static) | 21 | — |
+| `test_helpers_selfcheck.py` | test oracles and the `model` gate | 7 | +4 in round 2 (SELF-04) |
+
+### numbers.normalize (§3; 0002 cl. 3–4)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| NORM-01 | ํ+า folds to ำ | §3.1 | active |
+| NORM-02 | ๐–๙ → 0–9 | §3.1 | active |
+| NORM-03 | Thai digits inside text become Arabic | §3.1 | active |
+| NORM-04 | ฌ and ฯ do not survive; the output is in the vocabulary | §3.1 | active |
+| NORM-05 | ๆ repeats the previous word | §3.2 | active |
+| NORM-06 | no ๆ survives | §3.2 | active |
+| NORM-07 | พ.ศ. → พุทธศักราช | §3.3 | active |
+| NORM-08 | ค.ศ. → คริสต์ศักราช | §3.3 | active |
+| NORM-09 | punctuation outside spans is stripped | §3.4 | active |
+| NORM-10 | each punctuation mark is stripped | §3.4 | active |
+| NORM-11 | spaces are removed | §3.5 | active |
+| NORM-12 | `prenormalize` keeps spaces | §3.5, §4 | active |
+| NORM-13 | number-free sentences end up in the vocabulary | §3.6 | active |
+| NORM-14 | `finalize_target` is idempotent | §3.4–3.5 | active |
+| NORM-15 | `prenormalize` leaves Arabic digits alone | §3.1, §4 | active |
+| NORM-16 | ฌ → ช | 0002 cl. 4 | active |
+| NORM-17 | กรุงเทพฯ → กรุงเทพมหานคร | 0002 cl. 4 | active |
+| NORM-18 | ฯ that is not in the table is dropped | 0002 cl. 4 | active |
+| NORM-19 | Latin words are removed from the target | 0002 cl. 3 | active |
+| NORM-20 | `prenormalize` keeps Latin words for the flag | 0002 cl. 3 | active |
+
+### numbers.spans (§3.7, §4; 0002 cl. 1, 3, 4)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| SPAN-01 | the `FORMATS` constant | §4 | active |
+| SPAN-02 | price, time, and date spans with their unit words | §4 | active |
+| SPAN-03 | a price span is exactly the number plus บาท | §4 | active |
+| SPAN-04 | a phone span | §4 | active |
+| SPAN-05 | "15 มกราคม 2567" is **two** date spans (values 15 and 2567); the month is in exactly one; both are `multi_span` | 0002 cl. 1 | active (rewritten) |
+| SPAN-06 | a year after พ.ศ. is a date span | §3.3, §4 | active |
+| SPAN-07 | a plain number | §4 | active |
+| SPAN-08 | spans written in Thai digits | §3.1 | active |
+| SPAN-09 | a phone number in Thai digits | §3.1 | active |
+| SPAN-10 | offsets point at the span text | §4 | active |
+| SPAN-11 | spans are sorted and disjoint | §4 | active |
+| SPAN-12 | detected spans have no label | §2 | active |
+| SPAN-13 | no number means no span | §4 | active |
+| SPAN-14 | `latin_adjacent` is set when a Latin word sits directly before or after the span | §3.7 | active |
+| SPAN-15 | `latin_adjacent` is clear with no Latin word | §3.7 | active |
+| SPAN-16 | `latin_adjacent` is clear when the Latin word is far away | §3.7 | active |
+| SPAN-17 | one Thai word between the span and the Latin word means not adjacent, on either side and after the unit word | 0002 cl. 3 | active |
+| SPAN-18 | the `multi_span` flag | 0002 cl. 1 | active |
+| SPAN-19 | the `single_digit` flag | 0002 cl. 4 | active |
+
+### numbers.candidates (§3.4–3.6, §4; 0002 cl. 1, 3, 4)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| CAND-01 … CAND-12 | as before (digit table, main pair, hand-written targets, offsets, context, vocabulary, phone ศูนย์, โอ and สิบโมง variants, `num_to_thaiword`) | §3–4 | active |
+| CAND-13 | with several spans in FLEURS, the other span is written as cardinal in both candidates | 0002 cl. 1 | active |
+| CAND-14 | with several spans in TVSpeech, the other span is kept as transcribed | 0002 cl. 1 | active |
+| CAND-15 | the day and the year are scored separately; the other one is cardinal in the context | 0002 cl. 1 | active |
+| CAND-16 | the phone cardinal reads each group, with a leading 0 → ศูนย์ (dash and space forms) | 0002 cl. 4 | active |
+| CAND-17 | Latin words are removed from the candidates; the clip is kept; targets are in the vocabulary | 0002 cl. 3 | active |
+| CAND-18 | a single-digit span has identical main readings | 0002 cl. 4 | active |
+
+### numbers recovery (§4)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| REC-01 … REC-05 | as before | §2, §4 | active |
+| REC-06 | two recovered spans keep their own labels; both are `multi_span` | 0002 cl. 1 | active |
+
+### align.vocab, align.ctc, align.window
+VOC-01 … VOC-10, CTC-01 … CTC-11 and WIN-01 … WIN-10 are unchanged and `active`. WIN-03 (W ends at the clip's real last frame) now has its rule confirmed by 0002 cl. 5.
+
+### align.emissions (§5.1; 0002 cl. 5–6), all `model`
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| EMI-01 | T equals `n_clip_frames` (1 s → 50, 2 s → 100), not 1500: the padding is cropped | §5.1, 0002 cl. 5 | active |
+| EMI-02 | fp32, finite, each frame is a log-softmax | §5.1 | active |
+| EMI-03 | audio over 30 s raises `ValueError` | §2 | active |
+
+### scoring.span_score (§5.3–§7; 0002 cl. 5)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| SCO-01 … SCO-17 | as before | §5–7 | active |
+| SCO-18 | a variant whose own window would be (3,5) is scored on the main pair's W (2,5) | 0002 cl. 5 | active |
+| SCO-19 | a variant never changes the main W | 0002 cl. 5 | active |
+
+### scoring.decoder_score (0002 changes 2–5)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| DEC-01 | span tokens are the tokens that overlap the span; touching the span at an edge does not count | ch. 2 | active |
+| DEC-02 | hand-computed summed span CE (main), mean per token, and sentence CE | ch. 2 | active |
+| DEC-03 | a token crossing the left or right edge sets `bpe_cross` | ch. 4 | active |
+| DEC-04 | prior-subtracted score = span CE − span CE on silence | ch. 2 | active |
+| DEC-05 | a length mismatch raises | — | active |
+| DEC-06 | ΔDEC = CE(digit) − CE(cardinal); positive means cardinal | ch. 2 | active |
+| DEC-07 | with `bpe_cross`, the decision uses the sentence CE (and the result flips here) | ch. 4 | active |
+| DEC-08 | ε_dec ties are strict (`EPS_DEC`) | ch. 5 | active |
+| DEC-09 | `CandidateScore` decoder fields default to empty | cl. 6 | active |
+| DEC-10 | `attach_decoder` fills the decoder fields and keeps the CTC values | cl. 6 | active |
+| DEC-11 | `attach_decoder` refuses a different candidate | cl. 6 | active |
+| DEC-12 | real tokenizer offsets are ordered and cover the text (`model`) | ch. 3 | active |
+| DEC-13 | real decoder log-probs on silence: one finite value ≤ 0 per token, offsets match (`model`) | ch. 3 | active |
+
+### eval.metrics (§6, §8; 0002 ch. 1, 4–6, cl. 2)
+The toy tables are hand-computed in the test docstrings.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| EVM-01 | the sign of Δ | §6 | active |
+| EVM-02 | the strict ε tie rule | §6 | active |
+| EVM-03 | sentence winner: the lower loss | §6 | active |
+| EVM-04 | combined win rate on the toy table: 0.7 / 0.3 | 0002 ch. 1 | active (was 0.625) |
+| EVM-05 | win rates sum to 1 | §6 | active |
+| EVM-06 | all ties (CTC and decoder) give 0.5 / 0.5 | §6, ch. 5 | active |
+| EVM-07 | digit_leak spans are scored, not dropped (0.7 with them, 0.625 without) | 0002 ch. 1 | active (was "excluded") |
+| EVM-08 | mean CTC Δ 0.09; mean ΔDEC 4.0 | §8, ch. 1 | active |
+| EVM-09 | span-vs-sentence agreement 2/3, `[(c3, s4)]` | §6 | active |
+| EVM-10 | all agree | §6 | active |
+| EVM-11 | flip share 3/5: no ε on the per-character winner; main ties and latin_adjacent spans excluded | cl. 2 | active |
+| EVM-12 | silver accuracy 0.75 using each span's scorer, with the exclusions | cl. 2, ch. 1 | active |
+| EVM-13 | `summarize` keys | §8 | active |
+| EVM-14 | counts per format and overall: spans, digit_leak, latin, single-digit, multi_span, ties, bpe_cross | §8, ch. 4, cl. 2/4 | active |
+| EVM-15 | combined and per-scorer win rates per format and overall | ch. 1 | active |
+| EVM-16 | CIs are present and ordered | §8 | active |
+| EVM-17 | disagreements listed with clip ids | §6 | active |
+| EVM-18 | reproducible with a fixed seed | §8–9 | active |
+| EVM-19 | FLEURS and TVSpeech are never pooled | §8 | active |
+| EVM-20 | the sign of ΔDEC | ch. 2 | active |
+| EVM-21 | ΔDEC falls back to the sentence CE under `bpe_cross` | ch. 4 | active |
+| EVM-22 | the strict ε_dec tie rule | ch. 5 | active |
+| EVM-23 | the winner comes from the span's scorer | ch. 1 | active |
+| EVM-24 | `scorer` must match `digit_leak` | ch. 1 | active |
+| EVM-25 | latin_adjacent and single-digit spans are left out of the win rate | cl. 2, 4 | active |
+| EVM-26 | per-scorer win rates: 0.625 (ctc), 1.0 (decoder) | ch. 1 | active |
+| EVM-27 | agreement excludes ties and left-out spans | cl. 2 | active |
+| EVM-28 | CTC–decoder agreement on clean spans: 2/3, `[(c1, s2)]` | ch. 1 | active |
+| EVM-29 | prior check: a gap of exactly 10 points is not flagged | ch. 6 | active |
+| EVM-30 | prior check: a 20-point gap is flagged | ch. 6 | active |
+| EVM-31 | prior check needs labels | ch. 6 | active |
+| EVM-32 | mean Δ and mean ΔDEC per format and overall | ch. 1 | active |
+| EVM-33 | CTC–decoder agreement per format and overall | ch. 1 | active |
+| EVM-34 | the latin_adjacent win rate is reported separately | cl. 2 | active |
+| EVM-35 | decoder sentence winner: the lower decoder sentence CE | cl. 7 | active |
+| EVM-36 | agreement checks a decoder-decided span against the decoder's own sentence CE (3/4; against CTC it would be 2/4) | cl. 7 | active |
+| EVM-37 | decoder-decided spans vs the CTC sentence winner, reported as information: 0.0, `[(c3, s5)]` | cl. 7 | active |
+| EVM-38 | CTC–decoder agreement leaves out a clean span where the decoder ties | cl. 10 | active |
+| EVM-39 | decoder mean-per-token flip share is 2/4: no ε; decoder ties, latin_adjacent and CTC-decided spans excluded | cl. 10 | active |
+| EVM-40 | the CTC per-character flip share ignores decoder-decided spans | cl. 10 | active |
+| EVM-41 | `summarize` agreement per scorer (price 3/4, time 1, overall 5/6), plus the CTC-sentence information line | cl. 7 | active |
+| EVM-42 | `bpe_cross` share over all scored spans and over decoder-decided spans | cl. 9 | active |
+| EVM-43 | `summarize` reports both flip shares | cl. 10 | active |
+| EVM-44 | mean CTC Δ and mean ΔDEC each have their own CI, inside their own range; never combined | cl. 8 | active |
+
+Round 2 also changed `toy_table` s5 and `report_table` s8 and s9. Each gained explicit sentence losses so that the cl. 7 cross-check has hand-computed answers. EVM-01 … 34 give the same results as before.
+
+### eval.bootstrap, eval.run_io, constants, data, project limits, oracle self-checks
+- BOOT-01 … BOOT-08, DATA-01 … DATA-11, LIM-00 … LIM-06 and SELF-01 … SELF-03 are unchanged.
+- SELF-04 (4 cases) is new: `model` tests run only with `MASKED_ASR_RUN_MODEL=1`, not with it unset, `0` or empty (0002 cl. 11). The 9 `model` items are VOC-08 … 10, EMI-01 … 03 and DEC-12 … 13.
+- RUN-01 … RUN-05 are unchanged, with these additions:
+  - RUN-03 now covers missing `scorer` and `dec_span_ce`;
+  - RUN-04 checks `eps_dec`;
+  - RUN-06 (inside RUN-01) requires the decoder keys (0002 ch. 1–2, 4).
+- CON-01 … CON-06 are unchanged, with these additions:
+  - CON-07 `EPS_DEC` is a positive float;
+  - CON-08 `PRIOR_GAP_POINTS` is 10;
+  - CON-06 also checks the default of `prior_check`.
+
+### Planned (not written)
+| ID | What | Spec | Why planned |
+|---|---|---|---|
+| PLAN-01 | ε and ε_dec equal their calibrated values | §6, ch. 5 | The values are fixed on TTS + TVSpeech before FLEURS. Send me the numbers. |
+| PLAN-02 | the leak detector separates known spans (≤ 0.15 clean, ≥ 0.88 leaked; "20 นาที" is flagged) | §7, 0002 evidence | Needs the model and a labelled span list |
+| PLAN-03 | TTS end-to-end: the known reading wins (`synthetic`, `model`) | §2, 0002 evidence | Fixture manifest format and expected pass rate not given |
+| PLAN-08 | secondary variant table | §4 | Format not specified |
+| PLAN-10 | run report: TVSpeech credit, licence version unknown, dropped ids, and the prior-check stop rule | §2, §8, ch. 6 | Report format not specified (the manifest part is RUN-04) |
+| PLAN-13 | after extraction, `data/interim/fleurs_th_th/` matches the TSVs (`data`) | §2 | Waiting for the extraction layout |
+| PLAN-14 | `proj_out` is tied to `embed_tokens` | 0002 ch. 3 | Needs a model-loader interface; DEC-13 covers it only indirectly |
+
+Retired from the planned list:
+- PLAN-04: now EMI-01 … 03.
+- PLAN-05: now CAND-13 … 15.
+- PLAN-06: now NORM-19, SPAN-17, EVM-25/34.
+- PLAN-07: now EVM-11, 12 and 27.
+- PLAN-09: now DEC-*.
+- PLAN-11: now NORM-16 … 18, CAND-16, CAND-18 and SPAN-05.
+- PLAN-12: now SCO-18 and 19.
+
+### Not testable by an automated test
+- That ε and ε_dec are fixed before any FLEURS run. RUN-04 records both per run.
+- That the lead stops before reporting FLEURS if the prior check flags. `prior_check` gives the flag; the stop is a process rule.
+- That TTS clips are never used as evidence.
+- The licence terms.
+
+## Round-2 resolutions (0002 clarifications 7–11, decision E)
+The round-1 questions are resolved as follows:
+
+| Q | Resolved by | Tests |
+|---|---|---|
+| 1 | cl. 7: each scorer is checked against its own sentence score; the CTC sentence winner is information only | EVM-35, 36, 37, 41 |
+| 2 | cl. 8: separate means, each with its own CI, never added | EVM-08, 32, 44 |
+| 3 (denominator) | cl. 9: the share is reported over all scored spans and over decoder-decided spans | EVM-42 |
+| 4 | cl. 10: either-scorer ties are excluded; the decoder gets its own flip share | EVM-38, 39, 40, 43 |
+| 5 | cl. 11: `model` tests need `MASKED_ASR_RUN_MODEL=1`; loaders use `MASKED_ASR_MODELS_DIR` | SELF-04, conftest |
+
+## Open questions to research-lead (assumptions in these tests that 0002 does not state)
+1. **Either-scorer ties in span-vs-sentence agreement.** Cl. 10 ("agreement leaves out spans where either scorer ties") is applied to CTC–decoder agreement. Should it also drop a CTC-decided span from span-vs-sentence agreement when its ΔDEC ties, and the reverse? No test asserts that case.
+2. **"All scored spans" for the `bpe_cross` share.** Do latin_adjacent and single-digit spans count as scored? Tests assert only the shares that don't depend on the answer: the time group, and the decoder-decided share.
+3. **Bootstrap CI for mean ΔDEC.** Few spans leak, so many clip resamples contain no decoder-decided span. Should those resamples be skipped, or the CI marked undefined below some count? EVM-44 uses a table where every clip has one.
+4. **Decoder flip share for `bpe_cross` spans.** Their main decision uses the sentence CE, while the mean-per-token check is span-based. Should they count, or be excluded? No test covers this.
+5. **`bpe_cross` with one crossing candidate.** This is still an assumption: the span is flagged, with the sentence-CE fallback, when *either* main candidate has a crossing token (DEC-07, EVM-21). Cl. 9 answered only the denominator.
