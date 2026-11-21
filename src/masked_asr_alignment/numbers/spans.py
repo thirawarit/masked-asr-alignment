@@ -260,6 +260,7 @@ def detect_spans(text: str) -> list[Span]:
 
 # ---- spoken-number spans (TVSpeech) -----------------------------------------------------
 _DIGIT_VALUE = {w: i for i, w in enumerate(DIGIT_WORDS)}
+_GLUED_THI_RE = re.compile(r".*?ที่(" + NUMBER_TOKEN_RE.pattern + r")")
 _ELIDED_PLACE = {"พัน": 1_000, "หมื่น": 10_000, "แสน": 100_000, "ล้าน": 1_000_000}
 
 
@@ -268,8 +269,14 @@ def _morphemes(text: str) -> list[tuple[str, int, int]]:
     out: list[tuple[str, int, int]] = []
     pos = 0
     for tok in tokens(text):
-        if NUMBER_TOKEN_RE.fullmatch(tok):
-            for m in MORPHEME_RE.finditer(tok):
+        offset = 0
+        if not NUMBER_TOKEN_RE.fullmatch(tok):
+            # newmm glues ที่ to a number word (วัน|ที่สาม|สิบเอ็ด, อยู่|ที่สี่|พัน): split
+            # ที่ off so the number word joins the run (0003 lead clarification)
+            glued = _GLUED_THI_RE.fullmatch(tok)
+            offset = glued.start(1) if glued else -1
+        if offset >= 0:
+            for m in MORPHEME_RE.finditer(tok, offset):
                 out.append((m.group(0), pos + m.start(), pos + m.end()))
         pos += len(tok)
     return out

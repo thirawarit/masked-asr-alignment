@@ -121,7 +121,7 @@ def _number_readings(fmt: str, core: str, unit: str) -> tuple[str, str, list[tup
         cardinal = "".join(cardinal_int(g) for g in groups)
         variants.append(("cardinal_o", "".join(cardinal_int(g, zero=DIGIT_O) for g in groups)))
     elif fmt == "time" and clock and unit not in ("นาที", "วินาที"):
-        hour, sep, minute = clock.groups()
+        hour, _, minute = clock.groups()
         h = cardinal_int(str(int(hour)))
         tail = "นาฬิกา" if unit in CLOCK_UNITS else ""
         cardinal = h + "นาฬิกา" + ("" if minute == "00" else cardinal_int(str(int(minute))) + "นาที")
