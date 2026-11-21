@@ -197,6 +197,52 @@ def test_single_digit_day_after_wan_thi_is_detected_and_flagged():
     assert s.single_digit is True
 
 
+# ---- lead clarification: ที่ glued to a number word (after qa Phase B B1/N3) ------------------
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("ราคาอยู่ที่สี่พันเหรียญ", [("สี่พัน", "4000", False)]),  # อยู่|ที่สี่|พัน
+        ("ปีที่สี่ สิบล้าน", [("สี่", "4", True), ("สิบล้าน", "10000000", False)]),  # a space separates them
+        ("อยู่ที่หนึ่งจุดสามหนึ่ง", [("หนึ่งจุดสามหนึ่ง", "1.31", True)]),  # decimal, one-digit integer part
+    ],
+)
+def test_thi_is_split_off_a_glued_number_word(text, expected):
+    # F3-21: ที่ is split off for every ที่; the number word joins the following run
+    # of number words unless a space separates them (the lead's own examples)
+    _, spans = recover(text)
+    got = [(s.text, s.value, s.single_digit) for s in spans]
+    assert got == expected
+    assert all(s.format == "plain" for s in spans)
+
+
+@pytest.mark.parametrize(("text", "value"), [("ปีที่สามสิบ", "30"), ("ครั้งที่สามสิบห้า", "35")])
+def test_ordinals_after_pi_thi_and_khrang_thi_are_plain(text, value):
+    # F3-22: ปีที่ / ครั้งที่ + number is an ordinal, `plain`, not a date (decision 1
+    # "ปี before the number" means ปี + number only)
+    _, spans = recover(text)
+    s = only(spans)
+    assert (s.format, s.value) == ("plain", value)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["ที่สามารถทำได้", "ที่สี่แยกไฟแดง", "คนที่หกล้ม", "ที่ห้ามเข้า", "ที่เก้าอี้", "ที่สองแง่สองง่าม"],
+)
+def test_words_that_start_with_a_number_word_after_thi_are_not_numbers(text):
+    # F3-23: regression guard for splitting ที่ off: สามารถ, สี่แยก, หกล้ม, ห้าม,
+    # เก้าอี้ and สองแง่สองง่าม are words, not numbers
+    _, spans = recover(text)
+    assert spans == []
+
+
+@pytest.mark.parametrize("text", ["เจ้าหน้าที่สองคน", "สถานที่สามแห่ง", "ได้ที่หนึ่ง"])
+def test_thi_inside_a_word_only_yields_single_digit_spans(text):
+    # F3-24: when newmm splits a word like เจ้าหน้าที่ as เจ้าหน้า|ที่สอง, the
+    # recovered number is single-digit and so left out and counted; nothing is scored
+    _, spans = recover(text)
+    assert spans and all(s.single_digit for s in spans)
+
+
 def test_approximation_stays_as_transcribed_context():
     # F3-16
     p, spans = recover("มีสามสี่คนจ่ายยี่สิบบาท")
