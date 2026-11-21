@@ -68,6 +68,8 @@ The pipeline is:
 | | `Span` | frozen dataclass: `start, end, text, format, value, latin_adjacent, label, multi_span, single_digit`. `latin_adjacent` means the word right next to the span, on either side, is Latin. `multi_span` means the transcript has more than one span. `single_digit` means a one-digit number. |
 | | `detect_spans` | `(text) -> list[Span]`, sorted and disjoint. "15 มกราคม 2567" gives **two** spans. |
 | | `recover_spoken_spans` | `(text) -> list[Span]`. For TVSpeech; `label` is the reading as transcribed. |
+| | `spoken_approximations` | `(text) -> list[tuple[int, int]]` (0003 decision 4). TVSpeech: the offsets of excluded approximations such as สามสี่, which are counted, not spans. With a date cue (ปี, an era word, วันที่, a month name) right before, the pair is one digit-read date number instead. Also exported from `numbers`. |
+| | `tv_arabic_digits` | `(text) -> bool` (0003 decision 3). TVSpeech: the prenormalized transcript still has Arabic digits (พระราม 9). Those digits stay as transcribed in every candidate; the clip is flagged and counted. Also exported from `numbers`. |
 | `numbers.candidates` | `digit_reading` | `(digits) -> str`. 0 → ศูนย์. |
 | | `Candidate` | frozen dataclass: `reading, main, text, span_start, span_end` |
 | | `make_candidates` | `(text, span, other_spans=()) -> list[Candidate]`. Returns one main `digit`, one main `cardinal`, and variants with `main=False`. Each **other** span is written in its cardinal reading, or kept as transcribed if it has a `label` (TVSpeech). The context is identical across all candidates. The phone cardinal reads each dash or space group as a cardinal, with a leading 0 → ศูนย์. |
@@ -131,11 +133,12 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 369 items in 18 files.
+Counts are collected items, with each parametrized case counted. Total: 411 items in 19 files.
 - 261 before 0002.
 - 334 after round 1.
 - 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
-- 369 now: +10 NORM-21 … 24 (PLAN-15) and +11 MAN-01 … 10 (PLAN-13).
+- 369 after PLAN-13/15 (+10 NORM-21 … 24, +11 MAN-01 … 10).
+- 411 now: +42 F3-00 … 20 for 0003.
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -143,6 +146,7 @@ Counts are collected items, with each parametrized case counted. Total: 369 item
 | `test_numbers_spans.py` | numbers.spans | 35 | +7 (SPAN-05 rewritten) |
 | `test_numbers_candidates.py` | numbers.candidates | 51 | +7 |
 | `test_numbers_recover.py` | TVSpeech recovery | 14 | +1 |
+| `test_numbers_0003.py` | numbers (0003 span rules) | 42 | new (0003 decisions 1–6 and the lead clarifications) |
 | `test_align_vocab.py` | align.vocab | 16 (3 `model`) | — |
 | `test_align_ctc.py` | align.ctc | 12 | — |
 | `test_align_window.py` | align.window | 12 | — |
@@ -225,6 +229,31 @@ Counts are collected items, with each parametrized case counted. Total: 369 item
 |---|---|---|---|
 | REC-01 … REC-05 | as before | §2, §4 | active |
 | REC-06 | two recovered spans keep their own labels; both are `multi_span` | 0002 cl. 1 | active |
+
+### numbers: 0003 span rules (`tests/test_numbers_0003.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| F3-00 | `spoken_approximations` and `tv_arabic_digits` are exported from `numbers` | 0003 dec. 3–4 | active |
+| F3-01 (×2) | "N ปี" after the number is `plain`, with ปี in the span | dec. 1 | active |
+| F3-02 (×4) | ปี before the number, พ.ศ., a month name, and วันที่ N stay `date` | dec. 1, lead clarification | active |
+| F3-03 | a recovered age (ยี่สิบเก้าปี) is `plain` | dec. 1 | active |
+| F3-04 (×3) | the clock main pair for 08:30 น. / 08.30 นาฬิกา / 08:30 นาฬิกา: digit ศูนย์แปดจุดสามศูนย์นาฬิกา, cardinal แปดนาฬิกาสามสิบนาที | dec. 2 | active |
+| F3-05 | the minute is omitted at 00 (สิบนาฬิกา) | dec. 2 | active |
+| F3-06 | with no written unit, the digit reading has no นาฬิกา (23:35) | dec. 2 | active |
+| F3-07 | ":" is read as จุด | lead clarification | active |
+| F3-08 | the โมง and จุด forms are variants, never main | dec. 2 | active |
+| F3-09 (×3) | the `tv_arabic_digits` flag, including for Thai digits after prenormalize | dec. 3 | active |
+| F3-10 | Arabic digits stay as transcribed in every candidate | dec. 3 | active |
+| F3-11 | สามสี่ is not a span; `spoken_approximations` returns its offsets | dec. 4 | active |
+| F3-12 (×3) | after ปี, a month name or an era word, the pair is one digit-read date (67, 34, 23) | dec. 4 | active |
+| F3-13 | after วันที่, the pair is one digit-read date (วันที่สองสาม = 23) | dec. 4 | active (**fails on 862d973**: newmm splits วัน\|ที่สอง\|สาม) |
+| F3-14 | a day after วันที่ is not split by an ordinal token (วันที่สามสิบเอ็ดธันวาคม = 31) | lead clarification "วันที่ N stays date" | active (**fails on 862d973**: 11) |
+| F3-15 | a single-digit day after วันที่ is detected and flagged `single_digit` (real TVSpeech case) | dec. 4, 0002 cl. 4 | active (**fails on 862d973**: no span) |
+| F3-16 | an approximation stays as transcribed context | dec. 4 | active |
+| F3-17 (×5) | a bare 4-digit year is a date only with no unit, classifier, % or comma after it | dec. 5 | active |
+| F3-18 (×7) | ดอลลาร์, ยูโร, เยน, ปอนด์, ฟรังก์, หยวน and เหรียญสหรัฐ are `price` | dec. 6 | active |
+| F3-19 (×2) | เหรียญ alone (medals) is not a price | dec. 6 | active |
+| F3-20 | ½ and ¾ are not spans and survive normalization, so §3.6 skips the clip | dec. 6 | active |
 
 ### align.vocab, align.ctc, align.window
 VOC-01 … VOC-10, CTC-01 … CTC-11 and WIN-01 … WIN-10 are unchanged and `active`. WIN-03 (W ends at the clip's real last frame) now has its rule confirmed by 0002 cl. 5.
