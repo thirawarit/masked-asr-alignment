@@ -122,21 +122,24 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 ### Lead decisions on data (recorded 2026-11-21, Phase B of `data-curator/data-build`)
 - **Manifests** live at `<data root>/interim/manifests/<dataset>.jsonl`, one record per kept clip (`Clip` fields), plus `<dataset>.meta.json`. The meta holds the source revision, licence, counts, dropped ids with durations, and the source sha256 values.
 - **FLEURS spans are built on TSV column 3** (`transcript`, the raw transcription). Column 4 (`fleurs_transcription`) is kept as an extra field.
-  - The lead's description: column 4 differs only by lowercasing Latin text, the digits are the same, and 137 clips have digits in each column.
-  - qa-reviewer measured (Phase B report N5):
+  - Measured by qa-reviewer (Phase B report N5) and accepted by research-lead:
     - Column 4 also removes `" ( ) . , ' :` and U+200B: 278 of 1,460 rows differ from `col3.lower()`.
     - The number tokens, separators included, are identical in all rows.
-    - 293 rows have digits (286 kept, 98 unique sentence ids).
-  - The decision is unaffected. The "137" figure is open (report, question 2).
+    - **293 rows have digits: 286 kept, 98 unique sentence ids.**
+  - The lead's earlier "137" counted only the clips whose two columns differ, so it is superseded.
 - **TVSpeech audio stays inside the parquet file**, addressed by `audio_row`. `audio_path` points at the parquet file relative to the data root.
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 348 items in 17 files: 261 before 0002, 334 after round 1, and +14 for round 2 (EVM-35 … 44 and SELF-04).
+Counts are collected items, with each parametrized case counted. Total: 369 items in 18 files.
+- 261 before 0002.
+- 334 after round 1.
+- 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
+- 369 now: +10 NORM-21 … 24 (PLAN-15) and +11 MAN-01 … 10 (PLAN-13).
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
-| `test_numbers_normalize.py` | numbers.normalize | 43 | +7 |
+| `test_numbers_normalize.py` | numbers.normalize | 53 (1 `data`) | +7; +10 for PLAN-15 (0002 cl. 17) |
 | `test_numbers_spans.py` | numbers.spans | 35 | +7 (SPAN-05 rewritten) |
 | `test_numbers_candidates.py` | numbers.candidates | 51 | +7 |
 | `test_numbers_recover.py` | TVSpeech recovery | 14 | +1 |
@@ -151,6 +154,7 @@ Counts are collected items, with each parametrized case counted. Total: 348 item
 | `test_eval_run_io.py` | eval.run_io | 7 | +2 (RUN-03 parametrized) |
 | `test_constants.py` | constants | 8 | +2 |
 | `test_data_loading.py` | data.* | 13 (2 `data`) | — |
+| `test_data_manifests.py` | built data vs raw sources | 11 (all `data`) | new (PLAN-13) |
 | `test_project_limits.py` | all of src/ (static) | 21 | — |
 | `test_helpers_selfcheck.py` | test oracles and the `model` gate | 7 | +4 in round 2 (SELF-04) |
 
@@ -177,6 +181,10 @@ Counts are collected items, with each parametrized case counted. Total: 348 item
 | NORM-18 | ฯ that is not in the table is dropped | 0002 cl. 4 | active |
 | NORM-19 | Latin words are removed from the target | 0002 cl. 3 | active |
 | NORM-20 | `prenormalize` keeps Latin words for the flag | 0002 cl. 3 | active |
+| NORM-21 (×4) | `finalize_target` removes U+200B, U+200C, U+200D and U+FEFF | 0002 cl. 17 | active |
+| NORM-22 (×4) | each zero-width character is removed by the whole normalizer, mixed with spaces, ๆ and punctuation | 0002 cl. 17 | active |
+| NORM-23 | ๆ after U+200B repeats the word, not the zero-width character | 0002 cl. 17, §3.2 | active |
+| NORM-24 | the 9 kept FLEURS clips with U+200B normalize into the vocabulary and pass §3.6. They have no digits, so the whole transcript is the target; 3 contain the Latin word "AI". (`data`) | 0002 cl. 17, §3.6 | active |
 
 ### numbers.spans (§3.7, §4; 0002 cl. 1, 3, 4)
 | ID | Checks | Spec | Status |
@@ -304,6 +312,22 @@ The toy tables are hand-computed in the test docstrings.
 
 Round 2 also changed `toy_table` s5 and `report_table` s8 and s9. Each gained explicit sentence losses so that the cl. 7 cross-check has hand-computed answers. EVM-01 … 34 give the same results as before.
 
+### Built data vs raw sources (`tests/test_data_manifests.py`, all `data`; PLAN-13)
+These tests read the build outputs without changing them, and import nothing from `src/`. They split the raw TSVs on tab characters, independently of the loader.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| MAN-01 (×2) | each extracted split folder holds exactly the TSV's file names, all regular files, with no symlinks | §2 | active |
+| MAN-02 | `interim/fleurs_th_th/` holds only the split folders (markers allowed), with no `.partial-*` left behind | §2 | active |
+| MAN-03 | the kept and dropped sets partition the TSV: 1,447 kept; the 13 dropped are exactly the rows over 30 s, with their durations | §2 decision 4 | active |
+| MAN-04 | FLEURS meta: total and per-split counts, pinned revision `70bb2e8…`, licence `CC-BY-4.0`, maximum kept ≤ 30 s | §2, §9 | active |
+| MAN-05 | the FLEURS transcript is TSV column 3 byte for byte; `fleurs_transcription` is column 4 | lead decision | active |
+| MAN-06 | every FLEURS record: the audio path resolves to a regular file inside the data root, and samples, rate, mono and duration agree with the TSV and the WAV header; licence and revision are set | §2, §9 | active |
+| MAN-07 | FLEURS sources: recorded revision = `hf download` metadata = pin; sizes match; tar sha256 = LFS oid; TSV sha256 recomputed | §9, 0000 | active |
+| MAN-08 | TVSpeech meta: 570 / 570 / 0, licence `CC-BY, version unknown`, pinned revision `b5cca17…`, parquet sha256 = LFS oid | §2, §9 | active |
+| MAN-09 | each TVSpeech record addresses its own parquet row; the id and transcript equal `audio_id` and `sentence`; the path is the parquet file | lead decision | active |
+| MAN-10 | TVSpeech samples, rate, mono and duration agree with each embedded WAV header; all ≤ 30 s | §2 | active |
+
 ### eval.bootstrap, eval.run_io, constants, data, project limits, oracle self-checks
 - BOOT-01 … BOOT-08, DATA-01 … DATA-11, LIM-00 … LIM-06 and SELF-01 … SELF-03 are unchanged.
 - SELF-04 (4 cases) is new: `model` tests run only with `MASKED_ASR_RUN_MODEL=1`, not with it unset, `0` or empty (0002 cl. 11). The 9 `model` items are VOC-08 … 10, EMI-01 … 03 and DEC-12 … 13.
@@ -324,11 +348,12 @@ Round 2 also changed `toy_table` s5 and `report_table` s8 and s9. Each gained ex
 | PLAN-03 | TTS end-to-end: the known reading wins (`synthetic`, `model`) | §2, 0002 evidence | Fixture manifest format and expected pass rate not given |
 | PLAN-08 | secondary variant table | §4 | Format not specified |
 | PLAN-10 | run report: TVSpeech credit, licence version unknown, dropped ids, and the prior-check stop rule | §2, §8, ch. 6 | Report format not specified (the manifest part is RUN-04) |
-| PLAN-13 | after extraction, `data/interim/fleurs_th_th/` matches the TSVs, and the manifests match the raw sources (`data`) | §2, §9 | The layout is now known (lead decisions above). The Phase B spot checks confirmed it by hand; the test will be written on a test branch from main. |
 | PLAN-14 | `proj_out` is tied to `embed_tokens` | 0002 ch. 3 | Needs a model-loader interface; DEC-13 covers it only indirectly |
-| PLAN-15 | U+200B (zero-width space, found in 9 kept FLEURS transcripts) is removed by `finalize_target` | §3.5, §3.6 | Waiting for research-lead: does "remove spaces" cover U+200B? (Phase B report N4) |
+| PLAN-16 | the eval run manifest records the **code git commit** and the **sha256 of each data manifest** (`interim/manifests/<dataset>.jsonl`), and the recorded sha256 matches the file | §9, lead answer (Phase B Q3) | Needs an interface extension for the eval build. Proposed: `write_run_manifest(..., data_manifests: Mapping[str, Path])`, which hashes each file and stores `{dataset: {"path", "sha256"}}`. Confirm with evaluation-analyst. There is no building-commit field in `*.meta.json`, by decision. |
 
 Retired from the planned list:
+- PLAN-13: now MAN-01 … 10 (`tests/test_data_manifests.py`).
+- PLAN-15: now NORM-21 … 24 (0002 cl. 17).
 - PLAN-04: now EMI-01 … 03.
 - PLAN-05: now CAND-13 … 15.
 - PLAN-06: now NORM-19, SPAN-17, EVM-25/34.
