@@ -179,3 +179,50 @@ def test_latin_words_are_removed_from_the_target(text, expected):
 def test_prenormalize_keeps_latin_words_for_the_flag():
     # NORM-20: latin_adjacent is decided on spans, so prenormalize keeps Latin
     assert "iPhone" in norm().prenormalize("ผมซื้อ iPhone 15")
+
+
+# ---- zero-width characters (0002 clarification 17; PLAN-15) ------------------------
+ZERO_WIDTH = ["​", "‌", "‍", "﻿"]  # ZWSP, ZWNJ, ZWJ, BOM / ZWNBSP
+
+
+@pytest.mark.parametrize("zw", ZERO_WIDTH, ids=["U+200B", "U+200C", "U+200D", "U+FEFF"])
+def test_zero_width_characters_are_removed(zw):
+    # NORM-21: §3.5 "remove spaces" also removes U+200B, U+200C, U+200D and U+FEFF
+    assert norm().finalize_target(f"ไป{zw}ที่{zw}บ้าน") == "ไปที่บ้าน"
+
+
+@pytest.mark.parametrize("zw", ZERO_WIDTH, ids=["U+200B", "U+200C", "U+200D", "U+FEFF"])
+def test_zero_width_characters_removed_through_the_whole_normalizer(zw):
+    # NORM-22: also when mixed with ordinary spaces, ๆ and punctuation
+    out = full(f"{zw}เด็ก{zw}ๆ {zw}ไป{zw} โรงเรียน.{zw}")
+    assert out == "เด็กเด็กไปโรงเรียน"
+    assert set(out) <= TARGET_CHARS
+
+
+def test_zero_width_space_does_not_split_a_word_for_mai_yamok():
+    # NORM-23: ๆ repeats the word, not the zero-width character in front of it
+    out = full("ช้า​ๆ")
+    assert out == "ช้าช้า"
+
+
+FLEURS_ZW_CLIPS = 9  # Phase B report N4: 9 kept FLEURS transcripts contain U+200B
+
+
+@pytest.mark.data
+def test_fleurs_clips_with_zero_width_space_pass_the_vocab_check(data_path):
+    # NORM-24 (0002 cl. 17 + §3.6): the 9 kept FLEURS clips with U+200B normalize
+    # into model A's vocabulary (none has digits, so the whole transcript is the target;
+    # three also contain the Latin word "AI", removed per cl. 3)
+    import json
+
+    manifest = data_path / "interim" / "manifests" / "fleurs_th_th.jsonl"
+    assert manifest.is_file(), "run the data build first (python -m masked_asr_alignment.data.build)"
+    rows = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines()]
+    hit = [r for r in rows if any(z in r["transcript"] for z in ZERO_WIDTH)]
+    assert len(hit) == FLEURS_ZW_CLIPS
+    bad = {}
+    for r in hit:
+        out = full(r["transcript"])
+        if not out or not set(out) <= TARGET_CHARS:
+            bad[r["clip_id"]] = sorted(set(out) - TARGET_CHARS)
+    assert not bad, bad
