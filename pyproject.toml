@@ -10,6 +10,7 @@ dependencies = [
     "manim>=0.22.1",
     "numpy>=2.5.5",
     "pandas>=3.1.1",
+    "pyarrow>=26.0.1",
     "pythainlp>=5.4.0",
     "soundfile>=0.14.0",
     "torch>=2.15.0",
@@ -23,3 +24,8 @@ masked-asr-alignment = "masked_asr_alignment:main"
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
