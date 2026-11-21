@@ -2,7 +2,7 @@
 
 - Status: **Accepted**
 - Date: 2026-11-21
-- Decided by: the user ("approve"). Decisions A–D are accepted as recommended. Decision E (clarifications 7–11) accepted later the same day ("approve and commit").
+- Decided by: the user ("approve"). Decisions A–D are accepted as recommended. Decision E (clarifications 7–11) accepted later the same day ("approve and commit"), decision F (clarifications 12–16) after that ("merge and approve"), and decision G (clarification 17) last ("merge, approve and commit").
 - Dependencies added with the same approval: `pyarrow>=26.0.1` and the dev group `pytest>=9.2.0`.
 - Author: research-lead
 - Based on: the alignment-engineer decoder smoke test, branch `alignment-engineer/model-a-smoke-test` @ d1d9773, which 0001 decision 1 approved. The test uses 6 known-truth TTS clips and 3 FLEURS clips.
@@ -82,6 +82,20 @@ These answer qa-reviewer's second set of questions (branch @ c51d510).
 10. **Exclusions.** Agreement leaves out spans where either scorer ties. The decoder's mean-per-token check gets its own flip share, computed like the CTC per-character one.
 11. **Model tests.** They are skipped unless `MASKED_ASR_RUN_MODEL=1` is set, even when `models/` is present, because they load about 3 GB and peak at about 5 GB. Loaders find the models folder with `MASKED_ASR_MODELS_DIR` (default `<repo>/models`).
 
+## Clarifications, round 3 (Accepted, decision F)
+These answer qa-reviewer's third set of questions (branch @ 23524ba). None is covered by a test yet. They are needed before the evaluation build, not before the data build.
+
+12. **Ties in span-vs-sentence agreement.** Each span is checked only by the scorer that decided it, so only that scorer's tie excludes it. The "either scorer ties" rule in clarification 10 applies only to CTC–decoder agreement.
+13. **`bpe_cross` share denominator.** "All scored spans" means every span the decoder scores: `latin_adjacent` spans count, and single-digit spans do not, because they are never scored.
+14. **Bootstrap with few decoder-decided spans.** Resamples with no decoder-decided span are skipped, and the number skipped is reported. With fewer than 10 decoder-decided spans in a format, its mean ΔDEC CI is reported as undefined.
+15. **`bpe_cross` spans in the decoder flip share.** They are left out and counted, because their decision is not span-based and the mean-per-token check has nothing to flip against.
+16. **`bpe_cross` trigger.** Confirmed: a span is `bpe_cross` when either main candidate has a token crossing the span edge, so both candidates are always judged with the same measure.
+
+## Clarifications, round 4 (Accepted, decision G)
+This answers qa-reviewer's Phase B review of the data build (`qa-reviewer/phase-b-data-build` @ 2779b22).
+
+17. **Zero-width characters.** 0001 §3.5 ("remove spaces") also removes U+200B (zero-width space), and with it U+200C, U+200D and U+FEFF. Nine kept FLEURS transcripts contain U+200B. Without this rule, the §3.6 vocabulary check would skip those clips.
+
 ## Decisions needed
 | # | Question | Recommendation |
 |---|---|---|
@@ -90,3 +104,5 @@ These answer qa-reviewer's second set of questions (branch @ c51d510).
 | C | Decoder tie threshold | ε_dec = 0.5 nats per span, fixed on TTS and TVSpeech before FLEURS |
 | D | Clarifications 1–6 above | Accept as written |
 | E | Clarifications 7–11 above (round 2) | Accept as written (accepted) |
+| F | Clarifications 12–16 above (round 3) | Accept as written (accepted) |
+| G | Clarification 17 above (round 4) | Accept as written (accepted) |

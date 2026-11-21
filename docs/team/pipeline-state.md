@@ -1,6 +1,11 @@
 ## Pipeline State — v7 (2026-11-21)
-Current stage: TEST_SPEC (Stage 3)
-Waiting for: qa-reviewer's round-2 follow-up (clarifications 7–11); then MERGE GATE for `qa-reviewer/phase-a-0001-tests`
+Current stage: BUILD (Stage 4), step 2 of 4: thai-number-builder
+Waiting for: thai-number-builder build (normalizer, spans, candidates, TVSpeech recovery); then qa-reviewer Phase B; then MERGE GATE
+Done: user merged `data-curator/data-build` and `qa-reviewer/phase-b-data-build`; 0002 decision G accepted; `__pycache__/` added to .gitignore
+Done: data-curator build (3442235): FLEURS 1,447 kept / 13 dropped, TVSpeech 570; manifests in data/interim/manifests/; qa Phase B: pass with notes (N1–N6 non-blocking), 41 pass / 9 skip / 298 fail (missing modules only)
+Tracked: remove the MAX_CLIP_SECONDS fallback in data/clips.py once constants.py exists (qa N1)
+Done: user merged `qa-reviewer/phase-a-0001-tests` (merge ea7fb01); 0002 decision F accepted
+Done: qa-reviewer round 2 (23524ba): 348 tests; lead re-ran plain `uv run --frozen pytest`: 29 pass, 9 skipped (model gate), 310 fail (309 missing modules, DATA-06 no FLEURS loader); only tests/ and docs/quality/ touched; based on f2b44a7
 Done: 0002 decision E accepted; docs + pyproject.toml/uv.lock committed on the main branch
 Done: qa-reviewer 0002 update (c51d510): 334 tests in 17 files; branch touches only tests/ and docs/quality/
 Done: 0002 accepted; pyarrow 26.0.1 + dev pytest 9.2.0 added to pyproject.toml/uv.lock (uncommitted, main checkout)
@@ -27,6 +32,8 @@ Done: alignment-engineer decoder smoke test (d1d9773): decoder right on 6/6 TTS 
 | Date | Decision | Record |
 |---|---|---|
 | 2026-11-20 | Gate 1 accepted: model A only; Minimal data (≈1.5 GB); non-commercial research, share-alike OK, no gated/account data; no test set for now | docs/decisions/0000-gate-1-model-and-data.md |
+| 2026-11-21 | 0002 decision G accepted: clarification 17 (§3.5 also removes U+200B, U+200C, U+200D, U+FEFF) | docs/decisions/0002-decoder-scorer-for-digit-leak.md |
+| 2026-11-21 | 0002 decision F accepted: clarifications 12–16 (deciding scorer's tie only in span-vs-sentence; bpe_cross denominator; bootstrap skips empty resamples, CI undefined below 10 decoder spans; bpe_cross out of decoder flip share; bpe_cross if either candidate crosses) | docs/decisions/0002-decoder-scorer-for-digit-leak.md |
 | 2026-11-21 | 0002 decision E accepted: clarifications 7–11 (decoder cross-check vs its own sentence CE; mean Δ per scorer; bpe_cross share two ways; agreement excludes either-scorer ties; model tests gated by MASKED_ASR_RUN_MODEL=1) | docs/decisions/0002-decoder-scorer-for-digit-leak.md |
 | 2026-11-21 | 0002 accepted: Whisper decoder scores all spans, decides digit_leak spans; summed span CE; ε_dec 0.5 [to calibrate]; clarifications 1–6; pyarrow + pytest added | docs/decisions/0002-decoder-scorer-for-digit-leak.md |
 | 2026-11-21 | Gate 2 accepted: digit-leak spans flagged and excluded, plus a Whisper-decoder smoke test; add pyarrow; main measure = mean per frame over the common window W; drop the 13 clips over 30 s; TTS clips kept as local fixtures | docs/decisions/0001-scoring-method.md |
@@ -40,3 +47,5 @@ Done: alignment-engineer decoder smoke test (d1d9773): decoder right on 6/6 TTS 
 | 2026-11-20 | GATE_1 | METHOD_SPEC | User: "go with your recommendations" |
 | 2026-11-21 | METHOD_SPEC | GATE_2 | Downloads and smoke test done; 0001 drafted (Proposed) |
 | 2026-11-21 | GATE_2 | TEST_SPEC | User: "approve". Dispatched qa-reviewer Phase A; alignment-engineer decoder smoke test (approved in 0001 decision 1) |
+| 2026-11-21 | TEST_SPEC | BUILD | User: "merge and approve". Merged Phase A tests (ea7fb01, 348 tests); dispatched data-curator build |
+| 2026-11-21 | BUILD step 1 | BUILD step 2 | User: "merge, approve and commit". Data build merged; dispatched thai-number-builder |
