@@ -2,11 +2,13 @@
 
 Interface (docs/quality/catalog.md):
     masked_asr_alignment.numbers.normalize.prenormalize(text: str) -> str
-        §3.1-3.3. Folds ํ+า into ำ, maps ฌ and ฯ, converts Thai digits to Arabic,
-        expands ๆ, verbalizes abbreviations. Keeps spaces and punctuation
-        (span detection still needs them).
+        §3.1-3.3. Folds ํ+า into ำ, maps ฌ -> ช, expands ฯ from a table (drops it
+        otherwise), converts Thai digits to Arabic, expands ๆ, verbalizes
+        abbreviations. Keeps spaces, punctuation and Latin words (span
+        detection and the latin_adjacent flag still need them).
     masked_asr_alignment.numbers.normalize.finalize_target(text: str) -> str
-        §3.4-3.5. Strips punctuation and spaces from text that has no spans left.
+        §3.4-3.5 and 0002 clarification 3. Strips punctuation, spaces and Latin
+        words from text that has no spans left.
 """
 
 from __future__ import annotations
@@ -49,12 +51,27 @@ def test_thai_digits_inside_text_become_arabic():
 
 @pytest.mark.parametrize("text", ["เฌอ", "กรุงเทพฯ", "ฯลฯ", "เณร ฌาน"])
 def test_cho_kachoe_and_paiyannoi_are_mapped_out(text):
-    # NORM-04: the exact mapping rule is not in the spec (open question); only
-    # check that neither character survives and the result is in the vocabulary.
+    # NORM-04: neither character survives and the result is in the vocabulary.
     out = full(text)
     assert "ฌ" not in out and "ฯ" not in out
     assert out, "mapping must not delete the whole text"
     assert set(out) <= TARGET_CHARS
+
+
+def test_cho_kachoe_maps_to_cho_chang():
+    # NORM-16 (0002 clarification 4): ฌ -> ช
+    assert full("เฌอ") == "เชอ"
+    assert full("เณร ฌาน") == "เณรชาน"
+
+
+def test_paiyannoi_expanded_from_table():
+    # NORM-17 (0002 clarification 4): กรุงเทพฯ -> กรุงเทพมหานคร (the table's example)
+    assert full("กรุงเทพฯ") == "กรุงเทพมหานคร"
+
+
+def test_paiyannoi_not_in_table_is_dropped():
+    # NORM-18 (0002 clarification 4): anything not in the table is dropped
+    assert full("ทดสอบฯ") == "ทดสอบ"
 
 
 # ---- §3.2 ๆ expansion -----------------------------------------------------
@@ -143,3 +160,22 @@ def test_finalize_is_idempotent():
 def test_arabic_digits_untouched_by_prenormalize():
     # NORM-15: digits are verbalized by the candidates (§4), not by prenormalize.
     assert "20" in norm().prenormalize("ราคา 20 บาท")
+
+
+# ---- Latin words (0002 clarification 3) ---------------------------------------
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("ผมซื้อ iPhone วันนี้", "ผมซื้อวันนี้"),
+        ("ความจุ GB", "ความจุ"),
+        ("ใช้ PromptPay ได้ครับ", "ใช้ได้ครับ"),
+    ],
+)
+def test_latin_words_are_removed_from_the_target(text, expected):
+    # NORM-19: Latin words are removed from the alignment target (the clip is kept)
+    assert full(text) == expected
+
+
+def test_prenormalize_keeps_latin_words_for_the_flag():
+    # NORM-20: latin_adjacent is decided on spans, so prenormalize keeps Latin
+    assert "iPhone" in norm().prenormalize("ผมซื้อ iPhone 15")

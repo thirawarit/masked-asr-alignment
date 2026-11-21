@@ -7,8 +7,10 @@ Interface (docs/quality/catalog.md):
         text: str               # the number plus its unit words (§4)
         format: str             # one of FORMATS
         value: str              # the number as Arabic digits, e.g. "20", "2567"
-        latin_adjacent: bool    # §3.7
+        latin_adjacent: bool    # §3.7: the word right next to the span is Latin (0002 cl. 3)
         label: str | None       # None for detect_spans; "digit"/"cardinal" for recover_spoken_spans
+        multi_span: bool        # the transcript has more than one span (0002 cl. 1)
+        single_digit: bool      # one-digit number: both readings identical (0002 cl. 4)
     detect_spans(text: str) -> list[Span]
         `text` is prenormalize() output (Arabic digits). Spans sorted by start, non-overlapping.
 """
@@ -79,16 +81,16 @@ def test_phone_span():
     assert squash(span.text).endswith("5678")
 
 
-def test_date_with_month_name():
-    # SPAN-05: how a full date splits into spans is not fixed by the spec, so
-    # only require: every span is a date, the month name is inside a span, and
-    # both numbers are covered.
+def test_date_with_month_name_is_two_spans():
+    # SPAN-05 (0002 clarification 1): "15 มกราคม 2567" is two spans, the day and
+    # the year. The month name is a date unit word inside exactly one of them
+    # (which one is not fixed).
     prenorm, spans = detect("วันที่ 15 มกราคม 2567")
-    assert spans
+    assert len(spans) == 2
     assert all(s.format == "date" for s in spans)
-    joined = " ".join(s.text for s in spans)
-    assert "มกราคม" in joined
-    assert "15" in joined and "2567" in joined
+    assert [s.value for s in spans] == ["15", "2567"]
+    assert sum("มกราคม" in s.text for s in spans) == 1
+    assert all(s.multi_span for s in spans)
 
 
 def test_buddhist_era_year_is_a_date_span():
@@ -191,9 +193,41 @@ def test_latin_adjacent_flag_clear_without_latin():
 
 
 def test_latin_adjacent_flag_clear_when_latin_word_is_far():
-    # SPAN-16: many words between the Latin word and the span. ("within 1 word"
-    # at distance exactly 2 is an open question and is not tested.)
+    # SPAN-16: many words between the Latin word and the span.
     _, spans = detect("ผมซื้อ iPhone เมื่อวานนี้ที่ร้านค้าใหญ่ในเมือง ราคา 30000 บาท")
     price = [s for s in spans if s.value == "30000"]
     assert len(price) == 1
     assert price[0].latin_adjacent is False
+
+
+@pytest.mark.parametrize(
+    ("text", "flag"),
+    [
+        ("ซื้อ iPhone รุ่น 15 มา", False),  # one Thai word between: not adjacent
+        ("จ่าย 20 บาท PromptPay", True),  # Latin word right after the unit word
+        ("จ่าย 20 บาท ผ่าน PromptPay", False),  # one Thai word between
+    ],
+)
+def test_latin_adjacent_means_the_word_right_next_to_the_span(text, flag):
+    # SPAN-17 (0002 clarification 3): only the word right next to the span, on
+    # either side; the span includes its unit words.
+    _, span = only_span(text)
+    assert span.latin_adjacent is flag
+
+
+# ---- multi_span and single-digit spans (0002 clarifications 1 and 4) ---------
+def test_multi_span_flag():
+    # SPAN-18: every span of a clip with several spans is flagged multi_span
+    _, spans = detect("ราคา 20 บาท เวลา 10 นาฬิกา")
+    assert len(spans) == 2
+    assert all(s.multi_span is True for s in spans)
+    _, one = only_span("ราคา 20 บาท")
+    assert one.multi_span is False
+
+
+@pytest.mark.parametrize(("text", "flag"), [("ราคา 5 บาท", True), ("ราคา 20 บาท", False), ("ปี 2567", False)])
+def test_single_digit_flag(text, flag):
+    # SPAN-19: single-digit spans (both readings identical) are flagged so they
+    # can be left out and counted
+    _, span = only_span(text)
+    assert span.single_digit is flag

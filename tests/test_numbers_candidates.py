@@ -9,11 +9,13 @@ Interface (docs/quality/catalog.md):
         text: str         # the finished alignment target for the whole transcript
         span_start: int   # text[span_start:span_end] is the span reading, units included
         span_end: int
-    make_candidates(text: str, span: Span) -> list[Candidate]
-        `text` is the prenormalize() output that `span` was detected in.
-
-Only transcripts with a single number span are used here; how other spans in
-the same transcript are written is an open question.
+    make_candidates(text: str, span: Span, other_spans: Sequence[Span] = ()) -> list[Candidate]
+        `text` is the prenormalize() output that `span` was detected in;
+        `other_spans` are the transcript's other spans. In every candidate each
+        other span is written in its cardinal reading, or kept as transcribed
+        when it carries a silver label (TVSpeech) (0002 clarification 1).
+        Phone cardinal: each dash/space group read as a cardinal, each leading 0
+        as ศูนย์ (0002 clarification 4). Latin words are removed (clarification 3).
 """
 
 from __future__ import annotations
@@ -175,3 +177,88 @@ def test_cardinal_reading_matches_pythainlp():
     _, _, cands = build("มีนักเรียน 25 คน")
     _, c = main_pair(cands)
     assert span_text(c) == num_to_thaiword(25)
+
+
+# ---- 0002 clarifications -----------------------------------------------------------
+def build_all(text: str, recovered: bool = False):
+    """Candidates for every span of a transcript, passing the other spans."""
+    prenorm = mod("numbers.normalize").prenormalize(text)
+    sp = mod("numbers.spans")
+    spans = sp.recover_spoken_spans(prenorm) if recovered else sp.detect_spans(prenorm)
+    make = mod("numbers.candidates").make_candidates
+    return spans, [make(prenorm, s, [o for o in spans if o is not s]) for s in spans]
+
+
+def test_multi_span_other_spans_written_as_cardinal():
+    # CAND-13 (clarification 1): FLEURS, other span in its cardinal reading in both candidates
+    spans, per_span = build_all("ราคา 20 บาท เวลา 10 นาฬิกา")
+    assert len(spans) == 2
+    d1, c1 = main_pair(per_span[0])
+    d2, c2 = main_pair(per_span[1])
+    assert d1.text == "ราคาสองศูนย์บาทเวลาสิบนาฬิกา"
+    assert c1.text == "ราคายี่สิบบาทเวลาสิบนาฬิกา"
+    assert d2.text == "ราคายี่สิบบาทเวลาหนึ่งศูนย์นาฬิกา"
+    assert c2.text == "ราคายี่สิบบาทเวลาสิบนาฬิกา"
+    for cands in per_span:
+        assert len({left(c) for c in cands}) == 1
+        assert len({right(c) for c in cands}) == 1
+
+
+def test_multi_span_tvspeech_other_spans_kept_as_transcribed():
+    # CAND-14 (clarification 1): on TVSpeech the other span stays exactly as spoken
+    spans, per_span = build_all("ราคายี่สิบบาทเวลาหนึ่งศูนย์นาฬิกา", recovered=True)
+    assert len(spans) == 2
+    d1, c1 = main_pair(per_span[0])
+    assert d1.text == "ราคาสองศูนย์บาทเวลาหนึ่งศูนย์นาฬิกา"
+    assert c1.text == "ราคายี่สิบบาทเวลาหนึ่งศูนย์นาฬิกา"
+    d2, c2 = main_pair(per_span[1])
+    assert d2.text == "ราคายี่สิบบาทเวลาหนึ่งศูนย์นาฬิกา"
+    assert c2.text == "ราคายี่สิบบาทเวลาสิบนาฬิกา"
+
+
+def test_two_date_spans_are_scored_separately():
+    # CAND-15 (clarification 1): day and year are separate spans; the other one
+    # is cardinal in the context
+    spans, per_span = build_all("วันที่ 15 มกราคม 2567")
+    assert len(spans) == 2
+    d_day, c_day = main_pair(per_span[0])
+    assert "สองพันห้าร้อยหกสิบเจ็ด" in right(d_day)
+    assert right(d_day) == right(c_day)
+    d_year, c_year = main_pair(per_span[1])
+    assert "สิบห้า" in left(d_year)
+    assert "สองห้าหกเจ็ด" in span_text(d_year)
+    assert "สองพันห้าร้อยหกสิบเจ็ด" in span_text(c_year)
+
+
+@pytest.mark.parametrize(
+    ("text", "cardinal_span"),
+    [
+        ("โทร 081-234-5678 นะ", "ศูนย์แปดสิบเอ็ดสองร้อยสามสิบสี่ห้าพันหกร้อยเจ็ดสิบแปด"),
+        ("โทร 02 123 4567 นะ", "ศูนย์สองหนึ่งร้อยยี่สิบสามสี่พันห้าร้อยหกสิบเจ็ด"),
+    ],
+)
+def test_phone_cardinal_reads_each_group(text, cardinal_span):
+    # CAND-16 (clarification 4): each dash or space group as a cardinal, each
+    # leading 0 as ศูนย์ (081 -> ศูนย์แปดสิบเอ็ด)
+    _, _, cands = build(text)
+    _, c = main_pair(cands)
+    assert span_text(c) == cardinal_span
+
+
+def test_latin_words_removed_from_candidates():
+    # CAND-17 (clarification 3): Latin removed, clip kept, targets in vocab
+    _, span, cands = build("ผมซื้อ iPhone 15 วันนี้")
+    assert span.latin_adjacent is True
+    d, c = main_pair(cands)
+    assert d.text == "ผมซื้อหนึ่งห้าวันนี้"
+    assert c.text == "ผมซื้อสิบห้าวันนี้"
+    for cand in cands:
+        assert set(cand.text) <= TARGET_CHARS
+
+
+def test_single_digit_main_readings_are_identical():
+    # CAND-18 (clarification 4): why single-digit spans are left out
+    _, span, cands = build("ราคา 5 บาท")
+    assert span.single_digit is True
+    d, c = main_pair(cands)
+    assert d.text == c.text == "ราคาห้าบาท"

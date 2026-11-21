@@ -65,6 +65,15 @@ def test_phone_read_digit_by_digit_is_labelled_digit():
     assert spans[0].label == "digit"
 
 
+def test_two_recovered_spans_keep_their_own_labels():
+    # REC-06 (0002 clarification 1)
+    _, spans = recover("ราคายี่สิบบาทเวลาหนึ่งศูนย์นาฬิกา")
+    assert len(spans) == 2
+    assert [s.label for s in spans] == ["cardinal", "digit"]
+    assert [s.value for s in spans] == ["20", "10"]
+    assert all(s.multi_span for s in spans)
+
+
 def test_text_without_number_words_has_no_spans():
     # REC-04
     _, spans = recover("วันนี้อากาศดีมาก")
