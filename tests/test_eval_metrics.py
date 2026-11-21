@@ -15,6 +15,7 @@ Interface (docs/quality/catalog.md):
         scorer: str = "ctc"                                          # "ctc" | "decoder"
         dec_ce_digit: float | None = None; dec_ce_cardinal: float | None = None
         dec_sentence_ce_digit: float | None = None; dec_sentence_ce_cardinal: float | None = None
+        dec_mean_ce_digit: float | None = None; dec_mean_ce_cardinal: float | None = None
         bpe_cross: bool = False
         Raises ValueError unless scorer == ("decoder" if digit_leak else "ctc").
     delta(r) -> float                      # CTC Δ = span_score_cardinal - span_score_digit
@@ -23,17 +24,26 @@ Interface (docs/quality/catalog.md):
     span_winner(delta, eps) -> "cardinal" | "digit" | "tie"           # tie iff |delta| < eps
     winner(r, eps, eps_dec) -> ...         # by r.scorer: CTC Δ with eps, or ΔDEC with eps_dec
     sentence_winner(r) -> "cardinal" | "digit"                        # lower CTC sentence loss
+    decoder_sentence_winner(r) -> "cardinal" | "digit"                # lower decoder sentence CE
     Left-out spans: latin_adjacent and single_digit (never in win rates or the checks below).
     win_rates(results, eps, eps_dec, scorer=None) -> {"cardinal", "digit"}
         ties = half; scorer=None is the combined main win rate, "ctc"/"decoder" per scorer.
     mean_delta(results) -> float           # CTC Δ over CTC-decided spans
     mean_decoder_delta(results) -> float   # ΔDEC over decoder-decided spans
-    agreement(results, eps, eps_dec) -> (rate, [(clip_id, span_id)])     # span vs sentence
-    scorer_agreement(results, eps, eps_dec) -> (rate, [(clip_id, span_id)])  # CTC vs decoder, clean spans
-    per_char_flip_share(results, eps) -> float   # per-char winner by sign only (no ε)
+    agreement(results, eps, eps_dec) -> (rate, [(clip_id, span_id)])
+        Span winner vs the sentence winner *of the same scorer* (0002 cl. 7):
+        CTC-decided spans vs CTC sentence loss, decoder-decided spans vs decoder sentence CE.
+    decoder_vs_ctc_sentence(results, eps, eps_dec) -> (rate, [(clip_id, span_id)])
+        Information only (cl. 7): decoder-decided winners vs the CTC sentence-loss winner.
+    scorer_agreement(results, eps, eps_dec) -> (rate, [(clip_id, span_id)])
+        CTC vs decoder on clean spans; leaves out spans where either scorer ties (cl. 10).
+    per_char_flip_share(results, eps) -> float
+        CTC-decided spans; per-char winner by sign only (no ε).
+    decoder_mean_flip_share(results, eps_dec) -> float
+        Decoder-decided spans; mean-per-token winner by sign only (no ε) (cl. 10).
     silver_accuracy(results, eps, eps_dec) -> float
         Ties and left-out spans are excluded from agreement, scorer_agreement,
-        per_char_flip_share and silver_accuracy.
+        the flip shares and silver_accuracy.
     prior_check(results, eps_dec, max_gap_points=constants.PRIOR_GAP_POINTS) -> dict
         Decoder silver accuracy split by label: keys accuracy_digit_spoken,
         accuracy_cardinal_spoken, n_digit_spoken, n_cardinal_spoken, gap_points
@@ -42,6 +52,9 @@ Interface (docs/quality/catalog.md):
     summarize(results, eps, eps_dec, n_resamples=1000, seed=<fixed>) -> dict[str, dict]
         Keys: every format present, plus "overall". Raises ValueError if the
         results mix datasets (FLEURS and TVSpeech are never pooled).
+        Round 2 adds: mean_decoder_delta_ci (own CI, cl. 8), bpe_cross_share_all,
+        bpe_cross_share_decoder (cl. 9), per_char_flip_share,
+        decoder_mean_flip_share (cl. 10), info_decoder_vs_ctc_sentence (cl. 7).
 """
 
 from __future__ import annotations
@@ -60,7 +73,9 @@ def m():
 
 def R(clip, span, d, c, *, fmt="price", dataset="fleurs", sl_d=10.0, sl_c=10.0,
       pc_d=None, pc_c=None, leak=False, latin=False, single=False, multi=False, label=None,
-      dec_d=10.0, dec_c=10.0, dsent_d=50.0, dsent_c=50.0, bpe=False, scorer=None):
+      dec_d=10.0, dec_c=10.0, dsent_d=50.0, dsent_c=50.0, bpe=False, scorer=None,
+      dmean_d=None, dmean_c=None):
+    # By default the decoder's mean per token agrees with its span CE (2 tokens).
     return m().SpanResult(
         dataset=dataset, clip_id=clip, span_id=span, format=fmt,
         span_score_digit=d, span_score_cardinal=c,
@@ -71,6 +86,8 @@ def R(clip, span, d, c, *, fmt="price", dataset="fleurs", sl_d=10.0, sl_c=10.0,
         scorer=scorer if scorer is not None else ("decoder" if leak else "ctc"),
         dec_ce_digit=dec_d, dec_ce_cardinal=dec_c,
         dec_sentence_ce_digit=dsent_d, dec_sentence_ce_cardinal=dsent_c,
+        dec_mean_ce_digit=dec_d / 2 if dmean_d is None else dmean_d,
+        dec_mean_ce_cardinal=dec_c / 2 if dmean_c is None else dmean_c,
         bpe_cross=bpe,
     )
 
@@ -83,7 +100,9 @@ def toy_table():
     s2   c1   ctc      -0.05   +2    digit      digit     CTC and decoder disagree
     s3   c2   ctc      +0.01    0    tie
     s4   c3   ctc      +0.30   +3    cardinal   digit     span/sentence disagree
-    s5   c3   decoder  -0.50   +4    cardinal             digit_leak -> decoder decides
+    s5   c3   decoder  -0.50   +4    cardinal   cardinal  digit_leak -> decoder decides;
+                                                (decoder  CTC sentence loss says digit
+                                                 sent. CE) (information only, cl. 7)
     s6   c4   ctc      -0.20   +5    (left out)           latin_adjacent
     s7   c5   ctc      +0.30   -5    (left out)           single_digit
     Main win rate over s1-s5: cardinal (1 + 0 + 0.5 + 1 + 1) / 5 = 0.7.
@@ -95,7 +114,8 @@ def toy_table():
         R("c1", "s2", -0.95, -1.0, sl_d=9.0, sl_c=11.0, dec_d=9.0, dec_c=7.0, multi=True),
         R("c2", "s3", -1.0, -0.99),
         R("c3", "s4", -1.0, -0.7, sl_d=8.0, sl_c=9.0, dec_d=12.0, dec_c=9.0, multi=True),
-        R("c3", "s5", -0.5, -1.0, leak=True, dec_d=12.0, dec_c=8.0, multi=True),
+        R("c3", "s5", -0.5, -1.0, leak=True, dec_d=12.0, dec_c=8.0, multi=True,
+          sl_d=8.0, sl_c=12.0, dsent_d=60.0, dsent_c=50.0),
         R("c4", "s6", -0.8, -1.0, sl_d=10.0, sl_c=5.0, dec_d=10.0, dec_c=5.0, latin=True),
         R("c5", "s7", -1.0, -0.7, sl_d=5.0, sl_c=10.0, dec_d=5.0, dec_c=10.0, single=True),
     ]
@@ -243,6 +263,65 @@ def test_ctc_decoder_agreement_on_clean_spans():
     assert dis == [("c1", "s2")]
 
 
+# ---- round-2 clarifications 7 and 10 ------------------------------------------------------
+def test_decoder_sentence_winner_lower_ce_wins():
+    # EVM-35 (cl. 7)
+    assert m().decoder_sentence_winner(R("c", "s", -1, -1, dsent_d=60.0, dsent_c=50.0)) == "cardinal"
+    assert m().decoder_sentence_winner(R("c", "s", -1, -1, dsent_d=40.0, dsent_c=50.0)) == "digit"
+
+
+def test_agreement_checks_decoder_spans_against_decoder_sentence_ce():
+    # EVM-36 (cl. 7): s5 is decided by the decoder (cardinal) and its decoder
+    # sentence CE also says cardinal -> agrees. Against the CTC sentence loss
+    # (digit) it would disagree and the rate would be 2/4.
+    rate, dis = m().agreement(rows("s1", "s2", "s4", "s5"), EPS, EPS_DEC)
+    assert rate == pytest.approx(3 / 4)
+    assert dis == [("c3", "s4")]
+
+
+def test_decoder_spans_vs_ctc_sentence_is_information_only():
+    # EVM-37 (cl. 7): reported separately; s5 disagrees with the CTC sentence loss
+    rate, dis = m().decoder_vs_ctc_sentence(toy_table(), EPS, EPS_DEC)
+    assert rate == pytest.approx(0.0)
+    assert dis == [("c3", "s5")]
+
+
+def test_scorer_agreement_leaves_out_a_decoder_tie():
+    # EVM-38 (cl. 10): z1 is clean, CTC says cardinal, ΔDEC = 0.2 is a decoder
+    # tie -> left out (counting it as a disagreement would give 2/3)
+    z1 = R("z9", "z1", -1.0, -0.7, dec_d=10.0, dec_c=9.8)
+    rate, dis = m().scorer_agreement(rows("s1", "s4") + [z1], EPS, EPS_DEC)
+    assert rate == pytest.approx(1.0)
+    assert dis == []
+
+
+def test_decoder_mean_per_token_flip_share():
+    # EVM-39 (cl. 10): computed like the CTC per-character share, on
+    # decoder-decided spans. q2 and q5 flip (q5 by only 0.001: no ε).
+    # q4 (decoder tie), q6 (latin_adjacent) and q7 (CTC-decided) are left out.
+    t = [
+        R("k1", "q1", -1, -1, leak=True, dec_d=12.0, dec_c=8.0, dmean_d=4.0, dmean_c=2.0),
+        R("k2", "q2", -1, -1, leak=True, dec_d=12.0, dec_c=8.0, dmean_d=2.0, dmean_c=4.0),  # flip
+        R("k3", "q3", -1, -1, leak=True, dec_d=8.0, dec_c=12.0, dmean_d=2.0, dmean_c=3.0),
+        R("k4", "q4", -1, -1, leak=True, dec_d=10.0, dec_c=10.2, dmean_d=2.0, dmean_c=4.0),
+        R("k5", "q5", -1, -1, leak=True, dec_d=8.0, dec_c=12.0, dmean_d=3.001, dmean_c=3.000),  # flip
+        R("k6", "q6", -1, -1, leak=True, latin=True, dec_d=12.0, dec_c=8.0, dmean_d=2.0, dmean_c=4.0),
+        R("k7", "q7", -1.0, -0.8, dec_d=12.0, dec_c=8.0, dmean_d=2.0, dmean_c=4.0),
+    ]
+    assert m().decoder_mean_flip_share(t, EPS_DEC) == pytest.approx(2 / 4)
+
+
+def test_ctc_per_char_flip_share_ignores_decoder_spans():
+    # EVM-40 (cl. 10): each scorer has its own flip share; a decoder-decided
+    # span whose CTC per-char winner would flip is not in the CTC share
+    t = [
+        R("c1", "p1", -1.0, -0.8, pc_d=-3.0, pc_c=-2.0),
+        R("c2", "p2", -1.0, -0.8, pc_d=-2.0, pc_c=-3.0),  # flip
+        R("c3", "p3", -1.0, -0.8, pc_d=-2.0, pc_c=-3.0, leak=True, dec_d=12.0, dec_c=8.0),
+    ]
+    assert m().per_char_flip_share(t, EPS) == pytest.approx(1 / 2)
+
+
 # ---- per-character sensitivity (§8, clarification 2) ----------------------------------
 def test_per_char_flip_share_no_eps_and_exclusions():
     # EVM-11: p2, p4, p6 flip; p5 (main tie) and p7 (latin_adjacent) are excluded.
@@ -323,13 +402,14 @@ def test_prior_check_needs_labels():
 # ---- report table (§8, 0002 changes 1 and 4) ----------------------------------------------
 def report_table():
     """toy_table plus two time spans:
-    s8 c6 ctc     Δ -0.2  -> digit;    ΔDEC -4 (agrees with CTC)
-    s9 c7 decoder bpe_cross: span CE says digit, sentence CE says cardinal (+5) -> cardinal
+    s8 c6 ctc     Δ -0.2  -> digit;    ΔDEC -4 (agrees with CTC); CTC sentence digit
+    s9 c7 decoder bpe_cross: span CE says digit, sentence CE says cardinal (+5) -> cardinal;
+          CTC sentence loss says cardinal (information)
     """
     return toy_table() + [
-        R("c6", "s8", -0.8, -1.0, fmt="time", dec_d=8.0, dec_c=12.0),
+        R("c6", "s8", -0.8, -1.0, fmt="time", dec_d=8.0, dec_c=12.0, sl_d=9.0, sl_c=11.0),
         R("c7", "s9", -0.5, -1.0, fmt="time", leak=True, bpe=True,
-          dec_d=5.0, dec_c=9.0, dsent_d=40.0, dsent_c=35.0),
+          dec_d=5.0, dec_c=9.0, dsent_d=40.0, dsent_c=35.0, sl_d=12.0, sl_c=10.0),
     ]
 
 
@@ -387,6 +467,59 @@ def test_summarize_ctc_decoder_agreement():
     assert s["time"]["scorer_agreement"] == pytest.approx(1.0)
     assert s["overall"]["scorer_agreement"] == pytest.approx(3 / 4)
     assert ("c1", "s2") in s["price"]["scorer_disagreements"]
+
+
+def test_summarize_agreement_per_scorer_and_ctc_sentence_info():
+    # EVM-41 (cl. 7): price s1 s2 s5 agree, s4 not -> 3/4; time s8 s9 agree -> 1;
+    # overall 5/6. The CTC-sentence info line: price s5 disagrees (0.0), time s9
+    # agrees (1.0), overall 1/2.
+    s = summary()
+    assert s["price"]["agreement"] == pytest.approx(3 / 4)
+    assert s["time"]["agreement"] == pytest.approx(1.0)
+    assert s["overall"]["agreement"] == pytest.approx(5 / 6)
+    assert s["price"]["info_decoder_vs_ctc_sentence"] == pytest.approx(0.0)
+    assert s["time"]["info_decoder_vs_ctc_sentence"] == pytest.approx(1.0)
+    assert s["overall"]["info_decoder_vs_ctc_sentence"] == pytest.approx(0.5)
+
+
+def test_summarize_bpe_cross_share_two_ways():
+    # EVM-42 (cl. 9): over all scored spans and over decoder-decided spans.
+    # time: 1 of 2 spans, 1 of 1 decoder-decided; overall decoder-decided: s5, s9 -> 1/2.
+    s = summary()
+    assert s["time"]["bpe_cross_share_all"] == pytest.approx(0.5)
+    assert s["time"]["bpe_cross_share_decoder"] == pytest.approx(1.0)
+    assert s["price"]["bpe_cross_share_all"] == pytest.approx(0.0)
+    assert s["price"]["bpe_cross_share_decoder"] == pytest.approx(0.0)
+    assert s["overall"]["bpe_cross_share_decoder"] == pytest.approx(0.5)
+
+
+def test_summarize_reports_both_flip_shares():
+    # EVM-43 (cl. 10): price has no flips under either measure
+    s = summary()["price"]
+    assert s["per_char_flip_share"] == pytest.approx(0.0)
+    assert s["decoder_mean_flip_share"] == pytest.approx(0.0)
+
+
+def ci_table():
+    """Every clip has one CTC-decided span (Δ 0.05-0.15) and one decoder-decided
+    span (ΔDEC 1-3), so both means are defined in every bootstrap resample."""
+    t = []
+    for i, (dlt, ddec) in enumerate([(0.05, 1.0), (0.10, 2.0), (0.15, 3.0), (0.08, 1.5), (0.12, 2.5)]):
+        t.append(R(f"k{i}", "a", -1.0, -1.0 + dlt))
+        t.append(R(f"k{i}", "b", -1.0, -1.0, leak=True, dec_d=10.0 + ddec, dec_c=10.0))
+    return t
+
+
+def test_mean_deltas_have_separate_cis_and_are_never_combined():
+    # EVM-44 (cl. 8): mean CTC Δ over CTC-decided spans and mean ΔDEC over
+    # decoder-decided spans, each with its own bootstrap CI inside its own range
+    s = summary(ci_table())["price"]
+    assert s["mean_delta"] == pytest.approx(0.10)
+    assert s["mean_decoder_delta"] == pytest.approx(2.0)
+    lo, hi = s["mean_delta_ci"]
+    assert 0.05 - 1e-9 <= lo <= hi <= 0.15 + 1e-9
+    lo, hi = s["mean_decoder_delta_ci"]
+    assert 1.0 - 1e-9 <= lo <= hi <= 3.0 + 1e-9
 
 
 def test_summarize_reports_latin_adjacent_separately():
