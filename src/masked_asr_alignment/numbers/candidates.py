@@ -26,8 +26,8 @@ Readings of the number (the unit words are kept and finalized):
 - phone (0002 cl. 4): digit = every digit; cardinal = each "-"/space group as a
   cardinal with each leading 0 read ศูนย์ (081 -> ศูนย์แปดสิบเอ็ด).
 - clock time HH:MM / HH.MM: cardinal = hour นาฬิกา minute นาที (minute left out
-  when 00; a written นาฬิกา/โมง is absorbed); digit = every digit, "." read
-  จุด, then นาฬิกา if a clock unit is written.
+  when 00; a written นาฬิกา/โมง is absorbed); digit = every digit, "." or ":"
+  read จุด (0003 decision 2), then นาฬิกา if a clock unit is written.
 - recovered spans (TVSpeech): the labelled reading is the transcript as is;
   the other reading is generated from `span.value`.
 
@@ -125,7 +125,7 @@ def _number_readings(fmt: str, core: str, unit: str) -> tuple[str, str, list[tup
         h = cardinal_int(str(int(hour)))
         tail = "นาฬิกา" if unit in CLOCK_UNITS else ""
         cardinal = h + "นาฬิกา" + ("" if minute == "00" else cardinal_int(str(int(minute))) + "นาที")
-        digit = read_digits(hour) + (POINT if sep == "." else "") + read_digits(minute) + tail
+        digit = read_digits(hour) + POINT + read_digits(minute) + tail  # "." and ":" -> จุด (0003 dec. 2)
         variants.append(("cardinal_mong", cardinal.replace("นาฬิกา", "โมง")))
         variants.append(("cardinal_jud", h + POINT + read_digits(minute) + tail))
         return digit, cardinal, variants
