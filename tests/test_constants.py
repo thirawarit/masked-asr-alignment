@@ -8,6 +8,8 @@ Interface (docs/quality/catalog.md):
         MAX_CLIP_SECONDS = 30.0
         EPS: float                 # tie threshold, nats per frame (starts at 0.02, §6)
         LEAK_THRESHOLD = 0.5
+        EPS_DEC: float             # decoder tie threshold, nats per span (starts at 0.5, 0002)
+        PRIOR_GAP_POINTS = 10.0    # prior check (0002 change 6)
         N_BOOTSTRAP = 1000
         CI_LEVEL = 0.95
         BOOTSTRAP_SEED: int
@@ -54,6 +56,19 @@ def test_eps_is_a_small_positive_number():
     assert 0.0 < eps < 1.0
 
 
+def test_eps_dec_is_a_positive_number():
+    # CON-07 (0002 change 5): ε_dec starts at 0.5 nats per span and is fixed on
+    # TTS + TVSpeech before FLEURS; until then only its range is checked.
+    eps_dec = k().EPS_DEC
+    assert isinstance(eps_dec, float)
+    assert eps_dec > 0.0
+
+
+def test_prior_gap_points():
+    # CON-08 (0002 change 6): "more than 10 points below"
+    assert k().PRIOR_GAP_POINTS == pytest.approx(10.0)
+
+
 def test_bootstrap_settings():
     # CON-05 (§8)
     c = k()
@@ -74,3 +89,5 @@ def test_defaults_follow_the_constants():
     assert boot["seed"].default == c.BOOTSTRAP_SEED
     drop = inspect.signature(mod("data.clips").drop_long_clips).parameters
     assert drop["max_seconds"].default == c.MAX_CLIP_SECONDS
+    prior = inspect.signature(mod("eval.metrics").prior_check).parameters
+    assert prior["max_gap_points"].default == c.PRIOR_GAP_POINTS
