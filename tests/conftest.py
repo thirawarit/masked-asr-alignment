@@ -2,6 +2,8 @@
 
 - Registers the markers `model`, `data`, `synthetic` (no pyproject edit needed).
 - Skips marked tests when the git-ignored files they need are absent.
+- Skips `model` tests unless MASKED_ASR_RUN_MODEL=1, even when models/ is
+  present (0002 clarification 11: they load ~3 GB, peak ~5 GB).
 - Blocks outbound network connections in every test (tests must be offline).
 
 Owned by qa-reviewer. Builders must not edit anything under tests/.
@@ -44,6 +46,11 @@ def models_dir() -> Path | None:
     return found.parent.parent if found else None
 
 
+def model_tests_enabled() -> bool:
+    """0002 clarification 11: model tests run only with MASKED_ASR_RUN_MODEL=1."""
+    return os.environ.get("MASKED_ASR_RUN_MODEL") == "1"
+
+
 def data_dir() -> Path | None:
     env = os.environ.get("MASKED_ASR_DATA_DIR")
     if env:
@@ -55,7 +62,8 @@ def data_dir() -> Path | None:
 
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line(
-        "markers", "model: needs the local model files under models/ (skipped if absent)"
+        "markers",
+        "model: needs the local model files under models/; skipped unless MASKED_ASR_RUN_MODEL=1",
     )
     config.addinivalue_line(
         "markers", "data: needs the local datasets under data/raw/ (skipped if absent)"
@@ -70,11 +78,15 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     mdir = models_dir()
     ddir = data_dir()
     have_synth = ddir is not None and (ddir / "synthetic").is_dir()
+    run_model = model_tests_enabled()
+    skip_model_off = pytest.mark.skip(reason="model tests are off (set MASKED_ASR_RUN_MODEL=1)")
     skip_model = pytest.mark.skip(reason="models/ not found (set MASKED_ASR_MODELS_DIR)")
     skip_data = pytest.mark.skip(reason="data/raw/ not found (set MASKED_ASR_DATA_DIR)")
     skip_synth = pytest.mark.skip(reason="data/synthetic/ not found")
     for item in items:
-        if "model" in item.keywords and mdir is None:
+        if "model" in item.keywords and not run_model:
+            item.add_marker(skip_model_off)
+        elif "model" in item.keywords and mdir is None:
             item.add_marker(skip_model)
         if "data" in item.keywords and ddir is None:
             item.add_marker(skip_data)

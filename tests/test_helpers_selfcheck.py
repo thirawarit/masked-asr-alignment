@@ -30,6 +30,18 @@ def test_brute_force_ctc_matches_torch_ctc_loss_sum():
     assert brute_force_ctc_nll(lp, target) == pytest.approx(ref, abs=1e-9)
 
 
+@pytest.mark.parametrize(("value", "enabled"), [(None, False), ("0", False), ("", False), ("1", True)])
+def test_model_tests_are_gated_by_env(monkeypatch, value, enabled):
+    # SELF-04 (0002 clarification 11): model tests run only with MASKED_ASR_RUN_MODEL=1
+    import conftest
+
+    if value is None:
+        monkeypatch.delenv("MASKED_ASR_RUN_MODEL", raising=False)
+    else:
+        monkeypatch.setenv("MASKED_ASR_RUN_MODEL", value)
+    assert conftest.model_tests_enabled() is enabled
+
+
 def test_torchaudio_forced_align_reference_path():
     # SELF-03
     lp = peaked_log_probs(["a", "a", "b", "-", "c", "d", "d", "-", "e", "-"])
