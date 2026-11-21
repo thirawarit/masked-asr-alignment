@@ -22,7 +22,11 @@ POINT = "จุด"  # decimal point
 PERCENT = "เปอร์เซ็นต์"
 
 # ---- unit words (0001 §4) ----------------------------------------------------------
-PRICE_UNITS: tuple[str, ...] = ("บาท", "สตางค์")
+# 0003 decision 6: other currencies count as price; เหรียญ only as เหรียญสหรัฐ
+# (3 เหรียญทอง is medals).
+PRICE_UNITS: tuple[str, ...] = (
+    "บาท", "สตางค์", "ดอลลาร์", "ยูโร", "เยน", "ปอนด์", "ฟรังก์", "หยวน", "เหรียญสหรัฐ",
+)
 TIME_UNITS: tuple[str, ...] = ("นาฬิกา", "โมง", "วินาที", "นาที")
 CLOCK_UNITS: tuple[str, ...] = ("นาฬิกา", "โมง")
 MONTHS: tuple[str, ...] = (
@@ -39,6 +43,19 @@ YEAR_WORD = "ปี"
 # Era words that mark the next number as a year (after the §3.3 table has run).
 ERA_WORDS: tuple[str, ...] = ("พุทธศักราช", "คริสต์ศักราช", "คริสตศักราช")
 DAY_WORD = "วันที่"
+# 0003 decision 4: words that make a following pair like หกเจ็ด one digit-read number.
+DATE_CUES: tuple[str, ...] = (YEAR_WORD, *ERA_WORDS, DAY_WORD, *MONTH_NAMES)
+# 0003 decision 5: a bare 4-digit number followed by one of these (or by any
+# unit word or %) is a quantity, not a year.
+CLASSIFIERS: frozenset[str] = frozenset({
+    "คน", "ราย", "ตัว", "ครั้ง", "แห่ง", "ฉบับ", "เล่ม", "หลัง", "คัน", "ลำ", "เครื่อง",
+    "ชิ้น", "อัน", "ใบ", "ข้อ", "กรณี", "เกาะ", "แผ่น", "ดวง", "รัน", "ประเทศ", "เมือง",
+    "ครอบครัว", "หน่วย", "จุด", "คะแนน", "เสียง", "ที่นั่ง", "ต้น", "หัว", "ชนิด", "สายพันธุ์",
+    "เรื่อง", "บท", "หน้า", "ตอน", "รอบ", "เท่า", "ล้าน", "พัน", "หมื่น", "แสน",
+    "เมตร", "กิโลเมตร", "เซนติเมตร", "มิลลิเมตร", "ไมล์", "ฟุต", "นิ้ว", "หลา",
+    "กิโลกรัม", "กรัม", "ตัน", "ลิตร", "ตารางเมตร", "ตารางกิโลเมตร", "ไร่", "องศา",
+    "เปอร์เซ็นต์", "วัน", "เดือน", "สัปดาห์", "ชั่วโมง", "เหรียญ",
+})
 PHONE_WORDS: tuple[str, ...] = ("เบอร์โทรศัพท์", "โทรศัพท์", "เบอร์", "โทร", "หมายเลข")
 
 # Every word that can sit inside a span next to the number, longest first.
@@ -53,7 +70,10 @@ UNIT_FORMAT: dict[str, str] = {
 }
 # newmm glues ปี to the next word in a few phrases (ปีก่อน), so a token that
 # starts with ปี counts as ปี unless it is one of these words.
+# The glued unit word itself is the span's unit; the rest of the token stays context.
 NOT_YEAR: frozenset[str] = frozenset({"ปีก", "ปีกนก", "ปีน", "ปีศาจ", "ปีติ", "ปีป"})
+# Same for currency names (ดอลลาร์แคนาดา, ฟรังก์คองโก are single newmm tokens).
+GLUED_UNITS: frozenset[str] = frozenset({YEAR_WORD, "ดอลลาร์", "ยูโร", "เยน", "ปอนด์", "ฟรังก์", "หยวน"})
 
 # ---- Thai number words (TVSpeech recovery) ------------------------------------------
 MULTIPLIERS: tuple[str, ...] = ("สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน")
@@ -150,10 +170,22 @@ def unit_after(text: str, pos: int, units: tuple[str, ...] = UNIT_WORDS) -> tupl
         if text.startswith(u, j):
             toks = tokens(text[j : j + 30])
             if len(u) in _boundaries(toks) or (
-                u == YEAR_WORD and toks[0].startswith(u) and toks[0] not in NOT_YEAR
+                u in GLUED_UNITS and toks[0].startswith(u) and toks[0] not in NOT_YEAR
             ):
                 return u, j, j + len(u)
     return None
+
+
+def classifier_after(text: str, pos: int) -> bool:
+    """0003 decision 5: a unit word, a classifier or % follows `pos` (after optional spaces)."""
+    j = pos
+    while j < len(text) and text[j] in SPACE_CHARS:
+        j += 1
+    if j >= len(text):
+        return False
+    if text[j] == "%" or unit_after(text, j) is not None:
+        return True
+    return tokens(text[j : j + 30])[0] in CLASSIFIERS
 
 
 def _boundaries(toks: tuple[str, ...]) -> set[int]:

@@ -15,7 +15,9 @@ Public interface (docs/quality/catalog.md):
   (`main=False`). Every candidate has the same left and right context: each
   other span is written in its cardinal reading, or kept as transcribed when it
   has a `label` (TVSpeech). Variants that repeat an earlier candidate's text
-  are dropped.
+  are dropped. Text outside the spans keeps any Arabic digits as written, so
+  TVSpeech digits (พระราม 9) stay as transcribed (0003 decision 3), and
+  approximations such as สามสี่ stay as transcribed context (decision 4).
 
 Readings of the number (the unit words are kept and finalized):
 - integer: digit = `digit_reading`; cardinal = pythainlp `num_to_thaiword`,

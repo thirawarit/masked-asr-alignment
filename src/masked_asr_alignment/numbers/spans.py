@@ -1,4 +1,4 @@
-"""Number spans, 0001 §3.7 and §4 with 0002 clarifications 1, 3 and 4.
+"""Number spans, 0001 §3.7 and §4 with 0002 clarifications 1, 3, 4 and 0003.
 
 Public interface (docs/quality/catalog.md):
 
@@ -6,10 +6,11 @@ Public interface (docs/quality/catalog.md):
 - `Span` (frozen): `start, end, text, format, value, latin_adjacent, label,
   multi_span, single_digit`. Offsets are half-open into the text passed in, and
   `text[start:end] == span.text`.
-  - `text` is the number plus its unit words (บาท, สตางค์, นาฬิกา, โมง, นาที,
-    วินาที, a month name, ปี). ปี and a month name may stand before the number
-    (ปี 2567, มีนาคม 2017); the other units follow it. A plain number written
-    with % keeps the % inside the span.
+  - `text` is the number plus its unit words (บาท, สตางค์, the 0003 currencies,
+    นาฬิกา, โมง, นาที, วินาที, a month name, ปี). ปี and a month name may stand
+    before the number (ปี 2567, มีนาคม 2017); the other units follow it, and so
+    does ปี for an age or duration (29 ปี). A plain number written with % keeps
+    the % inside the span.
   - `value` is the number in Arabic digits without thousands or phone
     separators ("30000", "0812345678"); decimals keep the point ("2.4") and
     clock times keep their separator ("23:35", "06.30").
@@ -28,11 +29,18 @@ Public interface (docs/quality/catalog.md):
 - `recover_spoken_spans(text) -> list[Span]`: TVSpeech. Runs of Thai number
   words (pythainlp newmm tokens made only of number morphemes) are parsed with
   pythainlp `thaiword_to_num`. A run of two or more digit words (สองศูนย์) is the
-  digit reading; a valid cardinal (ยี่สิบ, ร้อยแห่ง) is the cardinal reading. Two
-  consecutive digit words such as สามสี่ ("three or four") are read as two
-  single-digit numbers, not as 34. A decimal (สามจุดสองสาม) is one span; digit
-  words right after จุด whose integer part was not found are not a span.
-  Spoken elision gets its spoken value: พันสอง = 1200, สองแสนแปด = 280000.
+  digit reading; a valid cardinal (ยี่สิบ, ร้อยแห่ง) is the cardinal reading.
+  A decimal (สามจุดสองสาม) is one span; digit words right after จุด whose
+  integer part was not found are not a span. Spoken elision gets its spoken
+  value: พันสอง = 1200, สองแสนแปด = 280000.
+- `spoken_approximations(text) -> list[tuple[int, int]]`: 0003 decision 4. Two
+  consecutive single-digit words (สามสี่, "three or four") with no date cue
+  (ปี, an era word, วันที่, a month name) right before them are an
+  approximation: not a span, excluded and counted. These are their offsets.
+  With a date cue the pair is one digit-read number (ปีหกเจ็ด = 67).
+- `tv_arabic_digits(text) -> bool`: 0003 decision 3. The prenormalized TVSpeech
+  transcript still has Arabic digits (พระราม 9). They are kept as transcribed
+  in every candidate; the clip is flagged and counted with this.
 - Month names include the spoken short forms (พฤษภา, ตุลา, ...).
 
 Format rules (first match wins):
@@ -42,16 +50,17 @@ Format rules (first match wins):
 - time: HH:MM; HH.MM followed by นาฬิกา/โมง (น. is expanded by prenormalize),
   or with a two-digit hour after เวลา or in a range ending in a clock unit; any
   number followed by นาฬิกา, โมง, นาที, วินาที.
-- price: followed by บาท or สตางค์.
-- date: followed by a month name; ปี before or after the number; after a month
-  name, an era word (พุทธศักราช, คริสต์ศักราช) or วันที่; a bare 4-digit number
-  1000-2999 without a thousands comma (FLEURS writes years this way).
-- plain: everything else.
+- price: followed by บาท, สตางค์, ดอลลาร์, ยูโร, เยน, ปอนด์, ฟรังก์, หยวน or
+  เหรียญสหรัฐ (0003 decision 6).
+- date (calendar dates and years only, 0003 decision 1): followed by a month
+  name; after ปี, a month name, an era word (พุทธศักราช, คริสต์ศักราช, from
+  พ.ศ./ค.ศ.) or วันที่; a bare 4-digit number 1000-2999 without a thousands
+  comma and with no unit word, classifier or % after it (0003 decision 5).
+- plain: everything else, including ages and durations "N ปี" (ปี in the span).
 """
 
 from __future__ import annotations
 
-import dataclasses
 import re
 from dataclasses import dataclass
 
@@ -59,6 +68,7 @@ from pythainlp.util import thaiword_to_num
 
 from masked_asr_alignment.numbers._thai import (
     CLOCK_UNITS,
+    DATE_CUES,
     DAY_WORD,
     DIGIT_WORDS,
     ERA_WORDS,
@@ -72,13 +82,21 @@ from masked_asr_alignment.numbers._thai import (
     UNIT_WORDS,
     YEAR_WORD,
     cardinal_forms,
+    classifier_after,
     latin_next_to,
     tokens,
     unit_after,
     word_before,
 )
 
-__all__ = ["FORMATS", "Span", "detect_spans", "recover_spoken_spans"]
+__all__ = [
+    "FORMATS",
+    "Span",
+    "detect_spans",
+    "recover_spoken_spans",
+    "spoken_approximations",
+    "tv_arabic_digits",
+]
 
 FORMATS: tuple[str, ...] = ("price", "time", "phone", "date", "plain")
 
@@ -97,7 +115,8 @@ class Span:
 
 
 # ---- Arabic-digit spans --------------------------------------------------------------
-_NOT_AFTER = r"(?<![0-9.,:])"
+# not inside a number: no digit, and no digit + separator, right before (มทบ.11 is a number)
+_NOT_AFTER = r"(?<![0-9])(?<![0-9][.,:])"
 _PHONE_RE = re.compile(_NOT_AFTER + r"(?:0[0-9]{1,2}(?:[- ][0-9]{3,4}){1,3}|0[0-9]{8,9})(?![0-9])")
 _CLOCK_RE = re.compile(_NOT_AFTER + r"([0-9]{1,2})([.:])([0-9]{2})(?![0-9]|[.,:][0-9])")
 _NUMBER_RE = re.compile(
@@ -107,6 +126,7 @@ _CLOCK_RANGE_RE = re.compile(
     r"\s*(?:-|–|ถึง|and|to)\s*[0-9]{1,2}[.:][0-9]{2}\s*(?:" + "|".join(CLOCK_UNITS) + ")"
 )
 _YEAR_RE = re.compile(r"[12][0-9]{3}")
+_ARABIC_DIGIT_RE = re.compile(r"[0-9]")
 
 
 def _is_clock(text: str, m: re.Match) -> bool:
@@ -153,6 +173,24 @@ def _date_context_before(text: str, pos: int, floor: int) -> tuple[int | None, b
     return None, False
 
 
+def _units_and_date(text: str, s: int, e: int, floor: int) -> tuple[int, int, str | None]:
+    """(start, end, format or None) from the unit words and date cues around [s, e).
+
+    A unit after the number decides price/time/date(month). Otherwise a date
+    cue before it makes a date (ปี or a month name is included). Otherwise
+    "N ปี" is an age or duration: plain, with ปี in the span (0003 decision 1).
+    """
+    unit = unit_after(text, e, UNIT_WORDS)
+    if unit and unit[0] != YEAR_WORD:
+        return s, unit[2], UNIT_FORMAT[unit[0]]
+    prefix, is_date = _date_context_before(text, s, floor)
+    if is_date:
+        return (prefix if prefix is not None else s), e, "date"
+    if unit:
+        return s, unit[2], "plain"
+    return s, e, None
+
+
 def _detect_one(text: str, kind: str, s: int, e: int, floor: int) -> tuple[int, int, str, str, bool]:
     """(start, end, format, value, single_digit) for the number at [s, e)."""
     core = text[s:e]
@@ -162,23 +200,9 @@ def _detect_one(text: str, kind: str, s: int, e: int, floor: int) -> tuple[int, 
         unit = unit_after(text, e, CLOCK_UNITS)
         return s, (unit[2] if unit else e), "time", core, False
     value = core.replace(",", "")
-    start, end = s, e
-    unit = unit_after(text, e, UNIT_WORDS)
-    fmt = UNIT_FORMAT[unit[0]] if unit else None
-    if unit and unit[0] != YEAR_WORD:
-        end = unit[2]
-    else:
-        prefix, is_date = _date_context_before(text, s, floor)
-        if is_date:
-            fmt = "date"
-            if prefix is not None:
-                start = prefix
-            elif unit:
-                end = unit[2]
-        elif unit:  # N ปี
-            end = unit[2]
-        elif _YEAR_RE.fullmatch(core):
-            fmt = "date"
+    start, end, fmt = _units_and_date(text, s, e, floor)
+    if fmt is None and _YEAR_RE.fullmatch(core) and not classifier_after(text, e):
+        fmt = "date"  # bare year (0003 decision 5)
     if fmt is None:
         fmt = "plain"
         j = e
@@ -279,11 +303,15 @@ def _valid_cardinal(words: list[str]) -> int | None:
     return v
 
 
-def _parse_run(run: list[tuple[str, int, int]]) -> list[tuple[int, int, str, str]]:
-    """Split one run of number morphemes into numbers: (start, end, value, label)."""
+def _parse_run(
+    text: str, run: list[tuple[str, int, int]]
+) -> tuple[list[tuple[int, int, str, str]], list[tuple[int, int]]]:
+    """Split one run of number morphemes into numbers (start, end, value, label)
+    and approximations (start, end)."""
     words = [w for w, _, _ in run]
     n = len(words)
     out: list[tuple[int, int, str, str]] = []
+    approx: list[tuple[int, int]] = []
     i = 0
     while i < n:
         w = words[i]
@@ -294,10 +322,14 @@ def _parse_run(run: list[tuple[str, int, int]]) -> list[tuple[int, int, str, str
                     break  # this digit word starts a cardinal (สองสามร้อย -> สอง + สามร้อย)
                 k += 1
             digits = "".join(str(_DIGIT_VALUE[x]) for x in words[i:k])
-            if len(digits) == 2 and digits[0] != "0" and int(digits[1]) == int(digits[0]) + 1:
-                # สามสี่ = "three or four": two single-digit numbers, not 34
-                out.append((run[i][1], run[i][2], digits[0], "cardinal"))
-                out.append((run[i + 1][1], run[i + 1][2], digits[1], "cardinal"))
+            if (
+                len(digits) == 2
+                and digits[0] != "0"
+                and int(digits[1]) == int(digits[0]) + 1
+                and not word_before(text, run[i][1], DATE_CUES)
+            ):
+                # สามสี่ = "three or four": an approximation, not a span (0003 decision 4)
+                approx.append((run[i][1], run[i + 1][2]))
             elif k - i == 1:
                 out.append((run[i][1], run[i][2], digits, "cardinal"))
             else:
@@ -312,7 +344,7 @@ def _parse_run(run: list[tuple[str, int, int]]) -> list[tuple[int, int, str, str
                 break
         else:
             i += 1  # a lone ยี่ or เอ็ด: not a number
-    return out
+    return out, approx
 
 
 def _decimal_after(text: str, end: int) -> tuple[int, str] | None:
@@ -329,11 +361,13 @@ def _decimal_after(text: str, end: int) -> tuple[int, str] | None:
     return (pos, digits) if digits else None
 
 
-def recover_spoken_spans(text: str) -> list[Span]:
-    """TVSpeech: spans of Thai number words, labelled with the reading as transcribed."""
+def _recover(text: str) -> tuple[list[Span], list[tuple[int, int]]]:
     numbers: list[tuple[int, int, str, str]] = []
+    approx: list[tuple[int, int]] = []
     for run in _runs(_morphemes(text)):
-        numbers.extend(_parse_run(run))
+        found, near = _parse_run(text, run)
+        numbers.extend(found)
+        approx.extend(near)
     raw: list[_Raw] = []
     floor = 0
     for s, e, value, label in numbers:
@@ -345,21 +379,7 @@ def recover_spoken_spans(text: str) -> list[Span]:
         if dec:
             e, frac = dec
             value = f"{value}.{frac}"
-        start, end = s, e
-        unit = unit_after(text, e, UNIT_WORDS)
-        fmt = UNIT_FORMAT[unit[0]] if unit else None
-        if unit and unit[0] != YEAR_WORD:
-            end = unit[2]
-        else:
-            prefix, is_date = _date_context_before(text, s, floor)
-            if is_date:
-                fmt = "date"
-                if prefix is not None:
-                    start = prefix
-                elif unit:
-                    end = unit[2]
-            elif unit:
-                end = unit[2]
+        start, end, fmt = _units_and_date(text, s, e, floor)
         if fmt is None:
             if value.startswith("0") and label == "digit" and (
                 len(value) >= 9 or word_before(text, s, PHONE_WORDS)
@@ -370,4 +390,22 @@ def recover_spoken_spans(text: str) -> list[Span]:
         single = fmt != "phone" and _same_readings(value)
         raw.append((start, end, fmt, value, label, single))
         floor = end
-    return _finish(text, raw)
+    # an approximation inside a span (e.g. a decimal's fraction) is part of that span
+    spans = _finish(text, raw)
+    approx = [a for a in approx if not any(sp.start <= a[0] < sp.end for sp in spans)]
+    return spans, approx
+
+
+def recover_spoken_spans(text: str) -> list[Span]:
+    """TVSpeech: spans of Thai number words, labelled with the reading as transcribed."""
+    return _recover(text)[0]
+
+
+def spoken_approximations(text: str) -> list[tuple[int, int]]:
+    """TVSpeech: offsets of excluded approximations such as สามสี่ (0003 decision 4)."""
+    return _recover(text)[1]
+
+
+def tv_arabic_digits(text: str) -> bool:
+    """0003 decision 3: Arabic digits are left in this (prenormalized) TVSpeech transcript."""
+    return _ARABIC_DIGIT_RE.search(text) is not None
