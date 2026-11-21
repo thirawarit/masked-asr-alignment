@@ -29,6 +29,12 @@ MONTHS: tuple[str, ...] = (
     "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
     "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
 )
+# Spoken short forms (TVSpeech: "พฤษภาสามห้า").
+MONTHS_SHORT: tuple[str, ...] = (
+    "มกรา", "กุมภา", "มีนา", "เมษา", "พฤษภา", "มิถุนา",
+    "กรกฎา", "สิงหา", "กันยา", "ตุลา", "พฤศจิกา", "ธันวา",
+)
+MONTH_NAMES: tuple[str, ...] = tuple(sorted((*MONTHS, *MONTHS_SHORT), key=len, reverse=True))
 YEAR_WORD = "ปี"
 # Era words that mark the next number as a year (after the §3.3 table has run).
 ERA_WORDS: tuple[str, ...] = ("พุทธศักราช", "คริสต์ศักราช", "คริสตศักราช")
@@ -37,18 +43,17 @@ PHONE_WORDS: tuple[str, ...] = ("เบอร์โทรศัพท์", "โ�
 
 # Every word that can sit inside a span next to the number, longest first.
 UNIT_WORDS: tuple[str, ...] = tuple(
-    sorted({*PRICE_UNITS, *TIME_UNITS, *MONTHS, YEAR_WORD}, key=len, reverse=True)
+    sorted({*PRICE_UNITS, *TIME_UNITS, *MONTH_NAMES, YEAR_WORD}, key=len, reverse=True)
 )
 UNIT_FORMAT: dict[str, str] = {
     **{u: "price" for u in PRICE_UNITS},
     **{u: "time" for u in TIME_UNITS},
-    **{m: "date" for m in MONTHS},
+    **{m: "date" for m in MONTH_NAMES},
     YEAR_WORD: "date",
 }
-# Words that begin with a unit word's spelling but are not that unit.
-NOT_UNITS: frozenset[str] = frozenset(
-    {"บาทหลวง", "ปีก", "ปีกนก", "ปีน", "ปีศาจ", "ปีติ", "ปีป", "นาทีทอง"}
-)
+# newmm glues ปี to the next word in a few phrases (ปีก่อน), so a token that
+# starts with ปี counts as ปี unless it is one of these words.
+NOT_YEAR: frozenset[str] = frozenset({"ปีก", "ปีกนก", "ปีน", "ปีศาจ", "ปีติ", "ปีป"})
 
 # ---- Thai number words (TVSpeech recovery) ------------------------------------------
 MULTIPLIERS: tuple[str, ...] = ("สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน")
@@ -143,10 +148,20 @@ def unit_after(text: str, pos: int, units: tuple[str, ...] = UNIT_WORDS) -> tupl
         j += 1
     for u in units:
         if text.startswith(u, j):
-            first = tokens(text[j : j + 30])[0]
-            if first == u or (first.startswith(u) and first not in NOT_UNITS):
+            toks = tokens(text[j : j + 30])
+            if len(u) in _boundaries(toks) or (
+                u == YEAR_WORD and toks[0].startswith(u) and toks[0] not in NOT_YEAR
+            ):
                 return u, j, j + len(u)
     return None
+
+
+def _boundaries(toks: tuple[str, ...]) -> set[int]:
+    out, pos = {0}, 0
+    for t in toks:
+        pos += len(t)
+        out.add(pos)
+    return out
 
 
 def word_before(text: str, pos: int, words: tuple[str, ...]) -> tuple[str, int, int] | None:
@@ -156,9 +171,8 @@ def word_before(text: str, pos: int, words: tuple[str, ...]) -> tuple[str, int, 
         k -= 1
     for w in sorted(words, key=len, reverse=True):
         if text.endswith(w, 0, k):
-            toks = tokens(text[max(0, k - 30) : k])
-            last = toks[-1] if toks else ""
-            if last.endswith(w) and last not in NOT_UNITS:
+            base = max(0, k - 30)
+            if k - len(w) - base in _boundaries(tokens(text[base:k])):
                 return w, k - len(w), k
     return None
 

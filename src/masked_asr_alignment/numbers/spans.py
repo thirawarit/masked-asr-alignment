@@ -18,9 +18,10 @@ Public interface (docs/quality/catalog.md):
   - `label`: None for `detect_spans`; "digit" or "cardinal" for
     `recover_spoken_spans` (the reading as transcribed, the silver label).
   - `multi_span`: the transcript has more than one span (single-digit spans count).
-  - `single_digit`: the integer part is one digit, so the digit and cardinal
-    readings are the same words (5, and also decimals such as 2.4). These spans
-    are left out and counted (0002 cl. 4).
+  - `single_digit`: the integer part is one digit after its leading zeros, so
+    the digit and cardinal readings are the same words (5, 05, 00, and decimals
+    such as 2.4). Never set for phones or clock times. These spans are left out
+    and counted (0002 cl. 4).
 - `detect_spans(text) -> list[Span]`: Arabic-digit spans in `prenormalize()`
   output, sorted and disjoint. "15 มกราคม 2567" gives two spans (day with the
   month, then the year).
@@ -29,7 +30,10 @@ Public interface (docs/quality/catalog.md):
   pythainlp `thaiword_to_num`. A run of two or more digit words (สองศูนย์) is the
   digit reading; a valid cardinal (ยี่สิบ, ร้อยแห่ง) is the cardinal reading. Two
   consecutive digit words such as สามสี่ ("three or four") are read as two
-  single-digit numbers, not as 34.
+  single-digit numbers, not as 34. A decimal (สามจุดสองสาม) is one span; digit
+  words right after จุด whose integer part was not found are not a span.
+  Spoken elision gets its spoken value: พันสอง = 1200, สองแสนแปด = 280000.
+- Month names include the spoken short forms (พฤษภา, ตุลา, ...).
 
 Format rules (first match wins):
 - phone: a group starting with 0, groups split by "-" or a space, 9-10 digits
@@ -58,7 +62,7 @@ from masked_asr_alignment.numbers._thai import (
     DAY_WORD,
     DIGIT_WORDS,
     ERA_WORDS,
-    MONTHS,
+    MONTH_NAMES,
     MORPHEME_RE,
     MULTIPLIERS,
     NUMBER_TOKEN_RE,
@@ -141,7 +145,7 @@ def _date_context_before(text: str, pos: int, floor: int) -> tuple[int | None, b
     ปี and a month name are included when they are not inside the previous span
     (`floor`); era words and วันที่ mark a date without being included.
     """
-    hit = word_before(text, pos, (YEAR_WORD, *MONTHS))
+    hit = word_before(text, pos, (YEAR_WORD, *MONTH_NAMES))
     if hit:
         return (hit[1] if hit[1] >= floor else None), True
     if word_before(text, pos, (*ERA_WORDS, DAY_WORD)):
@@ -149,13 +153,14 @@ def _date_context_before(text: str, pos: int, floor: int) -> tuple[int | None, b
     return None, False
 
 
-def _detect_one(text: str, kind: str, s: int, e: int, floor: int) -> tuple[int, int, str, str]:
+def _detect_one(text: str, kind: str, s: int, e: int, floor: int) -> tuple[int, int, str, str, bool]:
+    """(start, end, format, value, single_digit) for the number at [s, e)."""
     core = text[s:e]
     if kind == "phone":
-        return s, e, "phone", re.sub(r"[- ]", "", core)
+        return s, e, "phone", re.sub(r"[- ]", "", core), False
     if kind == "clock":
         unit = unit_after(text, e, CLOCK_UNITS)
-        return s, (unit[2] if unit else e), "time", core
+        return s, (unit[2] if unit else e), "time", core, False
     value = core.replace(",", "")
     start, end = s, e
     unit = unit_after(text, e, UNIT_WORDS)
@@ -181,15 +186,24 @@ def _detect_one(text: str, kind: str, s: int, e: int, floor: int) -> tuple[int, 
             j += 1
         if j < len(text) and text[j] == "%":
             end = j + 1
-    return start, end, fmt, value
+    return start, end, fmt, value, _same_readings(value)
 
 
-def _single_digit(value: str) -> bool:
+def _same_readings(value: str) -> bool:
+    """The digit and cardinal readings are the same words (0002 cl. 4).
+
+    True when the integer part is at most one digit after its leading zeros
+    (5, 05, 00, 2.4): leading zeros are ศูนย์ in both readings and a fraction is
+    read digit by digit in both. Phones and clock times are never single-digit.
+    """
     whole = value.split(".")[0]
-    return len(whole) == 1 and whole.isdigit()
+    return whole.isdigit() and len(whole.lstrip("0")) <= 1
 
 
-def _finish(text: str, raw: list[tuple[int, int, str, str, str | None]]) -> list[Span]:
+_Raw = tuple[int, int, str, str, str | None, bool]  # start, end, format, value, label, single
+
+
+def _finish(text: str, raw: list[_Raw]) -> list[Span]:
     multi = len(raw) > 1
     return [
         Span(
@@ -201,27 +215,28 @@ def _finish(text: str, raw: list[tuple[int, int, str, str, str | None]]) -> list
             latin_adjacent=latin_next_to(text, s, e),
             label=label,
             multi_span=multi,
-            single_digit=_single_digit(value) and fmt != "phone",
+            single_digit=single,
         )
-        for s, e, fmt, value, label in raw
+        for s, e, fmt, value, label, single in raw
     ]
 
 
 def detect_spans(text: str) -> list[Span]:
     """Arabic-digit number spans in prenormalized text, sorted and disjoint."""
-    raw: list[tuple[int, int, str, str, str | None]] = []
+    raw: list[_Raw] = []
     pos = 0
     floor = 0
     while (found := _next_number(text, pos)) is not None:
         kind, s, e = found
-        start, end, fmt, value = _detect_one(text, kind, s, e, floor)
-        raw.append((start, end, fmt, value, None))
+        start, end, fmt, value, single = _detect_one(text, kind, s, e, floor)
+        raw.append((start, end, fmt, value, None, single))
         pos = floor = end
     return _finish(text, raw)
 
 
 # ---- spoken-number spans (TVSpeech) -----------------------------------------------------
 _DIGIT_VALUE = {w: i for i, w in enumerate(DIGIT_WORDS)}
+_ELIDED_PLACE = {"พัน": 1_000, "หมื่น": 10_000, "แสน": 100_000, "ล้าน": 1_000_000}
 
 
 def _morphemes(text: str) -> list[tuple[str, int, int]]:
@@ -254,7 +269,14 @@ def _valid_cardinal(words: list[str]) -> int | None:
         return None
     if not isinstance(v, int) or v < 0:
         return None
-    return v if s in cardinal_forms(v) else None
+    if s not in cardinal_forms(v):
+        return None
+    # Spoken elision: a final digit word after พัน/หมื่น/แสน/ล้าน counts in the next
+    # lower place (พันสอง = 1200, สองแสนแปด = 280000), not in the units.
+    if len(words) >= 2 and words[-1] in _DIGIT_VALUE and words[-2] in _ELIDED_PLACE:
+        d = _DIGIT_VALUE[words[-1]]
+        v = v - d + d * _ELIDED_PLACE[words[-2]] // 10
+    return v
 
 
 def _parse_run(run: list[tuple[str, int, int]]) -> list[tuple[int, int, str, str]]:
@@ -312,11 +334,13 @@ def recover_spoken_spans(text: str) -> list[Span]:
     numbers: list[tuple[int, int, str, str]] = []
     for run in _runs(_morphemes(text)):
         numbers.extend(_parse_run(run))
-    raw: list[tuple[int, int, str, str, str | None]] = []
+    raw: list[_Raw] = []
     floor = 0
-    for idx, (s, e, value, label) in enumerate(numbers):
+    for s, e, value, label in numbers:
         if s < floor:
             continue  # swallowed by the previous span's decimal part
+        if text.endswith("จุด", 0, s):
+            continue  # fraction digits whose integer part newmm glued to a word (ที่หนึ่งจุดสาม)
         dec = _decimal_after(text, e)
         if dec:
             e, frac = dec
@@ -343,6 +367,7 @@ def recover_spoken_spans(text: str) -> list[Span]:
                 fmt = "phone"
             else:
                 fmt = "plain"
-        raw.append((start, end, fmt, value, label))
+        single = fmt != "phone" and _same_readings(value)
+        raw.append((start, end, fmt, value, label, single))
         floor = end
     return _finish(text, raw)

@@ -30,8 +30,8 @@ Readings of the number (the unit words are kept and finalized):
   the other reading is generated from `span.value`.
 
 Variants (secondary table, 0001 §4):
-- `digit_o`: the digit reading with 0 read โอ.
-- `cardinal_o`: phone cardinal with leading zeros read โอ.
+- `digit_o` (phone): the digit reading with 0 read โอ.
+- `cardinal_o` (phone): the cardinal with leading zeros read โอ.
 - `cardinal_mong` / `cardinal_nalika`: the cardinal with the clock unit swapped
   (สิบนาฬิกา <-> สิบโมง).
 - `cardinal_jud`: clock time read as hour จุด minute digits.
@@ -48,7 +48,7 @@ from masked_asr_alignment.numbers._thai import (
     CLOCK_UNITS,
     DIGIT_O,
     DIGIT_WORDS,
-    MONTHS,
+    MONTH_NAMES,
     PERCENT,
     POINT,
     UNIT_WORDS,
@@ -80,7 +80,7 @@ def digit_reading(digits: str) -> str:
     return read_digits(digits)
 
 
-_PREFIX_RE = re.compile(r"^(?:" + "|".join((YEAR_WORD, *MONTHS)) + r")\s*")
+_PREFIX_RE = re.compile(r"^(?:" + "|".join((YEAR_WORD, *MONTH_NAMES)) + r")\s*")
 _SUFFIX_RE = re.compile(r"\s*(?:" + "|".join(UNIT_WORDS) + r"|%)$")
 _CLOCK_CORE_RE = re.compile(r"^([0-9]{1,2})([.:])([0-9]{2})$")
 _SWAP = {"นาฬิกา": ("โมง", "cardinal_mong"), "โมง": ("นาฬิกา", "cardinal_nalika")}
@@ -152,7 +152,7 @@ def _readings(span: Span) -> list[tuple[str, bool, str]]:
         cardinal = (transcribed if span.label == CARDINAL else gen_cardinal) + unit
         variants = []
     out: list[tuple[str, bool, str]] = [(DIGIT, True, pre + digit), (CARDINAL, True, pre + cardinal)]
-    if DIGIT_WORDS[0] in digit:
+    if span.format == "phone" and DIGIT_WORDS[0] in digit:
         out.append(("digit_o", False, pre + _with_zero_o(digit)))
     for name, reading in variants:
         out.append((name, False, pre + reading))
