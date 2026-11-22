@@ -1,6 +1,12 @@
-## Pipeline State — v9 (2026-11-21)
-Current stage: BUILD (Stage 4), step 2 of 4 done; step 3 (alignment-engineer) not started
-Waiting for: user go-ahead to dispatch alignment-engineer (build step 3: align/, scoring/, constants.py)
+## Pipeline State — v10 (2026-11-22)
+Current stage: BUILD (Stage 4), step 3 of 4 done; step 4 (evaluation-analyst) not started
+Waiting for: user go-ahead to dispatch evaluation-analyst (build step 4: eval/) and data-curator (clips.py constant import + TTS fixture manifest)
+Done: user merged `alignment-engineer/align-scoring-build` (ef12aab) and `qa-reviewer/phase-b-align-scoring` (0ec6065); main suite 445 items: 353 pass / 76 fail (eval missing only) / 16 skip (model gate)
+Done: qa Phase B on align/scoring: pass with notes (N1–N4), no blocking issues, all safety checks OK, sanity run reproduced exactly; suite 445 items
+Lead decisions (qa questions): loader keeps the commit check, the run manifest records the weights sha256 from the download records (N3); decoder-token-limit overflows are their own counted exclusion `decoder_too_long` in eval (N4); data-curator adds a TTS fixture manifest under data/synthetic/ with the clips.py fallback change, so PLAN-03 becomes a test
+Done: alignment-engineer build (2f20090): 340 pass / 76 fail (eval missing) / 9 skip; with model 349 / 76 / 0; sanity: combined scorer 6/6 TTS, CTC alone 5/6; peak 4.4 GB MPS, 0.43–0.77 s per clip
+Lead decisions (alignment-engineer questions): BOOTSTRAP_SEED = 20261121; decoder sentence CE excludes <|endoftext|> (DEC-13); align.model.head_symbols/load_model_a/load_tokenizer/models_dir public for evaluation-analyst; encode_target rejects whitespace, decoder_delta needs both main scores; year spans include ปี per 0001 §4
+Tracked: after the merge, data-curator replaces the clips.py fallback with `from masked_asr_alignment.constants import MAX_CLIP_SECONDS` (30.0)
 Done: user merged `thai-number-builder/numbers-build` (185baaa), `qa-reviewer/phase-b-numbers-build` (ded698c) and `data-curator/numbers-coverage-scouting` (87d0556); main suite 261 pass / 155 fail (missing align, scoring, eval, constants) / 9 skip
 Done: qa re-check (ee1cfa6): pass with notes; 425 items, 261 pass / 155 ModuleNotFoundError / 9 skip; one known wrong scored span (ปีที่สี่สิบล้าน → 40,000,000, recorded in 0003)
 Done: thai-number-builder B1 + N1 fix (cd2ace2): 247 pass / 155 fail (missing modules) / 9 skip with F3 tests; TVSpeech 12 / 8 / 0 / 74 / 692 (+53 single-digit ordinals, left out); scored silver set unchanged except N3 → 4000
@@ -13,7 +19,6 @@ Done: thai-number-builder build (07a28f0): 164 numbers + limits tests pass, 184 
 Lead decisions (qa questions): PLAN-16 interface `write_run_manifest(..., data_manifests: Mapping[str, Path])` storing {dataset: {path, sha256}} accepted, for evaluation-analyst; MAN tests keep failing (not skipping) when raw/ exists but interim/ is missing, so a missing data build is visible
 Done: user merged `data-curator/data-build` and `qa-reviewer/phase-b-data-build`; 0002 decision G accepted; `__pycache__/` added to .gitignore
 Done: data-curator build (3442235): FLEURS 1,447 kept / 13 dropped, TVSpeech 570; manifests in data/interim/manifests/; qa Phase B: pass with notes (N1–N6 non-blocking), 41 pass / 9 skip / 298 fail (missing modules only)
-Tracked: remove the MAX_CLIP_SECONDS fallback in data/clips.py once constants.py exists (qa N1)
 Done: user merged `qa-reviewer/phase-a-0001-tests` (merge ea7fb01); 0002 decision F accepted
 Done: qa-reviewer round 2 (23524ba): 348 tests; lead re-ran plain `uv run --frozen pytest`: 29 pass, 9 skipped (model gate), 310 fail (309 missing modules, DATA-06 no FLEURS loader); only tests/ and docs/quality/ touched; based on f2b44a7
 Done: 0002 decision E accepted; docs + pyproject.toml/uv.lock committed on the main branch
@@ -59,5 +64,7 @@ Done: alignment-engineer decoder smoke test (d1d9773): decoder right on 6/6 TTS 
 | 2026-11-21 | METHOD_SPEC | GATE_2 | Downloads and smoke test done; 0001 drafted (Proposed) |
 | 2026-11-21 | GATE_2 | TEST_SPEC | User: "approve". Dispatched qa-reviewer Phase A; alignment-engineer decoder smoke test (approved in 0001 decision 1) |
 | 2026-11-21 | TEST_SPEC | BUILD | User: "merge and approve". Merged Phase A tests (ea7fb01, 348 tests); dispatched data-curator build |
+| 2026-11-22 | BUILD step 3 | BUILD step 3 done | User: "merge and commit". Align/scoring build and its qa tests merged |
+| 2026-11-22 | BUILD step 2 | BUILD step 3 | User: "approve". Dispatched alignment-engineer |
 | 2026-11-21 | BUILD step 2 | BUILD step 2 done | User: "merge and commit". Numbers build, its qa tests and the data scouting merged; 0003 committed |
 | 2026-11-21 | BUILD step 1 | BUILD step 2 | User: "merge, approve and commit". Data build merged; dispatched thai-number-builder |
