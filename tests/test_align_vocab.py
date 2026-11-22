@@ -73,6 +73,15 @@ def test_encode_target_raises_on_out_of_vocab_characters(bad):
         v.encode_target(bad, VOCAB_SYMBOLS)
 
 
+@pytest.mark.parametrize("bad", ["ไป ที่", " ราคา", "ราคา\t", "ราคา\n"])
+def test_encode_target_raises_on_whitespace(bad):
+    # VOC-11 (0001 §3.5; lead answer 4): " " is a head symbol, but alignment
+    # targets contain no whitespace, so it is refused like any other bad character
+    v = vocab()
+    with pytest.raises(v.VocabError):
+        v.encode_target(bad, VOCAB_SYMBOLS)
+
+
 def test_vocab_error_is_a_value_error():
     # VOC-05
     assert issubclass(vocab().VocabError, ValueError)

@@ -137,6 +137,19 @@ def test_decoder_delta_uses_sentence_ce_when_a_token_crosses():
     assert dec().decoder_delta(d, c) == pytest.approx(11.0 - 4.0)
 
 
+@pytest.mark.parametrize("order", ["swapped", "variant"])
+def test_decoder_delta_needs_the_main_digit_and_cardinal(order):
+    # DEC-14 (lead answer 4): ΔDEC is defined only for (digit, cardinal); anything
+    # else raises instead of silently flipping the sign
+    offs = [(0, 2), (2, 3), (3, 4), (4, 5)]
+    d = score("digit", [-1.0, -4.0, -4.0, -0.5], offs)
+    c = score("cardinal", [-1.0, -1.0, -2.0, -0.5], offs)
+    v = score("cardinal_mong", [-1.0, -1.0, -2.0, -0.5], offs)
+    args = (c, d) if order == "swapped" else (d, v)
+    with pytest.raises(ValueError):
+        dec().decoder_delta(*args)
+
+
 def test_decoder_ties_use_eps_dec_strictly():
     # DEC-08 (0002 change 5): |ΔDEC| < ε_dec is a tie; ε_dec = constants.EPS_DEC
     eps_dec = mod("constants").EPS_DEC

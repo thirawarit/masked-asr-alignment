@@ -77,6 +77,11 @@ def test_bootstrap_settings():
     assert isinstance(c.BOOTSTRAP_SEED, int)
 
 
+def test_bootstrap_seed_value():
+    # CON-09 (lead answer 1): BOOTSTRAP_SEED = 20261121
+    assert k().BOOTSTRAP_SEED == 20261121
+
+
 def test_defaults_follow_the_constants():
     # CON-06: function defaults are the spec constants, not private copies
     import inspect
