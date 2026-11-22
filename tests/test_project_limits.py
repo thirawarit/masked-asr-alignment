@@ -120,6 +120,20 @@ def test_from_pretrained_never_loads_pickle_weights():
     assert not bad, bad
 
 
+def test_from_pretrained_is_offline():
+    # LIM-07 (0000; hard safety rule): every from_pretrained call passes
+    # local_files_only=True, so nothing is ever fetched from the Hub
+    bad = []
+    for py, _, tree in trees():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and call_name(node) == "from_pretrained":
+                kw = {k.arg: k.value for k in node.keywords}
+                v = kw.get("local_files_only")
+                if not (isinstance(v, ast.Constant) and v.value is True):
+                    bad.append(where(py, node))
+    assert not bad, bad
+
+
 def test_downloaded_standalone_align_is_never_used():
     # LIM-05 (0000): never execute the downloaded standalone_align.py
     hits = [

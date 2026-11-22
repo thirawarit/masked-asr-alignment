@@ -49,6 +49,17 @@ def test_clip_log_probs_are_fp32_log_softmax(models_env):
     assert torch.allclose(torch.logsumexp(lp, dim=1), torch.zeros(lp.shape[0]), atol=1e-3)
 
 
+@pytest.mark.parametrize("n_samples", [16208, 124432, 479840, 480000])
+def test_clip_log_probs_frame_count_for_odd_lengths(models_env, n_samples):
+    # EMI-04: for lengths that are not whole frames (1.013 s, 7.777 s, 29.99 s) and
+    # for exactly 30 s, the encoder's real-frame count equals n_clip_frames, so the
+    # emissions never include padding and never raise
+    audio = np.zeros(n_samples, dtype=np.float32)
+    lp = em().clip_log_probs(audio, 16000)
+    assert lp.shape[0] == mod("align.window").n_clip_frames(n_samples / 16000)
+    assert lp.shape[0] <= 1500
+
+
 def test_clip_log_probs_refuses_clips_over_30s(models_env):
     # EMI-03 (§2): clips over 30 s are dropped, never truncated silently
     with pytest.raises(ValueError):
