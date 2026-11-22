@@ -50,7 +50,7 @@ Builders follow these names and signatures; anything not listed is private.
 | `PRIOR_GAP_POINTS` | 10.0 (0002 change 6) |
 | `N_BOOTSTRAP` | 1000 |
 | `CI_LEVEL` | 0.95 |
-| `BOOTSTRAP_SEED` | an `int` |
+| `BOOTSTRAP_SEED` | `20261121` (lead answer 1, accepted 2026-11-22) |
 
 Function defaults must use these constants.
 
@@ -77,7 +77,12 @@ The pipeline is:
 ### `masked_asr_alignment.align` (alignment-engineer)
 | Module | Name | Signature / contract |
 |---|---|---|
-| `align.vocab` | `VocabError`, `load_vocab`, `encode_target`, `targets_in_vocab` | unchanged |
+| `align.vocab` | `VocabError`, `load_vocab`, `encode_target`, `targets_in_vocab` | unchanged, except that `encode_target` also raises `VocabError` on whitespace, even though " " is a head symbol (0001 §3.5; lead answer 4, accepted 2026-11-22) |
+| `align.model` | `models_dir` | `() -> Path`. `$MASKED_ASR_MODELS_DIR`, else `<repo>/models` found upwards. `FileNotFoundError` if the env var names a missing folder. (Public for evaluation-analyst, lead answer 3.) |
+| | `head_symbols` | `() -> list[str]`. The head's 80 symbols from the pinned `ctc_vocab.json`; no weights are loaded. |
+| | `load_tokenizer` | `()`. The fast Whisper tokenizer of the pinned encoder; no weights are loaded. |
+| | `load_model_a` | `() -> ModelA` (`whisper, head, feature_extractor, tokenizer, symbols, device`). Loaded once per process, fp32, on MPS when available. `proj_out` is tied to the decoder embedding (0002 ch. 3). |
+| | loading rules | Every file is checked against the pinned revision in its `hf download` metadata (a `RuntimeError` otherwise). Weights come from safetensors only, and `from_pretrained` always uses `local_files_only=True`. The CTC head is re-implemented from its state dict, and `standalone_align.py` is never imported or run. |
 | `align.ctc` | `force_align`, `char_frame_ranges`, `sentence_ctc_loss` | unchanged |
 | `align.window` | `candidate_window`, `common_window`, `frames_to_seconds`, `n_clip_frames` | unchanged. W never includes the padding. |
 | `align.emissions` | `clip_log_probs` | `(audio: np.ndarray, sr: int) -> Tensor[T_clip, 80]`. fp32 log-softmax, padded to 30 s and cropped to `n_clip_frames`. Raises `ValueError` for audio over 30 s. |
@@ -90,10 +95,10 @@ The pipeline is:
 | `scoring.decoder_score` | `span_token_indices` | `(token_offsets, span_start, span_end) -> list[int]`. A token is a span token if it overlaps the span (`s < span_end and e > span_start`). |
 | | `DecoderScore` | frozen dataclass: `reading, main, span_ce, n_span_tokens, mean_ce, sentence_ce, prior_subtracted, bpe_cross` |
 | | `decoder_span_score` | `(candidate, token_logprobs, token_offsets, silent_token_logprobs=None) -> DecoderScore`. `span_ce` is −Σ log p over the span tokens. `prior_subtracted` is `span_ce` minus `span_ce` with 1 s of silent input. Raises `ValueError` on a length mismatch. |
-| | `decoder_delta` | `(digit, cardinal) -> float`. ΔDEC = CE(digit) − CE(cardinal). Uses `sentence_ce` if either candidate is `bpe_cross`. |
+| | `decoder_delta` | `(digit, cardinal) -> float`. ΔDEC = CE(digit) − CE(cardinal). Uses `sentence_ce` if either candidate is `bpe_cross`. Raises `ValueError` unless it gets the main `digit` and `cardinal` scores, in that order (lead answer 4). |
 | | `attach_decoder` | `(score: CandidateScore, dec: DecoderScore) -> CandidateScore`. Raises `ValueError` if `reading` or `main` differ. |
 | | `token_char_offsets` | `(text) -> list[(s, e)]`. Real tokenizer; offsets into the normalized text, ordered, covering it. |
-| | `decoder_token_logprobs` | `(audio, sr, text) -> (list[float], list[(s, e)])`. Real model, teacher-forced. The prompt `<\|startoftranscript\|><\|th\|><\|transcribe\|><\|notimestamps\|>` is excluded. |
+| | `decoder_token_logprobs` | `(audio, sr, text) -> (list[float], list[(s, e)])`. Real model, teacher-forced. The prompt `<\|startoftranscript\|><\|th\|><\|transcribe\|><\|notimestamps\|>` is excluded. **`<\|endoftext\|>` is not scored either**, so the decoder sentence CE covers the text tokens only (lead answer 2; the 0002 smoke-test numbers are not comparable on this point). |
 
 ### `masked_asr_alignment.eval` (evaluation-analyst)
 | Module | Name | Signature / contract |
@@ -133,13 +138,14 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 425 items in 19 files.
+Counts are collected items, with each parametrized case counted. Total: 445 items in 20 files.
 - 261 before 0002.
 - 334 after round 1.
 - 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
 - 369 after PLAN-13/15 (+10 NORM-21 … 24, +11 MAN-01 … 10).
 - 411 after the 0003 tests (+42 F3-00 … 20).
-- 425 now: +14 F3-21 … 24 for the lead's ที่ clarification.
+- 425 after the ที่ clarification (+14 F3-21 … 24).
+- 445 now: +20 for the Phase B review of the align/scoring build. That is MOD-01 … 08, VOC-11 ×4, EMI-04 ×4, DEC-14 ×2, CON-09 and LIM-07.
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -148,19 +154,20 @@ Counts are collected items, with each parametrized case counted. Total: 425 item
 | `test_numbers_candidates.py` | numbers.candidates | 51 | +7 |
 | `test_numbers_recover.py` | TVSpeech recovery | 14 | +1 |
 | `test_numbers_0003.py` | numbers (0003 span rules) | 56 | new (0003 decisions 1–6 and the lead clarifications; +14 for the ที่ rule) |
-| `test_align_vocab.py` | align.vocab | 16 (3 `model`) | — |
+| `test_align_vocab.py` | align.vocab | 20 (3 `model`) | +4 VOC-11 |
+| `test_align_model.py` | align.model | 8 (3 `model`) | new (MOD-01 … 08) |
 | `test_align_ctc.py` | align.ctc | 12 | — |
 | `test_align_window.py` | align.window | 12 | — |
-| `test_align_emissions.py` | align.emissions | 4 (all `model`) | new |
+| `test_align_emissions.py` | align.emissions | 8 (all `model`) | new; +4 EMI-04 |
 | `test_scoring_span_score.py` | scoring.span_score | 21 | +2 |
-| `test_scoring_decoder_score.py` | scoring.decoder_score | 17 (2 `model`) | new |
+| `test_scoring_decoder_score.py` | scoring.decoder_score | 19 (2 `model`) | new; +2 DEC-14 |
 | `test_eval_metrics.py` | eval.metrics | 59 | rewritten (was 25); +10 in round 2 |
 | `test_eval_bootstrap.py` | eval.bootstrap | 8 | — |
 | `test_eval_run_io.py` | eval.run_io | 7 | +2 (RUN-03 parametrized) |
-| `test_constants.py` | constants | 8 | +2 |
+| `test_constants.py` | constants | 9 | +2; +1 CON-09 |
 | `test_data_loading.py` | data.* | 13 (2 `data`) | — |
 | `test_data_manifests.py` | built data vs raw sources | 11 (all `data`) | new (PLAN-13) |
-| `test_project_limits.py` | all of src/ (static) | 21 | — |
+| `test_project_limits.py` | all of src/ (static) | 22 | +1 LIM-07 |
 | `test_helpers_selfcheck.py` | test oracles and the `model` gate | 7 | +4 in round 2 (SELF-04) |
 
 ### numbers.normalize (§3; 0002 cl. 3–4)
@@ -263,12 +270,29 @@ Counts are collected items, with each parametrized case counted. Total: 425 item
 ### align.vocab, align.ctc, align.window
 VOC-01 … VOC-10, CTC-01 … CTC-11 and WIN-01 … WIN-10 are unchanged and `active`. WIN-03 (W ends at the clip's real last frame) now has its rule confirmed by 0002 cl. 5.
 
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| VOC-11 (×4) | `encode_target` raises `VocabError` on a space, tab or newline anywhere in the target, although " " is a head symbol | §3.5, lead answer 4 | active |
+
+### align.model (`tests/test_align_model.py`; lead answer 3)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| MOD-01 | `models_dir()` reads `MASKED_ASR_MODELS_DIR` | 0002 cl. 11 | active |
+| MOD-02 | a missing env folder raises `FileNotFoundError` | 0002 cl. 11 | active |
+| MOD-03 | `head_symbols()` accepts a file whose download metadata names the pinned head revision (fake models folder) | 0000 pinned revisions | active |
+| MOD-04 | `head_symbols()` refuses a file downloaded at another commit (`RuntimeError`) | 0000 | active |
+| MOD-05 | `head_symbols()` refuses a file with no download record | 0000 | active |
+| MOD-06 | `head_symbols()` on the real head equals the 80 symbols (`model`) | §3 | active |
+| MOD-07 | `load_tokenizer()` is a fast tokenizer that knows `<\|th\|>` (`model`) | 0002 ch. 3 | active |
+| MOD-08 | `load_model_a()` is cached, the symbols are right, `proj_out` is tied to the decoder embedding, and the whisper and head weights are fp32 (`model`) | §5.1, 0002 ch. 3 | active (replaces PLAN-14) |
+
 ### align.emissions (§5.1; 0002 cl. 5–6), all `model`
 | ID | Checks | Spec | Status |
 |---|---|---|---|
 | EMI-01 | T equals `n_clip_frames` (1 s → 50, 2 s → 100), not 1500: the padding is cropped | §5.1, 0002 cl. 5 | active |
 | EMI-02 | fp32, finite, each frame is a log-softmax | §5.1 | active |
 | EMI-03 | audio over 30 s raises `ValueError` | §2 | active |
+| EMI-04 (×4) | for lengths that aren't whole frames (1.013 s, 7.777 s, 29.99 s) and for exactly 30 s, T equals `n_clip_frames` and is ≤ 1500 | §5.1, 0002 cl. 5 | active |
 
 ### scoring.span_score (§5.3–§7; 0002 cl. 5)
 | ID | Checks | Spec | Status |
@@ -293,6 +317,7 @@ VOC-01 … VOC-10, CTC-01 … CTC-11 and WIN-01 … WIN-10 are unchanged and `ac
 | DEC-11 | `attach_decoder` refuses a different candidate | cl. 6 | active |
 | DEC-12 | real tokenizer offsets are ordered and cover the text (`model`) | ch. 3 | active |
 | DEC-13 | real decoder log-probs on silence: one finite value ≤ 0 per token, offsets match (`model`) | ch. 3 | active |
+| DEC-14 (×2) | `decoder_delta` raises `ValueError` for swapped arguments or a variant | lead answer 4 | active |
 
 ### eval.metrics (§6, §8; 0002 ch. 1, 4–6, cl. 2)
 The toy tables are hand-computed in the test docstrings.
@@ -364,7 +389,9 @@ These tests read the build outputs without changing them, and import nothing fro
 
 ### eval.bootstrap, eval.run_io, constants, data, project limits, oracle self-checks
 - BOOT-01 … BOOT-08, DATA-01 … DATA-11, LIM-00 … LIM-06 and SELF-01 … SELF-03 are unchanged.
-- SELF-04 (4 cases) is new: `model` tests run only with `MASKED_ASR_RUN_MODEL=1`, not with it unset, `0` or empty (0002 cl. 11). The 9 `model` items are VOC-08 … 10, EMI-01 … 03 and DEC-12 … 13.
+- LIM-07 is new: every `from_pretrained` call in `src/` passes `local_files_only=True` (0000; hard safety rule).
+- SELF-04 (4 cases) is new: `model` tests run only with `MASKED_ASR_RUN_MODEL=1`, not with it unset, `0` or empty (0002 cl. 11).
+- The 16 `model` items are VOC-08 … 10, EMI-01 … 04, DEC-12 … 13 and MOD-06 … 08.
 - RUN-01 … RUN-05 are unchanged, with these additions:
   - RUN-03 now covers missing `scorer` and `dec_span_ce`;
   - RUN-04 checks `eps_dec`;
@@ -372,20 +399,21 @@ These tests read the build outputs without changing them, and import nothing fro
 - CON-01 … CON-06 are unchanged, with these additions:
   - CON-07 `EPS_DEC` is a positive float;
   - CON-08 `PRIOR_GAP_POINTS` is 10;
-  - CON-06 also checks the default of `prior_check`.
+  - CON-06 also checks the default of `prior_check`;
+  - CON-09 `BOOTSTRAP_SEED` is 20261121 (lead answer 1).
 
 ### Planned (not written)
 | ID | What | Spec | Why planned |
 |---|---|---|---|
 | PLAN-01 | ε and ε_dec equal their calibrated values | §6, ch. 5 | The values are fixed on TTS + TVSpeech before FLEURS. Send me the numbers. |
 | PLAN-02 | the leak detector separates known spans (≤ 0.15 clean, ≥ 0.88 leaked; "20 นาที" is flagged) | §7, 0002 evidence | Needs the model and a labelled span list |
-| PLAN-03 | TTS end-to-end: the known reading wins (`synthetic`, `model`) | §2, 0002 evidence | Fixture manifest format and expected pass rate not given |
+| PLAN-03 | TTS end-to-end: the known reading wins (`synthetic`, `model`) | §2, 0002 evidence | The expected pass rate is not given, and there is no fixture manifest. The 6 fixtures exist as `data/synthetic/tts_kanya/{room20,year2567,min20}_{digit,cardinal}.wav`, with their texts only in the builder's sanity script. The Phase B rerun gives 6/6 combined and 5/6 for CTC alone. |
 | PLAN-08 | secondary variant table | §4 | Format not specified |
 | PLAN-10 | run report: TVSpeech credit, licence version unknown, dropped ids, and the prior-check stop rule | §2, §8, ch. 6 | Report format not specified (the manifest part is RUN-04) |
-| PLAN-14 | `proj_out` is tied to `embed_tokens` | 0002 ch. 3 | Needs a model-loader interface; DEC-13 covers it only indirectly |
 | PLAN-16 | the eval run manifest records the **code git commit** and the **sha256 of each data manifest** (`interim/manifests/<dataset>.jsonl`), and the recorded sha256 matches the file | §9, lead answer (Phase B Q3) | Needs an interface extension for the eval build. Proposed: `write_run_manifest(..., data_manifests: Mapping[str, Path])`, which hashes each file and stores `{dataset: {"path", "sha256"}}`. Confirm with evaluation-analyst. There is no building-commit field in `*.meta.json`, by decision. |
 
 Retired from the planned list:
+- PLAN-14: now MOD-08 (`proj_out` tied to `embed_tokens`).
 - PLAN-13: now MAN-01 … 10 (`tests/test_data_manifests.py`).
 - PLAN-15: now NORM-21 … 24 (0002 cl. 17).
 - PLAN-04: now EMI-01 … 03.
