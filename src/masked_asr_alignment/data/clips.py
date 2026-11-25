@@ -6,10 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import Mapping
 
-try:
-    from masked_asr_alignment.constants import MAX_CLIP_SECONDS
-except ImportError:  # constants.py is alignment-engineer's and not merged yet
-    MAX_CLIP_SECONDS = 30.0  # model A's single 30 s window (catalog: constants)
+from masked_asr_alignment.constants import MAX_CLIP_SECONDS
 
 # Model A (Typhoon Whisper encoder) expects 16 kHz mono input.
 TARGET_SAMPLE_RATE = 16000
