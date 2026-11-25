@@ -106,3 +106,38 @@ def test_wider_level_gives_wider_interval():
     lo95, hi95 = b().bootstrap_ci(t, cardinal_share, n_resamples=1000, seed=3)
     lo50, hi50 = b().bootstrap_ci(t, cardinal_share, n_resamples=1000, seed=3, level=0.5)
     assert lo95 <= lo50 <= hi50 <= hi95
+
+
+# ---- 0002 cl. 14: resamples without a value are skipped and counted ----------------------
+def share_or_none(rows):
+    """None when the resample holds no clip B span (a statistic with nothing to measure)."""
+    b_rows = [r for r in rows if r.clip_id == "B"]
+    return None if not b_rows else cardinal_share(b_rows)
+
+
+def test_replicates_with_no_value_are_nan_and_counted():
+    # BOOT-09 (cl. 14): None -> NaN in the replicates; count_skipped counts them.
+    # With 2 clips, a resample misses B with probability 1/4.
+    rows = [R("A", "a1", -1.0, -0.5), R("B", "b1", -1.0, -0.5)]
+    reps = b().bootstrap_replicates(rows, share_or_none, n_resamples=400, seed=0)
+    n_nan = int(np.isnan(reps).sum())
+    assert 40 < n_nan < 160
+    assert b().count_skipped(reps) == n_nan
+    assert set(reps[~np.isnan(reps)].tolist()) == {1.0}
+
+
+def test_percentile_ci_skips_nan_and_is_none_when_empty():
+    # BOOT-10 (cl. 14): the CI uses only the replicates with a value
+    reps = np.array([np.nan, 1.0, 2.0, 3.0, np.nan])
+    lo, hi = b().percentile_ci(reps, 0.5)
+    assert lo == pytest.approx(1.5) and hi == pytest.approx(2.5)
+    assert b().percentile_ci(np.array([np.nan, np.nan])) is None
+
+
+def test_bootstrap_ci_skips_resamples_without_a_value():
+    # BOOT-11 (cl. 14): bootstrap_ci still gives an interval; it raises only
+    # when no resample has a value
+    rows = [R("A", "a1", -1.0, -0.5), R("B", "b1", -1.0, -0.5)]
+    assert b().bootstrap_ci(rows, share_or_none, n_resamples=200, seed=0) == pytest.approx((1.0, 1.0))
+    with pytest.raises(ValueError):
+        b().bootstrap_ci(rows, lambda t: None, n_resamples=50, seed=0)

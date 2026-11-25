@@ -500,11 +500,20 @@ def test_summarize_reports_both_flip_shares():
     assert s["decoder_mean_flip_share"] == pytest.approx(0.0)
 
 
-def ci_table():
+CI_PAIRS = [(0.05, 1.0), (0.10, 2.0), (0.15, 3.0), (0.08, 1.5), (0.12, 2.5)]
+
+
+def ci_table(n_clips: int = 10):
     """Every clip has one CTC-decided span (Δ 0.05-0.15) and one decoder-decided
-    span (ΔDEC 1-3), so both means are defined in every bootstrap resample."""
+    span (ΔDEC 1-3), so both means are defined in every bootstrap resample.
+
+    The 5 (Δ, ΔDEC) pairs repeat, so with 10 clips the means stay 0.10 and 2.0.
+    10 decoder-decided spans is the 0002 cl. 14 minimum for a defined mean ΔDEC CI
+    (lead decision 1, Phase B of the eval build: the table had 5 and conflicted
+    with cl. 14; the data changed, the assertions did not)."""
     t = []
-    for i, (dlt, ddec) in enumerate([(0.05, 1.0), (0.10, 2.0), (0.15, 3.0), (0.08, 1.5), (0.12, 2.5)]):
+    for i in range(n_clips):
+        dlt, ddec = CI_PAIRS[i % len(CI_PAIRS)]
         t.append(R(f"k{i}", "a", -1.0, -1.0 + dlt))
         t.append(R(f"k{i}", "b", -1.0, -1.0, leak=True, dec_d=10.0 + ddec, dec_c=10.0))
     return t
@@ -520,6 +529,47 @@ def test_mean_deltas_have_separate_cis_and_are_never_combined():
     assert 0.05 - 1e-9 <= lo <= hi <= 0.15 + 1e-9
     lo, hi = s["mean_decoder_delta_ci"]
     assert 1.0 - 1e-9 <= lo <= hi <= 3.0 + 1e-9
+
+
+@pytest.mark.parametrize("n_decoder", [1, 5, 9])
+def test_mean_decoder_delta_ci_is_undefined_below_10_decoder_spans(n_decoder):
+    # EVM-45 (cl. 14): with fewer than 10 decoder-decided spans in a format the
+    # mean ΔDEC CI is undefined; the mean itself and the CTC CI are still reported
+    s = summary(ci_table(n_decoder))["price"]
+    assert s["mean_decoder_delta_ci"] is None
+    assert s["mean_decoder_delta_ci_defined"] is False
+    assert s["mean_decoder_delta"] is not None
+    assert s["mean_delta_ci"] is not None
+
+
+def test_mean_decoder_delta_ci_is_defined_at_10_decoder_spans():
+    # EVM-45b (cl. 14): exactly 10 decoder-decided spans is enough
+    s = summary(ci_table(10))["price"]
+    assert s["mean_decoder_delta_ci_defined"] is True
+    assert s["mean_decoder_delta_ci"] is not None
+
+
+def test_mean_decoder_delta_ci_counts_only_kept_decoder_spans():
+    # EVM-45c (cl. 2, 14): 9 kept decoder-decided spans plus a latin_adjacent one
+    # is still below 10, so the CI stays undefined
+    t = ci_table(9) + [R("kx", "b", -1.0, -1.0, leak=True, latin=True, dec_d=12.0, dec_c=10.0)]
+    s = summary(t)["price"]
+    assert s["mean_decoder_delta_ci"] is None
+    assert s["mean_decoder_delta_ci_defined"] is False
+
+
+def test_bootstrap_skips_resamples_without_decoder_spans_and_reports_the_count():
+    # EVM-46 (cl. 14): 10 decoder-decided spans in one clip among 20 clips. A
+    # resample that misses that clip has no ΔDEC; it is skipped and counted, and
+    # the CI comes from the rest. With a decoder span in every clip none is skipped.
+    t = [R(f"k{i}", "a", -1.0, -0.9) for i in range(20)]
+    t += [R("k0", f"b{j}", -1.0, -1.0, leak=True, dec_d=12.0, dec_c=10.0) for j in range(10)]
+    s = m().summarize(t, EPS, EPS_DEC, n_resamples=200, seed=3)["price"]
+    assert s["mean_decoder_delta_ci_defined"] is True
+    assert 0 < s["mean_decoder_delta_ci_skipped"] < 200
+    assert s["mean_decoder_delta_ci"] == pytest.approx((2.0, 2.0))
+    full = summary(ci_table(10))["price"]
+    assert full["mean_decoder_delta_ci_skipped"] == 0
 
 
 def test_summarize_reports_latin_adjacent_separately():
