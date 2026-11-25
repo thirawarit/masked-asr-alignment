@@ -21,7 +21,9 @@ Outputs in `out_dir` (never `data/runs/` unless asked):
 - `scores.jsonl`: one record per candidate (`run_io.REQUIRED_RECORD_KEYS` plus
   the span fields `run_io.span_results_from_records` needs);
 - `exclusions.jsonl`: one line per excluded or flagged item, with the reason;
-- `summary.json`: `metrics.summarize`, the counted exclusions per format, the
+- `summary.json`: `metrics.summarize` with each group's `n_single_digit` set to
+  the true count from the exclusions table (qa B1), the counted exclusions per
+  format, the run settings (eps, eps_dec, leak threshold, git commit), the
   TVSpeech prior check (0002 change 6) or the FLEURS report gate, and timings;
 - `run_manifest.json`: git commit, model revisions, weights sha256 (copied from
   the local download records), the spec constants, dropped clip ids, the data
@@ -30,8 +32,10 @@ Outputs in `out_dir` (never `data/runs/` unless asked):
 Prior check (0002 change 6): on TVSpeech the run computes `metrics.prior_check`
 and logs a STOP banner when it flags (or cannot be computed). A FLEURS run
 reads the TVSpeech `summary.json` given as `prior_check_summary`; unless that
-check comes from a full TVSpeech run and did not flag, the FLEURS summary is
-marked not reportable (`fleurs_report_gate.reportable` is False).
+check comes from a run that selected every TVSpeech manifest clip, did not
+flag, and used the same eps, eps_dec, leak threshold and git commit, the FLEURS
+summary is marked not reportable (`fleurs_report_gate.reportable` is False). An
+undefined check (`flag` None) is a STOP. The gate shows the TVSpeech `n_error`.
 """
 
 from __future__ import annotations
@@ -89,6 +93,8 @@ class RunOutcome:
     report_gate: dict | None
     timing: dict
     files: dict[str, Path] = field(default_factory=dict)
+    # summary.json's "summary": `summary` with the true n_single_digit per group (qa B1)
+    reported_summary: dict | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -410,7 +416,14 @@ def _prior_check(results: list[SpanResult], eps_dec: float) -> dict:
     return out
 
 
-def _report_gate(prior_summary: Path | None) -> dict:
+def _report_gate(prior_summary: Path | None, settings: dict) -> dict:
+    """Whether FLEURS results may be reported (0002 change 6; lead decisions on qa N2, N4).
+
+    Reportable only if the TVSpeech `summary.json` exists, comes from a run that
+    selected every manifest clip, did not flag the prior check, and was made with
+    the same eps, eps_dec, leak threshold and git commit as this run (`settings`).
+    Clip errors in the TVSpeech run do not block, but their count is shown.
+    """
     gate: dict[str, Any] = {"tvspeech_summary": None if prior_summary is None else str(prior_summary)}
     if prior_summary is None:
         gate.update(prior_check_flag=None, reportable=False, reason="no TVSpeech prior check given")
@@ -421,13 +434,50 @@ def _report_gate(prior_summary: Path | None) -> dict:
         n_manifest = clips.get("n_manifest")
         full = doc.get("dataset") == TVSPEECH and n_manifest is not None and clips.get("n_selected") == n_manifest
         passed = pc.get("flag") is False
-        gate.update(prior_check_flag=pc.get("flag"), gap_points=pc.get("gap_points"), full_tvspeech_run=full,
-                    reportable=passed and full,
-                    reason=("prior check passed" if passed else "prior check flagged or undefined")
-                    + ("" if full else "; not a full TVSpeech run"))
+        mismatches = {
+            k: {"tvspeech": doc.get(k, "missing"), "this_run": v}
+            for k, v in settings.items()
+            if doc.get(k, "missing") != v
+        }
+        reasons = ["prior check passed" if passed else "prior check flagged or undefined"]
+        if not full:
+            reasons.append("not a full TVSpeech run")
+        if mismatches:
+            reasons.append("settings differ from the TVSpeech run: " + ", ".join(sorted(mismatches)))
+        gate.update(
+            prior_check_flag=pc.get("flag"),
+            gap_points=pc.get("gap_points"),
+            full_tvspeech_run=full,
+            tvspeech_n_selected=clips.get("n_selected"),
+            tvspeech_n_manifest=n_manifest,
+            tvspeech_n_error=clips.get("n_error"),
+            settings_match=not mismatches,
+            settings_mismatches=mismatches,
+            reportable=passed and full and not mismatches,
+            reason="; ".join(reasons),
+        )
     if not gate["reportable"]:
         log.warning("FLEURS results are NOT reportable (0002 change 6): %s", gate["reason"])
     return gate
+
+
+def _reported_summary(summary: dict | None, single_digit: dict) -> dict | None:
+    """The summary as written to summary.json: each group's `n_single_digit` is the
+    true count from the exclusions table (0001 §8; lead decision on qa B1).
+
+    Single-digit spans are never scored, so `metrics.summarize` never sees them.
+    `n_spans` is left as summarize counts it (scored spans only). A format whose
+    spans are all single-digit has no group; its count is in the exclusions table.
+    """
+    if summary is None:
+        return None
+    out = {}
+    for group, row in summary.items():
+        row = dict(row)
+        row["n_single_digit"] = int(single_digit.get(group, 0))
+        row["n_single_digit_source"] = "exclusions.counts.single_digit (never scored, not in n_spans)"
+        out[group] = row
+    return out
 
 
 # --------------------------------------------------------------------------- #
@@ -511,7 +561,9 @@ def run_dataset(
 
     summary = metrics.summarize(results, eps, eps_dec, n_resamples=n_resamples, seed=seed) if results else None
     prior = _prior_check(results, eps_dec) if dataset == TVSPEECH else None
-    gate = _report_gate(prior_check_summary) if dataset.startswith("fleurs") else None
+    commit, dirty = _git_state()
+    settings = {"eps": eps, "eps_dec": eps_dec, "leak_threshold": leak_threshold, "git_commit": commit}
+    gate = _report_gate(prior_check_summary, settings) if dataset.startswith("fleurs") else None
     scored_times = list(clip_seconds.values())
     timing = {
         "model_load_s": t_load,
@@ -541,14 +593,18 @@ def run_dataset(
     exc_path = out_dir / EXCLUSIONS_FILENAME
     exc_path.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in counts.items), encoding="utf-8")
     files["exclusions"] = exc_path
+    reported = _reported_summary(summary, exclusions["counts"]["single_digit"])
     summary_doc = {
         "dataset": dataset,
         "n_results": len(results),
+        "leak_threshold": leak_threshold,
+        "git_commit": commit,
+        "git_dirty": dirty,
         "eps": eps,
         "eps_dec": eps_dec,
         "n_resamples": n_resamples,
         "seed": seed,
-        "summary": summary,
+        "summary": reported,
         "exclusions": exclusions,
         "prior_check": prior,
         "fleurs_report_gate": gate,
@@ -558,7 +614,6 @@ def run_dataset(
     sum_path.write_text(json.dumps(summary_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     files["summary"] = sum_path
 
-    commit, dirty = _git_state()
     dropped, meta_path = _dropped_ids(manifest)
     files["manifest"] = write_run_manifest(
         out_dir,
@@ -587,7 +642,7 @@ def run_dataset(
             "created_unix": time.time(),
         },
     )
-    return RunOutcome(out_dir, dataset, results, summary, exclusions, prior, gate, timing, files)
+    return RunOutcome(out_dir, dataset, results, summary, exclusions, prior, gate, timing, files, reported)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

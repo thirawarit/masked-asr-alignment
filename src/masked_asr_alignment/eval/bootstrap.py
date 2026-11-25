@@ -19,7 +19,7 @@ import numpy as np
 
 from masked_asr_alignment.constants import BOOTSTRAP_SEED, CI_LEVEL, N_BOOTSTRAP
 
-__all__ = ["bootstrap_replicates", "bootstrap_ci"]
+__all__ = ["bootstrap_replicates", "bootstrap_ci", "count_skipped", "percentile_ci"]
 
 T = TypeVar("T")
 
