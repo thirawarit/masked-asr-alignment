@@ -5,7 +5,7 @@
   - `docs/decisions/0000-gate-1-model-and-data.md`
   - `docs/decisions/0001-scoring-method.md` (Gate 2, 2026-11-21)
   - `docs/decisions/0002-decoder-scorer-for-digit-leak.md` (2026-11-21; amends 0001 §7 and answers the Phase A questions in "Clarifications of 0001")
-- Branch: `qa-reviewer/phase-a-0001-tests`
+- Branch: `qa-reviewer/phase-a-0001-tests`; latest update on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest)
 - Status values:
   - `active`: written; it runs now and fails until the module is built.
   - `planned`: not written; a number or a rule is missing.
@@ -117,14 +117,36 @@ The pipeline is:
 | | `scorer_agreement` | `(results, eps, eps_dec) -> (rate, [(clip, span)])`. CTC vs decoder on clean spans; leaves out spans where **either** scorer ties (cl. 10), and left-out spans. |
 | | `per_char_flip_share` | `(results, eps)`. CTC-decided spans only. Main ties are excluded. The per-character winner goes by sign only, with no ε. |
 | | `silver_accuracy` | `(results, eps, eps_dec)`. Uses each span's scorer; ties and left-out spans excluded. |
-| | `prior_check` | `(results, eps_dec, max_gap_points=PRIOR_GAP_POINTS) -> dict`. Keys: `accuracy_digit_spoken`, `accuracy_cardinal_spoken`, `n_digit_spoken`, `n_cardinal_spoken`, `gap_points`, `flag`. Uses the decoder's decision for every span; `flag` is `gap_points > max_gap_points`. Raises `ValueError` on unlabelled rows. |
-| | `summarize` | `(results, eps, eps_dec, n_resamples=1000, seed=...)`. Keys per format and `overall`: `n_spans, n_digit_leak, n_latin_adjacent, n_single_digit, n_multi_span, n_ties, n_bpe_cross, win_rate_cardinal, win_rate_digit, win_rate_cardinal_ci, win_rate_cardinal_ctc, win_rate_cardinal_decoder, mean_delta, mean_delta_ci, mean_decoder_delta, mean_decoder_delta_ci, agreement, disagreements, info_decoder_vs_ctc_sentence, scorer_agreement, scorer_disagreements, bpe_cross_share_all, bpe_cross_share_decoder, per_char_flip_share, decoder_mean_flip_share, latin_adjacent_win_rate_cardinal`. Each mean Δ has its own bootstrap CI, and the two are never combined (cl. 8). `bpe_cross` is reported over all scored spans and over decoder-decided spans (cl. 9). Raises `ValueError` on mixed datasets. |
-| `eval.bootstrap` | `bootstrap_replicates`, `bootstrap_ci` | unchanged |
+| | `prior_check` | `(results, eps_dec, max_gap_points=PRIOR_GAP_POINTS) -> dict`. Keys: `accuracy_digit_spoken`, `accuracy_cardinal_spoken`, `n_digit_spoken`, `n_cardinal_spoken`, `gap_points`, `flag`, and (as built) `max_gap_points`. Uses the decoder's decision for every span; `flag` is `gap_points > max_gap_points`. **As built:** if either group is empty, `gap_points` and `flag` are `None` (undefined), and the run driver treats that as a STOP. Raises `ValueError` on unlabelled rows. |
+| | `MIN_DECODER_SPANS_FOR_CI` | `10` (0002 cl. 14). Below it, in a format or overall, `mean_decoder_delta_ci` is `None`. |
+| | `summarize` | `(results, eps, eps_dec, n_resamples=1000, seed=...)`. Keys per format and `overall`: `n_spans, n_digit_leak, n_latin_adjacent, n_single_digit, n_multi_span, n_ties, n_bpe_cross, win_rate_cardinal, win_rate_digit, win_rate_cardinal_ci, win_rate_cardinal_ctc, win_rate_cardinal_decoder, mean_delta, mean_delta_ci, mean_decoder_delta, mean_decoder_delta_ci, agreement, disagreements, info_decoder_vs_ctc_sentence, scorer_agreement, scorer_disagreements, bpe_cross_share_all, bpe_cross_share_decoder, per_char_flip_share, decoder_mean_flip_share, latin_adjacent_win_rate_cardinal`. Each mean Δ has its own bootstrap CI, and the two are never combined (cl. 8). `bpe_cross` is reported over all scored spans and over decoder-decided spans (cl. 9). Raises `ValueError` on mixed datasets. `n_single_digit` counts only the single-digit rows it is given; the run driver never scores them (see `eval.run`). |
+| | `summarize`, extra keys (as built) | counts: `n_clips, n_main, n_main_clips, n_ctc_decided, n_decoder_decided, n_ties_ctc, n_ties_decoder, n_scored_by_decoder, n_latin_adjacent_scored, n_silver, n_agreement, n_scorer_agreement, n_info_decoder_vs_ctc_sentence, n_per_char_flip, n_decoder_mean_flip, n_decoder_mean_flip_bpe_cross_excluded`; medians: `median_delta, median_decoder_delta`; bootstrap: `win_rate_cardinal_ci_skipped, mean_delta_ci_skipped, mean_decoder_delta_ci_skipped` (resamples skipped and counted, cl. 14), `mean_decoder_delta_ci_defined`; lists: `info_decoder_vs_ctc_sentence_disagreements`; `silver_accuracy`. |
+| `eval.bootstrap` | `bootstrap_replicates`, `bootstrap_ci` | A statistic may return `None`; that replicate is NaN, and `bootstrap_ci` skips it (raises only if none has a value). |
+| | `count_skipped` | `(replicates) -> int`. The NaN replicates (cl. 14). |
+| | `percentile_ci` | `(replicates, level=CI_LEVEL) -> (lo, hi) \| None`. Percentile interval over the non-NaN replicates; `None` if there are none. Not in `bootstrap.__all__` (Phase B note N3). |
 | `eval.run_io` | `REQUIRED_RECORD_KEYS` | adds `scorer, dec_span_ce, dec_n_tokens, dec_sentence_ce, dec_prior_subtracted, bpe_cross` |
-| | `write_run_manifest` | adds `eps_dec` |
+| | `write_run_manifest` | adds `eps_dec`; `data_manifests: Mapping[str, Path] \| None = None` stores `{dataset: {"path", "sha256"}}` (PLAN-16); `extra: Mapping \| None = None` adds fields and raises `ValueError` if one would overwrite a spec field. |
+| | `SCORES_FILENAME`, `MANIFEST_FILENAME` | `"scores.jsonl"`, `"run_manifest.json"` |
+| | `sha256_file` | `(path) -> str` (hex) |
+| | `read_score_records` | `(path) -> list[dict]`. `ValueError` if a record lacks a required key. |
+| | `span_results_from_records` | `(records) -> list[SpanResult]`. One per span from its main digit and cardinal records (variants ignored); needs the driver's span fields `span_score, per_char, dec_mean_ce, digit_leak, latin_adjacent, multi_span, single_digit, label, span_bpe_cross`. `ValueError` unless each span has exactly one main pair. |
+| `eval.run` | `run_dataset` | `(manifest, out_dir, *, data_root=None, clip_ids=None, limit=None, eps=EPS, eps_dec=EPS_DEC, leak_threshold=LEAK_THRESHOLD, n_resamples=N_BOOTSTRAP, seed=BOOTSTRAP_SEED, prior_check_summary=None, max_clip_errors=10, overwrite=False, progress=None) -> RunOutcome`. One run is one dataset (`ValueError` otherwise). `out_dir` has no default. Writes `scores.jsonl`, `exclusions.jsonl`, `summary.json` and `run_manifest.json` there, and nowhere else. `FileExistsError` if `out_dir` already holds a run, unless `overwrite`. |
+| | `RunOutcome` | `out_dir, dataset, results, summary, exclusions, prior_check, report_gate, timing, files` |
+| | counted exclusions | `exclusions.counts[reason][format or "n/a"]` plus `overall`, for `single_digit` (never scored), `latin_adjacent` (scored), `approximation` (`"n/a"`), `vocab_skip`, `decoder_too_long` (a main candidate over the decoder limit: span excluded, run continues), `candidate_error`, `clip_error` (more than `max_clip_errors` stops the run with `RuntimeError`), `bpe_cross` (scored), `tv_arabic_digits` (scored). `exclusions.clips` holds the clip counts. A variant over the limit keeps its CTC values with empty decoder fields (`n_variant_decoder_too_long`). |
+| | run manifest (`extra`) | `git_dirty, dataset, data_meta, weights` (per repo: `file, revision, sha256` copied from the `hf download` record, lead decision on qa N3), `constants` (`EPS, EPS_DEC, LEAK_THRESHOLD, PRIOR_GAP_POINTS, BOOTSTRAP_SEED, N_BOOTSTRAP, CI_LEVEL, MAX_CLIP_SECONDS, MIN_DECODER_SPANS_FOR_CI`), `n_resamples, bootstrap_seed, device, dtype, selection, exclusion_counts, prior_check_flag, fleurs_report_gate, created_unix`. `dropped_clip_ids` comes from `<dataset>.meta.json`. |
+| | prior check and FLEURS gate | TVSpeech: `summary.json` `prior_check` = `metrics.prior_check` plus `by_format` and `stop` (`flag is not False`); a STOP is logged. FLEURS (dataset name starting `fleurs`): `fleurs_report_gate.reportable` is True only when `prior_check_summary` is the `summary.json` of a full TVSpeech run (`n_selected == n_manifest`) whose `prior_check.flag` is False (lead decision 3). |
+| | `main` | `(argv) -> int`. `--manifest`, `--out` (required), `--data-root`, `--clip-id` (repeatable), `--limit`, `--prior-check-summary`, `--overwrite`. Returns 3 on a TVSpeech STOP, else 0. |
 
 ### `masked_asr_alignment.data` (data-curator)
-Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extraction`, `tvspeech.load_tvspeech`.
+Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extraction`, `tvspeech.load_tvspeech`. `clips.MAX_CLIP_SECONDS` is now `constants.MAX_CLIP_SECONDS` (qa N1 of the data build).
+
+| Module | Name | Signature / contract |
+|---|---|---|
+| `data.fixtures` | `DATASET`, `READINGS`, `CASES` | `"tts_kanya"`; `("digit", "cardinal")`; `{case: (transcript, number as written, format)}` for `room20` (plain), `year2567` (date), `min20` (time). The min20 text keeps its spaces, "ใช้เวลา 20 นาที" (lead decision 4). |
+| | `TtsFixture` | frozen: `clip_id, path, audio_path, transcript, truth, span_text, span_start, span_end, format, sample_rate, n_samples, duration_s, dataset, license`; `path` is absolute and `audio_path` relative to the data root; `transcript[span_start:span_end] == span_text`. `.as_clip() -> Clip` (split `fixture`). |
+| | `build_tts_manifest` | `(data_dir=None) -> meta`. Checks `cases.json` against `CASES` and the wavs (only whitespace may differ, and the differences are listed), then writes `<root>/synthetic/tts_kanya/manifest.jsonl` and `manifest.meta.json` (wav sha256 values). The wavs and `cases.json` are not changed. |
+| | `load_tts_fixtures` | `(data_dir=None, verify=True) -> list[TtsFixture]`. `FileNotFoundError` without a manifest; with `verify`, `ValueError` if a wav's sha256, rate or length differs. The fixture manifest is **not** a `Clip` manifest; write `[f.as_clip() ...]` with `manifest.write_manifest` to run it through `eval.run`. |
+| `data.manifest` | `write_manifest_records` | `(path, records) -> int`. One JSON object per line, UTF-8 (not escaped), atomic. `write_manifest` is built on it. |
 
 ### Lead decisions on data (recorded 2026-11-21, Phase B of `data-curator/data-build`)
 - **Manifests** live at `<data root>/interim/manifests/<dataset>.jsonl`, one record per kept clip (`Clip` fields), plus `<dataset>.meta.json`. The meta holds the source revision, licence, counts, dropped ids with durations, and the source sha256 values.
@@ -138,14 +160,15 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 445 items in 20 files.
+Counts are collected items, with each parametrized case counted. Total: 501 items in 23 files.
 - 261 before 0002.
 - 334 after round 1.
 - 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
 - 369 after PLAN-13/15 (+10 NORM-21 … 24, +11 MAN-01 … 10).
 - 411 after the 0003 tests (+42 F3-00 … 20).
 - 425 after the ที่ clarification (+14 F3-21 … 24).
-- 445 now: +20 for the Phase B review of the align/scoring build. That is MOD-01 … 08, VOC-11 ×4, EMI-04 ×4, DEC-14 ×2, CON-09 and LIM-07.
+- 445 after the Phase B review of the align/scoring build (+20: MOD-01 … 08, VOC-11 ×4, EMI-04 ×4, DEC-14 ×2, CON-09 and LIM-07).
+- 501 now: +56 for the Phase B review of the eval build and the fixture manifest (branch `qa-reviewer/phase-b-eval-build`). That is EVM-45 ×3, 45b, 45c, 46; BOOT-09 … 11; RUN-07 … 12; RUND-01 … 21; E2E-01 … 03; FIX-01, FIX-02 ×3, FIX-03 … 12, MAN-W1/2 and DATA-12. EVM-44 keeps its assertions, and its table changed (lead decision 1).
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -161,9 +184,12 @@ Counts are collected items, with each parametrized case counted. Total: 445 item
 | `test_align_emissions.py` | align.emissions | 8 (all `model`) | new; +4 EMI-04 |
 | `test_scoring_span_score.py` | scoring.span_score | 21 | +2 |
 | `test_scoring_decoder_score.py` | scoring.decoder_score | 19 (2 `model`) | new; +2 DEC-14 |
-| `test_eval_metrics.py` | eval.metrics | 59 | rewritten (was 25); +10 in round 2 |
-| `test_eval_bootstrap.py` | eval.bootstrap | 8 | — |
-| `test_eval_run_io.py` | eval.run_io | 7 | +2 (RUN-03 parametrized) |
+| `test_eval_metrics.py` | eval.metrics | 65 | rewritten (was 25); +10 in round 2; +6 EVM-45/46 (cl. 14) |
+| `test_eval_bootstrap.py` | eval.bootstrap | 11 | +3 BOOT-09 … 11 (cl. 14) |
+| `test_eval_run_io.py` | eval.run_io | 13 | +2 (RUN-03 parametrized); +6 RUN-07 … 12 (PLAN-16) |
+| `test_eval_run.py` | eval.run, fake model | 21 | new (RUND-01 … 21) |
+| `test_eval_run_model.py` | eval.run end to end | 3 (all `model`; 2 `synthetic`, 1 `data`) | new (E2E-01 … 03; E2E-01 is PLAN-03) |
+| `test_data_fixtures.py` | data.fixtures, data.manifest | 17 (2 `synthetic`) | new (FIX-01 … 12, MAN-W1/2, DATA-12) |
 | `test_constants.py` | constants | 9 | +2; +1 CON-09 |
 | `test_data_loading.py` | data.* | 13 (2 `data`) | — |
 | `test_data_manifests.py` | built data vs raw sources | 11 (all `data`) | new (PLAN-13) |
@@ -367,9 +393,61 @@ The toy tables are hand-computed in the test docstrings.
 | EVM-41 | `summarize` agreement per scorer (price 3/4, time 1, overall 5/6), plus the CTC-sentence information line | cl. 7 | active |
 | EVM-42 | `bpe_cross` share over all scored spans and over decoder-decided spans | cl. 9 | active |
 | EVM-43 | `summarize` reports both flip shares | cl. 10 | active |
-| EVM-44 | mean CTC Δ and mean ΔDEC each have their own CI, inside their own range; never combined | cl. 8 | active |
+| EVM-44 | mean CTC Δ and mean ΔDEC each have their own CI, inside their own range; never combined | cl. 8 | active. The table now has 10 clips (the 5 pairs twice), so it has 10 decoder-decided spans. The 5-span table conflicted with cl. 14 (lead decision 1, eval-build Phase B). The assertions are unchanged. |
+| EVM-45 (×3) | with 1, 5 or 9 decoder-decided spans the mean ΔDEC CI is `None` and `mean_decoder_delta_ci_defined` is False; the mean and the CTC CI are still given | cl. 14 | active |
+| EVM-45b | exactly 10 decoder-decided spans give a defined CI | cl. 14 | active |
+| EVM-45c | a latin_adjacent decoder span does not count toward the 10 | cl. 2, 14 | active |
+| EVM-46 | resamples with no decoder-decided span are skipped and counted (`mean_decoder_delta_ci_skipped`); none are skipped when every clip has one | cl. 14 | active |
 
 Round 2 also changed `toy_table` s5 and `report_table` s8 and s9. Each gained explicit sentence losses so that the cl. 7 cross-check has hand-computed answers. EVM-01 … 34 give the same results as before.
+
+### eval.run driver with a fake model (`tests/test_eval_run.py`)
+No model and no data. The test replaces the public functions `align.model.load_model_a` / `head_symbols`, `data.audio.load_audio`, `align.emissions.clip_log_probs` and `scoring.decoder_score.token_char_offsets` / `decoder_token_logprobs`. Its emissions are uniform, so every CTC Δ is 0; a "leak" clip has digit 2 at 0.6. Its decoder uses one token per character with log p = −1, so the shorter reading wins. A fake models folder holds the two weight download records. Every output goes to `tmp_path`.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RUND-01 | the run writes exactly its 4 files in `out_dir` and changes nothing else | §9 | active |
+| RUND-02 | the right spans are scored; one record per candidate with the required keys; the leak span is decoder-decided | §6, ch. 1 | active |
+| RUND-03 | `scores.jsonl` rebuilds the results and `summarize` gives the same summary | §9 | active |
+| RUND-04 | the leak span winner comes from the decoder (CTC ties) | ch. 1 | active |
+| RUND-05 | exclusion counts per format: single-digit (never scored), latin_adjacent (scored), vocabulary skip; clip counts | cl. 4, 13; §3.6–3.7; lead decision 2 | active |
+| RUND-06 | `summary.json` reports the true single-digit count wherever it gives `n_single_digit` | cl. 4; lead decision 2 | active (**fails on 68baf0a: shows 0**, Phase B B1) |
+| RUND-07 | TVSpeech: an approximation is counted under "n/a"; a tv_arabic_digits span is scored and counted | 0003 dec. 3–4; lead decision 2 | active |
+| RUND-08 | run manifest: pinned revisions, ε / ε_dec / leak threshold, dropped ids from the meta, data manifest sha256 (PLAN-16), weights sha256 from the download records, constants | §9; lead decision on qa N3 | active |
+| RUND-09 | the manifest's `git_commit` is the code checkout's HEAD | §9 | active |
+| RUND-10 | `decoder_too_long` is counted under its format and the run continues; a variant over the limit keeps its CTC values with empty decoder fields | lead decisions on qa N4 and 3 | active |
+| RUND-11 | 10 clip errors are counted and the run finishes | lead decision 3 | active |
+| RUND-12 | the 11th clip error stops the run | lead decision 3 | active |
+| RUND-13 | TVSpeech prior check passes (gap 0): not flagged, recorded in the summary and the manifest; `main` returns 0 | ch. 6 | active |
+| RUND-14 | a 50-point gap is flagged, the run says STOP, and `main` returns 3 | ch. 6; lead decision 3 | active |
+| RUND-15 … 18 | the FLEURS gate: not reportable without a TVSpeech summary, after a flagged one, or after a partial one; reportable after a full unflagged one; recorded in the summary and the manifest | ch. 6; lead decision 3 | active |
+| RUND-19 | an existing run is not overwritten unless asked | §9 | active |
+| RUND-20 | a manifest mixing datasets is refused | §8 | active |
+| RUND-21 | `out_dir` has no default and the CLI requires `--out` (no default under `data/runs/`) | §9 | active |
+
+### eval.run end to end with the real model (`tests/test_eval_run_model.py`, all `model`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| E2E-01 | **PLAN-03** (`synthetic`): the 6 TTS fixtures through `eval.run`. Each is scored once with the fixture's format; nothing is counted except `bpe_cross`; the combined scorer is right on 6/6 with no tie; CTC alone misses only on `digit_leak` spans, and on at most 1. **[DECIDE]** criterion proposed in the Phase B report. On 68baf0a + 74e07da: combined 6/6, CTC 5/6 (miss `year2567_cardinal`, leak-flagged), decoder 6/6. | §2, 0002 evidence | active (replaces PLAN-03) |
+| E2E-02 | (`synthetic`) the same run: 4 files in `out_dir`, nothing under the data root changes, weights sha256 and revisions equal the real download records, the data manifest sha256 matches | §9; PLAN-16; lead decision on qa N3 | active |
+| E2E-03 | (`data`) the first 12 TVSpeech clips (not a full run): `summary.json` single-digit counts are the true counts, approximations are under "n/a", the prior check has `flag` and `stop`, and nothing under the data root changes | cl. 4, ch. 6; lead decision 2 | active (**fails on 68baf0a: plain and overall show 0, the true count is 24**, B1) |
+
+### data.fixtures and data.manifest (`tests/test_data_fixtures.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| FIX-01 | `CASES` holds the 3 sanity texts (min20 spaced) and their formats | lead decision 4 | active |
+| FIX-02 (×3) | `detect_spans` finds one span per case, of the fixture's format, holding the written number | lead decision 4; 0003 dec. 1 | active |
+| FIX-03 | build then load on a fake folder: 6 fixtures, truths, offsets, relative paths, wav sha256 in the meta | 0001 dec. 5 | active |
+| FIX-04 | the meta lists exactly the 2 min20 spacing differences, and the ignored FLEURS entries | lead decision 4 | active |
+| FIX-05 | building does not change the wavs or `cases.json` and adds only the 2 manifest files | 0001 dec. 5 | active |
+| FIX-06, 07 | building refuses a missing wav, or a text that differs beyond whitespace | — | active |
+| FIX-08, 09 | loading refuses a missing manifest and a changed wav (`verify`) | — | active |
+| FIX-10 | `as_clip()` is a `Clip` that `data.audio.load_audio` reads | — | active |
+| FIX-11 | (`synthetic`) the real manifest loads and verifies | 0001 dec. 5 | active |
+| FIX-12 | (`synthetic`) a rebuild from a copy of the real wavs gives the same records | — | active |
+| MAN-W1 | `write_manifest_records`: one UTF-8 object per line, count returned | — | active |
+| MAN-W2 | `write_manifest` and `read_manifest` still round-trip | — | active |
+| DATA-12 | `data.clips.MAX_CLIP_SECONDS is constants.MAX_CLIP_SECONDS` | qa N1 (data build) | active |
 
 ### Built data vs raw sources (`tests/test_data_manifests.py`, all `data`; PLAN-13)
 These tests read the build outputs without changing them, and import nothing from `src/`. They split the raw TSVs on tab characters, independently of the loader.
@@ -391,11 +469,13 @@ These tests read the build outputs without changing them, and import nothing fro
 - BOOT-01 … BOOT-08, DATA-01 … DATA-11, LIM-00 … LIM-06 and SELF-01 … SELF-03 are unchanged.
 - LIM-07 is new: every `from_pretrained` call in `src/` passes `local_files_only=True` (0000; hard safety rule).
 - SELF-04 (4 cases) is new: `model` tests run only with `MASKED_ASR_RUN_MODEL=1`, not with it unset, `0` or empty (0002 cl. 11).
-- The 16 `model` items are VOC-08 … 10, EMI-01 … 04, DEC-12 … 13 and MOD-06 … 08.
+- The 19 `model` items are VOC-08 … 10, EMI-01 … 04, DEC-12 … 13, MOD-06 … 08 and E2E-01 … 03.
+- BOOT-09 … 11 are new (cl. 14): a `None` statistic is a NaN replicate and `count_skipped` counts it; `percentile_ci` skips NaN and is `None` when nothing is left; `bootstrap_ci` skips such resamples and raises only when none has a value.
 - RUN-01 … RUN-05 are unchanged, with these additions:
   - RUN-03 now covers missing `scorer` and `dec_span_ce`;
   - RUN-04 checks `eps_dec`;
   - RUN-06 (inside RUN-01) requires the decoder keys (0002 ch. 1–2, 4).
+- RUN-07 … 12 are new: the data manifest sha256 (PLAN-16), recomputed independently; `extra=` cannot overwrite a spec field; the public file names; `read_score_records` and `span_results_from_records` round-trip and refuse incomplete records.
 - CON-01 … CON-06 are unchanged, with these additions:
   - CON-07 `EPS_DEC` is a positive float;
   - CON-08 `PRIOR_GAP_POINTS` is 10;
@@ -407,12 +487,12 @@ These tests read the build outputs without changing them, and import nothing fro
 |---|---|---|---|
 | PLAN-01 | ε and ε_dec equal their calibrated values | §6, ch. 5 | The values are fixed on TTS + TVSpeech before FLEURS. Send me the numbers. |
 | PLAN-02 | the leak detector separates known spans (≤ 0.15 clean, ≥ 0.88 leaked; "20 นาที" is flagged) | §7, 0002 evidence | Needs the model and a labelled span list |
-| PLAN-03 | TTS end-to-end: the known reading wins (`synthetic`, `model`) | §2, 0002 evidence | The expected pass rate is not given, and there is no fixture manifest. The 6 fixtures exist as `data/synthetic/tts_kanya/{room20,year2567,min20}_{digit,cardinal}.wav`, with their texts only in the builder's sanity script. The Phase B rerun gives 6/6 combined and 5/6 for CTC alone. |
-| PLAN-08 | secondary variant table | §4 | Format not specified |
-| PLAN-10 | run report: TVSpeech credit, licence version unknown, dropped ids, and the prior-check stop rule | §2, §8, ch. 6 | Report format not specified (the manifest part is RUN-04) |
-| PLAN-16 | the eval run manifest records the **code git commit** and the **sha256 of each data manifest** (`interim/manifests/<dataset>.jsonl`), and the recorded sha256 matches the file | §9, lead answer (Phase B Q3) | Needs an interface extension for the eval build. Proposed: `write_run_manifest(..., data_manifests: Mapping[str, Path])`, which hashes each file and stores `{dataset: {"path", "sha256"}}`. Confirm with evaluation-analyst. There is no building-commit field in `*.meta.json`, by decision. |
+| PLAN-08 | secondary variant table | §4 | Format not specified. The variant records are in `scores.jsonl`, but no table is built from them yet. |
+| PLAN-10 | run report: TVSpeech credit, licence version unknown, dropped ids, and the prior-check stop rule | §2, §8, ch. 6 | Report format not specified. The manifest part is RUN-04/RUND-08, and the stop rule is RUND-13 … 18. |
 
 Retired from the planned list:
+- PLAN-03: now E2E-01. The fixture manifest exists (`data.fixtures`), and the pass criterion is the qa proposal, marked **[DECIDE]**.
+- PLAN-16: now RUN-07 and RUND-08 (the `data_manifests` keyword, as proposed).
 - PLAN-14: now MOD-08 (`proj_out` tied to `embed_tokens`).
 - PLAN-13: now MAN-01 … 10 (`tests/test_data_manifests.py`).
 - PLAN-15: now NORM-21 … 24 (0002 cl. 17).
@@ -426,7 +506,7 @@ Retired from the planned list:
 
 ### Not testable by an automated test
 - That ε and ε_dec are fixed before any FLEURS run. RUN-04 records both per run.
-- That the lead stops before reporting FLEURS if the prior check flags. `prior_check` gives the flag; the stop is a process rule.
+- That the lead stops before reporting FLEURS if the prior check flags. `prior_check` gives the flag, and the driver's file-based gate and exit code 3 are tested (RUND-13 … 18). The stop itself is a process rule.
 - That TTS clips are never used as evidence.
 - The licence terms.
 
@@ -441,7 +521,8 @@ The round-1 questions are resolved as follows:
 | 4 | cl. 10: either-scorer ties are excluded; the decoder gets its own flip share | EVM-38, 39, 40, 43 |
 | 5 | cl. 11: `model` tests need `MASKED_ASR_RUN_MODEL=1`; loaders use `MASKED_ASR_MODELS_DIR` | SELF-04, conftest |
 
-## Open questions to research-lead (assumptions in these tests that 0002 does not state)
+## Round-3 questions (resolved by 0002 clarifications 12–16, decision F)
+Q1 → cl. 12, Q2 → cl. 13, Q3 → cl. 14 (EVM-45/46, BOOT-09 … 11), Q4 → cl. 15, Q5 → cl. 16. The text below is kept for the record.
 1. **Either-scorer ties in span-vs-sentence agreement.** Cl. 10 ("agreement leaves out spans where either scorer ties") is applied to CTC–decoder agreement. Should it also drop a CTC-decided span from span-vs-sentence agreement when its ΔDEC ties, and the reverse? No test asserts that case.
 2. **"All scored spans" for the `bpe_cross` share.** Do latin_adjacent and single-digit spans count as scored? Tests assert only the shares that don't depend on the answer: the time group, and the decoder-decided share.
 3. **Bootstrap CI for mean ΔDEC.** Few spans leak, so many clip resamples contain no decoder-decided span. Should those resamples be skipped, or the CI marked undefined below some count? EVM-44 uses a table where every clip has one.
