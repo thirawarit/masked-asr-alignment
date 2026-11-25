@@ -18,6 +18,7 @@ Interface (docs/quality/catalog.md):
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -108,3 +109,87 @@ def test_records_and_manifest_are_different_files(tmp_path):
         dropped_clip_ids=[],
     )
     assert a != b and a.exists() and b.exists()
+
+
+# ---- Phase B of the eval build: PLAN-16, extra fields, reading records back ---------------
+def _manifest(tmp_path, **kw):
+    return io().write_run_manifest(
+        tmp_path / "run", git_commit="abc", model_revisions={}, eps=0.02, eps_dec=0.5,
+        leak_threshold=0.5, dropped_clip_ids=[], **kw,
+    )
+
+
+def test_run_manifest_records_the_data_manifest_sha256(tmp_path):
+    # RUN-07 (PLAN-16; §9, lead answer Phase B Q3): {dataset: {"path", "sha256"}},
+    # the sha256 recomputed here independently of run_io
+    import hashlib
+
+    data_man = tmp_path / "interim" / "manifests" / "tvspeech.jsonl"
+    data_man.parent.mkdir(parents=True)
+    data_man.write_text('{"clip_id": "a", "transcript": "ห้าสิบบาท"}\n', encoding="utf-8")
+    path = _manifest(tmp_path, data_manifests={"tvspeech": data_man})
+    man = json.loads(path.read_text(encoding="utf-8"))
+    entry = man["data_manifests"]["tvspeech"]
+    assert entry["sha256"] == hashlib.sha256(data_man.read_bytes()).hexdigest()
+    assert Path(entry["path"]) == data_man
+    assert io().sha256_file(data_man) == entry["sha256"]
+
+
+def test_run_manifest_extra_fields_cannot_overwrite_the_spec_fields(tmp_path):
+    # RUN-08 (§9): `extra=` adds fields; it may not replace ε, the commit, ...
+    path = _manifest(tmp_path, extra={"constants": {"EPS": 0.02}, "weights": {}})
+    man = json.loads(path.read_text(encoding="utf-8"))
+    assert man["constants"] == {"EPS": 0.02} and man["weights"] == {}
+    for key in ("eps", "git_commit", "dropped_clip_ids", "data_manifests"):
+        with pytest.raises(ValueError):
+            _manifest(tmp_path, extra={key: "overwritten"})
+
+
+def test_file_names_are_public(tmp_path):
+    # RUN-09: the writers use the public file names
+    assert io().write_score_records(tmp_path, [record("digit")]).name == io().SCORES_FILENAME
+    assert _manifest(tmp_path).name == io().MANIFEST_FILENAME
+    assert io().SCORES_FILENAME != io().MANIFEST_FILENAME
+
+
+def _span_record(reading, main=True, **over):
+    r = record(reading, main=main, span_score=-1.0, per_char=-0.5, dec_mean_ce=2.5,
+               digit_leak=False, latin_adjacent=False, multi_span=False, single_digit=False,
+               label=None, span_bpe_cross=False)
+    r.update(over)
+    return r
+
+
+def test_records_read_back_into_span_results(tmp_path):
+    # RUN-10: read_score_records + span_results_from_records rebuild one SpanResult
+    # per span from its main pair; variants are ignored
+    recs = [
+        _span_record("digit", span_score=-1.2, dec_span_ce=9.0),
+        _span_record("cardinal", span_score=-0.9, dec_span_ce=7.0),
+        _span_record("digit_o", main=False, span_score=-5.0),
+    ]
+    path = io().write_score_records(tmp_path, recs)
+    back = io().read_score_records(path)
+    assert len(back) == 3
+    (r,) = io().span_results_from_records(back)
+    assert (r.clip_id, r.span_id, r.format, r.scorer) == ("c1", "s1", "price", "ctc")
+    assert r.span_score_digit == pytest.approx(-1.2) and r.span_score_cardinal == pytest.approx(-0.9)
+    assert r.dec_ce_digit == pytest.approx(9.0) and r.dec_ce_cardinal == pytest.approx(7.0)
+
+
+def test_records_without_a_main_pair_are_refused(tmp_path):
+    # RUN-11: a span needs exactly one main digit and one main cardinal record
+    with pytest.raises(ValueError):
+        io().span_results_from_records([_span_record("digit")])
+    with pytest.raises(ValueError):
+        io().span_results_from_records([_span_record("digit"), _span_record("digit"), _span_record("cardinal")])
+
+
+def test_read_score_records_refuses_a_record_without_required_keys(tmp_path):
+    # RUN-12
+    bad = record("digit")
+    del bad["sentence_loss"]
+    p = tmp_path / "scores.jsonl"
+    p.write_text(json.dumps(bad) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        io().read_score_records(p)
