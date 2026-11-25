@@ -34,10 +34,15 @@ def _atomic_write(path: Path, text: str) -> None:
     os.replace(tmp, path)
 
 
-def write_manifest(path: Path, clips: Iterable[Clip]) -> int:
-    lines = [json.dumps(dataclasses.asdict(c), ensure_ascii=False) for c in clips]
+def write_manifest_records(path: Path, records: Iterable[dict]) -> int:
+    """Write one JSON object per line (UTF-8, atomic). Returns the record count."""
+    lines = [json.dumps(r, ensure_ascii=False) for r in records]
     _atomic_write(Path(path), "".join(line + "\n" for line in lines))
     return len(lines)
+
+
+def write_manifest(path: Path, clips: Iterable[Clip]) -> int:
+    return write_manifest_records(path, (dataclasses.asdict(c) for c in clips))
 
 
 def write_meta(path: Path, meta: dict) -> None:
