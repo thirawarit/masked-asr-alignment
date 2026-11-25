@@ -408,6 +408,92 @@ def test_fleurs_after_a_partial_tvspeech_run_is_not_reportable(fake):
     assert _gate(fake, tv.files["summary"])["reportable"] is False
 
 
+# ---- fix round 1: undefined STOP, settings check (lead decisions on qa N1, N2, N4) --------
+TV_CARDINAL_ONLY = {"t_card": TV_PASS["t_card"], "t_arabic": TV_PASS["t_arabic"]}
+
+
+def test_undefined_prior_check_is_a_stop(fake):
+    # RUND-22 (0002 ch. 6; lead decision on qa N1): no digit-spoken span -> the check
+    # is undefined (flag None); that is a STOP, main() returns 3, and FLEURS after it
+    # is not reportable
+    man = fake.manifest("tvspeech", "tvspeech", TV_CARDINAL_ONLY)
+    out = fake.run(man, "out_tv")
+    pc = out.prior_check
+    assert pc["n_digit_spoken"] == 0 and pc["n_cardinal_spoken"] == 2
+    assert pc["flag"] is None and pc["gap_points"] is None and pc["stop"] is True
+    rc = run_mod().main(["--manifest", str(man), "--out", str(fake.tmp / "cli_tv"),
+                         "--data-root", str(fake.data), "--overwrite"])
+    assert rc == 3
+    assert _gate(fake, out.files["summary"])["reportable"] is False
+
+
+def test_summary_json_records_the_run_settings(fake):
+    # RUND-23 (§9; lead decision on qa N2): summary.json records eps, eps_dec, the
+    # leak threshold, the git commit and the dirty flag
+    _, out = _fleurs(fake)
+    doc = json.loads(out.files["summary"].read_text(encoding="utf-8"))
+    m = json.loads(out.files["manifest"].read_text(encoding="utf-8"))
+    c = mod("constants")
+    assert (doc["eps"], doc["eps_dec"], doc["leak_threshold"]) == (c.EPS, c.EPS_DEC, c.LEAK_THRESHOLD)
+    assert doc["git_commit"] == m["git_commit"]
+    assert doc["git_dirty"] == m["git_dirty"]
+
+
+def test_fleurs_gate_shows_matching_settings_and_the_tvspeech_counts(fake):
+    # RUND-24 (lead decisions on qa N2, N4): after a full unflagged TVSpeech run with
+    # the same settings, settings_match is True, and the TVSpeech clip counts are shown
+    tv = fake.run(fake.manifest("tvspeech", "tvspeech", TV_PASS), "out_tv")
+    gate = _gate(fake, tv.files["summary"])
+    assert gate["reportable"] is True
+    assert gate["settings_match"] is True and gate["settings_mismatches"] == {}
+    assert (gate["tvspeech_n_selected"], gate["tvspeech_n_manifest"], gate["tvspeech_n_error"]) == (4, 4, 0)
+
+
+@pytest.mark.parametrize(
+    ("tv_kw", "key"),
+    [({"eps": 0.03}, "eps"), ({"eps_dec": 0.7}, "eps_dec"), ({"leak_threshold": 0.6}, "leak_threshold")],
+)
+def test_fleurs_gate_refuses_a_tvspeech_run_with_other_settings(fake, tv_kw, key):
+    # RUND-25 (0001 §6: ε fixed before FLEURS; lead decision on qa N2): a passing,
+    # full TVSpeech run made with another ε, ε_dec or leak threshold does not open the gate
+    tv = fake.run(fake.manifest("tvspeech", "tvspeech", TV_PASS), "out_tv", **tv_kw)
+    assert tv.prior_check["flag"] is False
+    gate = _gate(fake, tv.files["summary"])
+    assert gate["reportable"] is False and gate["settings_match"] is False
+    assert key in gate["settings_mismatches"]
+    assert gate["settings_mismatches"][key]["tvspeech"] == tv_kw[key]
+
+
+def test_fleurs_gate_refuses_a_tvspeech_run_from_another_commit(fake):
+    # RUND-26 (lead decision on qa N2): the same run, but its summary names another
+    # git commit -> not reportable, with git_commit as the mismatch
+    tv = fake.run(fake.manifest("tvspeech", "tvspeech", TV_PASS), "out_tv")
+    doc = json.loads(tv.files["summary"].read_text(encoding="utf-8"))
+    doc["git_commit"] = "0" * 40
+    other = fake.tmp / "tv_other_commit.json"
+    other.write_text(json.dumps(doc), encoding="utf-8")
+    gate = _gate(fake, other)
+    assert gate["reportable"] is False
+    assert set(gate["settings_mismatches"]) == {"git_commit"}
+
+
+def test_reported_summary_is_what_summary_json_holds(fake):
+    # RUND-27 (lead decision 2, fix (a)): RunOutcome.summary stays the plain
+    # summarize output; RunOutcome.reported_summary is summary.json's "summary",
+    # with the true n_single_digit and its source
+    _, out = _fleurs(fake)
+    doc = json.loads(out.files["summary"].read_text(encoding="utf-8"))
+    assert json.loads(json.dumps(out.reported_summary)) == doc["summary"]
+    assert out.summary["price"]["n_single_digit"] == 0  # summarize never sees them
+    assert out.reported_summary["price"]["n_single_digit"] == 2
+    assert out.reported_summary["overall"]["n_single_digit"] == 2
+    assert all("n_single_digit_source" in g for g in doc["summary"].values())
+    for group, row in out.summary.items():
+        rest = {k: v for k, v in out.reported_summary[group].items()
+                if k not in ("n_single_digit", "n_single_digit_source")}
+        assert rest == {k: v for k, v in row.items() if k != "n_single_digit"}
+
+
 # ---- guards ---------------------------------------------------------------------------------
 def test_a_finished_run_is_not_overwritten_silently(fake):
     # RUND-19

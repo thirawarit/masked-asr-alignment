@@ -158,3 +158,45 @@ The fixtures stay sanity checks, never evidence (0001 decision 5). Alternatives 
 2. **N1:** should an undefined prior check (no digit-spoken or no cardinal-spoken span) count as a STOP, as built? If yes, I will add a test for it.
 3. **N2:** should the FLEURS gate also require the TVSpeech run's ε, ε_dec and leak threshold (and code commit) to equal the FLEURS run's?
 4. **B1:** which fix: (a) the true counts in each summary group, or (b) no `n_single_digit` in the driver's summary?
+
+Lead answers (2026-11-25): B1 fix (a). N1: an undefined check is a STOP; add the test. N2: compare the settings; add a test for the mismatch path. PLAN-03 waits on the user, so E2E-01 stays the qa proposal.
+
+## Re-check, fix round 1 (2026-11-25)
+- **Delivered:** `evaluation-analyst/eval-build` at **5800114**, one commit on top of 68baf0a.
+  - `git diff 68baf0a..5800114 --stat`: `eval/run.py` (+68 / −13) and `eval/bootstrap.py` (1 line).
+  - `git diff 12cd77a..5800114 -- tests/ docs/` is **empty**.
+  - The data branch is unchanged at 74e07da.
+- **Method:** as before. A temporary detached checkout of 5800114 with 74e07da merged in using `--no-commit`, never committed and removed afterwards. The qa tests were copied in, the data and models folders were set, and the model tests ran serially.
+- **Safety:** unchanged. `git grep` over 5800114 `src/` finds only the existing local `git` `subprocess` call. Nothing was written under the data root.
+
+### Each finding
+
+| # | Fix | Result |
+|---|---|---|
+| B1 | `_reported_summary` (`run.py`) sets each group's `n_single_digit`, `overall` included, from `exclusions.counts.single_digit`, and adds `n_single_digit_source`. `metrics.summarize` is unchanged. `RunOutcome.summary` stays the plain output; `RunOutcome.reported_summary` is what `summary.json` holds. | **Fixed.** RUND-06 and E2E-03 pass: the first 12 TVSpeech clips now show plain 24 and overall 24. New RUND-27 checks that only `n_single_digit` and its source differ. |
+| N1 | Accepted as built (lead): `flag=None` is a STOP. | New RUND-22: `stop` True, `main` returns 3, and FLEURS after it is not reportable. Passes. |
+| N2 | The gate compares `eps`, `eps_dec`, `leak_threshold` and `git_commit` with the TVSpeech `summary.json`, which now records them (plus `git_dirty`, recorded but not compared). It reports `settings_match` and `settings_mismatches`. | **Fixed.** New RUND-23 (the settings are recorded), RUND-24 (they match), RUND-25 ×3 (another ε, ε_dec or leak threshold), and RUND-26 (another commit, by editing a copy of the TVSpeech summary). All pass. |
+| N3 | `count_skipped` and `percentile_ci` are in `bootstrap.__all__`. | Fixed |
+| N4 | The gate still needs `n_selected == n_manifest`, and now shows `tvspeech_n_selected`, `tvspeech_n_manifest` and `tvspeech_n_error`. | Fixed as decided (RUND-24) |
+
+### Test results (merged temporary checkout, 509 items)
+
+| Run | Pass | Fail | Skip |
+|---|---|---|---|
+| model off | **490** | 0 | 19 (the `model` items) |
+| `MASKED_ASR_RUN_MODEL=1`, serial, 31.7 s | **509** | 0 | 0 |
+
+- The builder's 482 / 19 and 501 counts were for the 501-item suite. 482 + 8 new items = 490, so they agree.
+- PLAN-03 (E2E-01) still gives combined 6/6, CTC alone 5/6 (the miss is `year2567_cardinal`, leak-flagged) and decoder alone 6/6.
+
+### Verdicts after the re-check
+
+| Branch | Verdict |
+|---|---|
+| `evaluation-analyst/eval-build` @ 5800114 | **pass with notes** |
+| `data-curator/constants-and-fixtures` @ 74e07da | **pass with notes** (unchanged) |
+
+### Remaining notes (non-blocking)
+- R1, `run.py` `_report_gate`: `git_commit` is compared, but `git_dirty` is not, as the lead decided. Two runs from the same HEAD with different uncommitted changes would pass the gate. Both summaries record `git_dirty`, so a reader can see it.
+- R2: when git is unavailable, both runs record `"unknown"` as the commit, and the comparison then passes.
+- N5 and N6 on the data branch stand as notes. PLAN-03 still waits on the user **[DECIDE]**.
