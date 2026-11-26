@@ -64,14 +64,22 @@ FLEURS = {
     "f_vocab": "ราคา ½ ของ 250 บาท",                   # §3.6 vocabulary skip
     "f_none": "ไม่มีตัวเลข",                            # no spans
 }
+# Fake TVSpeech clip ids follow the real pattern <video id>_<ms>_<ms> (0004 §5.2: an id
+# that does not match ^(.+)_(\d+)_(\d+)$ raises). They avoid "err" and "leak", which
+# steer the fake. Before 0004 they were t_card, t_dig_year, t_approx, t_arabic, t_dig_wrong.
+T_CARD = "vidCard0001_100_200"
+T_DIG_YEAR = "vidYear0002_300_400"
+T_APPROX = "vidAppr0003_500_600"
+T_ARABIC = "vidArab0004_700_800"
+T_DIG_WRONG = "vidWron0005_900_1000"
 TV_PASS = {
-    "t_card": "ห้องหมายเลขยี่สิบอยู่ที่ชั้นสาม",           # cardinal-spoken 20 (+ single-digit สาม)
-    "t_dig_year": "ในปีสองห้าหกเจ็ดมีการเลือกตั้ง",       # digit-spoken 2567
-    "t_approx": "มีคนสามสี่คนมาที่ร้าน",                  # approximation, not a span
-    "t_arabic": "ถนนพระราม 9 ยาวสองร้อยเมตร",           # tv_arabic_digits; cardinal-spoken 200
+    T_CARD: "ห้องหมายเลขยี่สิบอยู่ที่ชั้นสาม",           # cardinal-spoken 20 (+ single-digit สาม)
+    T_DIG_YEAR: "ในปีสองห้าหกเจ็ดมีการเลือกตั้ง",       # digit-spoken 2567
+    T_APPROX: "มีคนสามสี่คนมาที่ร้าน",                  # approximation, not a span
+    T_ARABIC: "ถนนพระราม 9 ยาวสองร้อยเมตร",           # tv_arabic_digits; cardinal-spoken 200
 }
 # A digit-spoken 20: the fake decoder prefers the shorter cardinal, so it is wrong.
-TV_WRONG = {"t_dig_wrong": "ห้องหมายเลขสองศูนย์อยู่ที่ชั้นสาม"}
+TV_WRONG = {T_DIG_WRONG: "ห้องหมายเลขสองศูนย์อยู่ที่ชั้นสาม"}
 
 
 def run_mod():
@@ -137,13 +145,18 @@ class Fake:
 
     # -- inputs ------------------------------------------------------------------------------
     def manifest(self, name: str, dataset: str, texts: dict[str, str], seconds: float = 5.0,
-                 dropped: list[dict] | None = None) -> Path:
+                 dropped: list[dict] | None = None, sentence_ids: dict[str, str] | None = None) -> Path:
+        # FLEURS clips always carry a `fleurs_sentence_id`, as the real manifest does
+        # (0004 §3: the FLEURS group key). By default each clip is its own sentence.
         clips = mod("data.clips")
         n = int(seconds * 16000)
+        if sentence_ids is None and dataset.startswith("fleurs"):
+            sentence_ids = {cid: f"sent-{cid}" for cid in texts}
         rows = [
             clips.Clip(clip_id=cid, dataset=dataset, split="test", transcript=t, duration_s=seconds,
                        sample_rate=16000, n_samples=n, audio_path=f"raw/fake/{cid}.wav", license="test",
-                       source_revision="fake")
+                       source_revision="fake",
+                       fleurs_sentence_id=None if sentence_ids is None else sentence_ids[cid])
             for cid, t in texts.items()
         ]
         path = self.data / "interim" / "manifests" / f"{name}.jsonl"
@@ -268,7 +281,7 @@ def test_tvspeech_flags_are_counted_and_scored(fake):
     assert counts["tv_arabic_digits"] == {"plain": 1, "overall": 1}
     assert counts["single_digit"] == {"plain": 1, "overall": 1}
     assert out.exclusions["clips"]["n_tv_arabic_digits"] == 1
-    assert {r.clip_id for r in out.results} == {"t_card", "t_dig_year", "t_arabic"}
+    assert {r.clip_id for r in out.results} == {T_CARD, T_DIG_YEAR, T_ARABIC}
     assert all(r.label in ("digit", "cardinal") for r in out.results)
 
 
@@ -409,7 +422,7 @@ def test_fleurs_after_a_partial_tvspeech_run_is_not_reportable(fake):
 
 
 # ---- fix round 1: undefined STOP, settings check (lead decisions on qa N1, N2, N4) --------
-TV_CARDINAL_ONLY = {"t_card": TV_PASS["t_card"], "t_arabic": TV_PASS["t_arabic"]}
+TV_CARDINAL_ONLY = {T_CARD: TV_PASS[T_CARD], T_ARABIC: TV_PASS[T_ARABIC]}
 
 
 def test_undefined_prior_check_is_a_stop(fake):
