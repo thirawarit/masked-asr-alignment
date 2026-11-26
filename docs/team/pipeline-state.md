@@ -1,5 +1,18 @@
-## Pipeline State — v26 (2026-11-26)
-Current stage: EXPERIMENT (Stage 5), step 2: FLEURS run, next
+## Pipeline State — v32 (2026-11-26)
+Current stage: GATE_4 (results review), package next
+Done: user "merge and commit first": merged `evaluation-analyst/fleurs-run` (833d3a5, FLEURS report Draft v2) and `qa-reviewer/phase-b-fleurs-run` (fff69a4) --no-ff via a helper agent (hashes in git log); the two docs merges 2865df4 and de2fcd1 are committed with this state
+Waiting for: the user's Gate 4 decisions
+Done: qa re-check: pass with notes, no B#; qa's own round-1 table for 12537282641170654080 s0 was wrong and the builder was right (recorded in the qa report); every printed sha256 matches; N5 open, no action
+Done: evaluation-analyst fix round 1 (833d3a5, report only, Draft v2, no number changed): B1 rewritten with a per-measure table (for 12537282641170654080 s0, mean per token and CTC sentence loss also prefer the variant, beyond what the brief said); main claim rests on 1 main span; latin_adjacent spans separate; N1 widening table; N2 hedges; N3 rule text; N4 hashes; N5 left (git-ignored script)
+Done: qa Phase B on the FLEURS report: FAIL on B1 (§7/§8 state the "spoken reading" for 3 time spans as fact; FLEURS has no labels and the measures disagree); every number reproduced from the raw records; provenance, gate, the 13 dropped ids and the required content confirmed; notes N1 ("only a little" understates group-CI widening), N2 (unlabelled article claim, prior wording), N3 (PLAN-08 rule gaps), N4 (missing hashes), N5 (script key order, info); qa branch `qa-reviewer/phase-b-fleurs-run` @ b18d865 (6a87714: PLAN-02 retired, PROP-10a–e and PROP-08a/b as proposals)
+Lead decisions: B1 rewrite names the measures, shows the disagreement and keeps the 2 latin_adjacent spans out of the main claim; N1–N4 fixed in the same round; the PLAN-08 rule stays [ASSUMPTION] for Gate 4; fixed report markers (PROP-10) are deferred to after Gate 4
+Done: evaluation-analyst FLEURS run (`evaluation-analyst/fleurs-run` @ 3919e4f, docs/reports/2026-11-26-fleurs-run.md only, Draft, no attribution lines): TVSpeech gate run 20261126-tvspeech-full-10b351a byte-identical scores to b69f3be, prior check gap 0.00; FLEURS 20261126-fleurs-full-10b351a, 1,447/1,447, 0 errors, gate reportable; cardinal win rate overall 0.959 (clip CI [0.937, 0.979], sentence CI [0.931, 0.980], 84 groups); price 1.00 (6), time 0.93 (15), phone no data, date 0.90 (104), plain 0.985 (227); CTC–decoder agreement 154/154; 13 digit winners (10 decoder-decided years); PLAN-08 variant table built (variant beats both mains on 3 time spans); PLAN-10 items in; wall time 5,889 s vs 340 s driver time (machine probably slept)
+Done: merged `data-curator/dataset-proposal` (2865df4) and `data-curator/gate1-downloads` (de2fcd1), no conflicts (both files new on main); suite 703 items: 684 pass / 19 skip; `alignment-engineer/model-a-smoke-test` left unmerged
+Lead decisions (analyst questions): the PLAN-08 comparison rule goes to qa for review and stays [ASSUMPTION] until the user sees it at Gate 4; no timing re-run (no result depends on it); variant-best-of-three spans (0001 §4) and manual listening of the 13 digit winners are Gate 4 questions for the user
+Earlier: EXPERIMENT step 2, resumed by the user ("continue") after a pause ("pause for while"). evaluation-analyst was already running the TVSpeech gate re-run + FLEURS run + draft report on `evaluation-analyst/fleurs-run` (run folders in data/runs/; nothing merged); no new dispatch until the user resumes
+Done: user decided the PLAN-03 / E2E-01 criterion (verbatim): "qa proposal (Recommended)": all 6 TTS clips scored with one span of the right format, nothing counted except bpe_cross; combined scorer 6/6 with no tie; CTC alone misses only digit_leak spans, at most 1 of 6 (E2E-01 already encodes this; no test change)
+Done: user decided the old branches (verbatim): "Merge the two docs (Recommended)": merge `data-curator/dataset-proposal` (74d0b07) and `data-curator/gate1-downloads` (849168a); `alignment-engineer/model-a-smoke-test` (d1d9773) stays unmerged (superseded by the tested align/ code)
+Lead decision (FLEURS brief): the FLEURS gate requires the same git_commit, so TVSpeech is re-run at the current commit into a new folder and its scores must equal run 20261125-tvspeech-full-b69f3be; any difference stops before FLEURS
 Done: user answers (verbatim): merge "Merge and commit (Recommended)"; PLAN-02 "Retire it (Recommended)" (superseded by 0004 decision 1; qa marks it retired in the catalog next round); merged `evaluation-analyst/n1-n3-fix` and `qa-reviewer/phase-b-n1-n3-fix` (--no-ff, via a helper agent; hashes in git log)
 Waiting for: FLEURS run and report (evaluation-analyst) → qa check → merge → Gate 4; PLAN-08 and PLAN-10 to be specified before the FLEURS report; the PLAN-03 criterion [DECIDE]
 Done: builder fix round 1 (1a7ea14, eval/resummarize.py only): B1 fixed, PLAN-19, PLAN-20 (exclusive create), N3 docstring; tmp removed on a failed write after the exclusive create
@@ -76,9 +89,9 @@ Done: alignment-engineer decoder smoke test (d1d9773): decoder right on 6/6 TTS 
 ### Pending user decisions
 | # | Question or item | Raised by | Since |
 |---|---|---|---|
-| 1 | Merge branch `data-curator/dataset-proposal` (74d0b07, adds docs/research/datasets.md) | research-lead | 2026-11-20 |
-| 2 | Merge branch `data-curator/gate1-downloads` (849168a, adds docs/research/datasets-downloaded.md) | research-lead | 2026-11-20 |
-| 3 | Merge branch `alignment-engineer/model-a-smoke-test` (d1d9773, adds align/smoke_test.py; exploratory, not QA-checked) | research-lead | 2026-11-21 |
+| 1 | ~~Merge branch `data-curator/dataset-proposal` (74d0b07)~~ decided 2026-11-26: merge | research-lead | 2026-11-20 |
+| 2 | ~~Merge branch `data-curator/gate1-downloads` (849168a)~~ decided 2026-11-26: merge | research-lead | 2026-11-20 |
+| 3 | ~~Merge branch `alignment-engineer/model-a-smoke-test` (d1d9773)~~ decided 2026-11-26: not merged (superseded) | research-lead | 2026-11-21 |
 
 ### Gate 1 model download + smoke test (done 2026-11-21)
 - Model A @ pinned revisions → models/ (encoder model.safetensors 3.06 GB incl. decoder, head 117 MB), SHA256 verified; downloaded with HF_HUB_DISABLE_XET=1 after Xet stalled
@@ -111,6 +124,9 @@ Done: alignment-engineer decoder smoke test (d1d9773): decoder right on 6/6 TTS 
 | 2026-11-21 | METHOD_SPEC | GATE_2 | Downloads and smoke test done; 0001 drafted (Proposed) |
 | 2026-11-21 | GATE_2 | TEST_SPEC | User: "approve". Dispatched qa-reviewer Phase A; alignment-engineer decoder smoke test (approved in 0001 decision 1) |
 | 2026-11-21 | TEST_SPEC | BUILD | User: "merge and approve". Merged Phase A tests (ea7fb01, 348 tests); dispatched data-curator build |
+| 2026-11-26 | GATE_MERGE (FLEURS report) | GATE_4 | User: "merge and commit first". FLEURS report and its qa review merged |
+| 2026-11-26 | EXPERIMENT step 2 | QUALITY_CHECK (FLEURS report) | FLEURS run done; qa fail on wording (B1), fix round 1, re-check pass with notes |
+| 2026-11-26 | GATE_MERGE (N1–N3 fix) | EXPERIMENT step 2 | User: "Merge and commit (Recommended)"; FLEURS run dispatched |
 | 2026-11-26 | GATE_MERGE (TVSpeech report, N1–N3 tests) | BUILD (N1–N3) | User: "merge and commit first". Final TVSpeech report and N1–N3 tests merged |
 | 2026-11-26 | GATE_MERGE (0004 build) | EXPERIMENT | User: "merge and commit first". Group-CI build and its qa tests merged |
 | 2026-11-26 | BUILD (0004) | QUALITY_CHECK → GATE_MERGE | Build delivered; qa Phase B pass with notes |
