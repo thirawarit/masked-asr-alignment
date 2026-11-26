@@ -25,6 +25,11 @@ Outputs in `out_dir` (never `data/runs/` unless asked):
   the true count from the exclusions table (qa B1), the counted exclusions per
   format, the run settings (eps, eps_dec, leak threshold, git commit), the
   TVSpeech prior check (0002 change 6) or the FLEURS report gate, and timings;
+  plus `grouping_key` and `group_ci`, the second, group-level CI over source
+  groups (0004 decision 3, §5.2; both None for a dataset without a key). The
+  keys come from the clip manifest (`eval.groups`); a TVSpeech id off the
+  pattern or a FLEURS clip without a sentence id stops the run (ValueError)
+  before the model is loaded;
 - `run_manifest.json`: git commit, model revisions, weights sha256 (copied from
   the local download records), the spec constants, dropped clip ids, the data
   manifest sha256 (PLAN-16).
@@ -53,6 +58,7 @@ from typing import Any, Callable, Sequence
 import numpy as np
 
 from masked_asr_alignment import constants as C
+from masked_asr_alignment.eval import groups as grouping
 from masked_asr_alignment.eval import metrics
 from masked_asr_alignment.eval.metrics import SpanResult
 from masked_asr_alignment.eval.run_io import write_run_manifest, write_score_records
@@ -95,6 +101,8 @@ class RunOutcome:
     files: dict[str, Path] = field(default_factory=dict)
     # summary.json's "summary": `summary` with the true n_single_digit per group (qa B1)
     reported_summary: dict | None = None
+    # summary.json's "group_ci": metrics.group_cis over source groups (0004 decision 3); None without a key
+    group_ci: dict | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -150,6 +158,7 @@ def _constants_snapshot() -> dict:
         "CI_LEVEL": C.CI_LEVEL,
         "MAX_CLIP_SECONDS": C.MAX_CLIP_SECONDS,
         "MIN_DECODER_SPANS_FOR_CI": metrics.MIN_DECODER_SPANS_FOR_CI,
+        "MIN_GROUPS_FOR_CI": metrics.MIN_GROUPS_FOR_CI,
     }
 
 
@@ -520,6 +529,9 @@ def run_dataset(
         raise ValueError(f"one run is one dataset; {manifest} holds {datasets}")
     dataset = datasets[0]
     n_manifest = len(clips)
+    # 0004 §3, §5.2: source-group keys from the whole manifest, checked before any model work
+    grouping_rule = grouping.grouping_key(dataset)
+    group_map = grouping.group_keys(clips) if grouping_rule is not None else None
     if clip_ids is not None:
         wanted = set(clip_ids)
         clips = [c for c in clips if c.clip_id in wanted]
@@ -560,6 +572,11 @@ def run_dataset(
     t_total = time.perf_counter() - t0
 
     summary = metrics.summarize(results, eps, eps_dec, n_resamples=n_resamples, seed=seed) if results else None
+    group_ci = (
+        metrics.group_cis(results, group_map, eps, eps_dec, n_resamples=n_resamples, seed=seed)
+        if results and group_map is not None
+        else None
+    )
     prior = _prior_check(results, eps_dec) if dataset == TVSPEECH else None
     commit, dirty = _git_state()
     settings = {"eps": eps, "eps_dec": eps_dec, "leak_threshold": leak_threshold, "git_commit": commit}
@@ -605,6 +622,8 @@ def run_dataset(
         "n_resamples": n_resamples,
         "seed": seed,
         "summary": reported,
+        "grouping_key": grouping_rule,
+        "group_ci": group_ci,
         "exclusions": exclusions,
         "prior_check": prior,
         "fleurs_report_gate": gate,
@@ -642,7 +661,7 @@ def run_dataset(
             "created_unix": time.time(),
         },
     )
-    return RunOutcome(out_dir, dataset, results, summary, exclusions, prior, gate, timing, files, reported)
+    return RunOutcome(out_dir, dataset, results, summary, exclusions, prior, gate, timing, files, reported, group_ci)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
