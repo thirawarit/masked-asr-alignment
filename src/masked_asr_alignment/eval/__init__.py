@@ -6,8 +6,12 @@ evaluation-analyst). Public interface: docs/quality/catalog.md.
 
 - `metrics`: `SpanResult`, Δ / ΔDEC, winners, win rates, agreement checks,
   flip shares, silver accuracy, the TVSpeech prior check, `summarize`.
-- `bootstrap`: `bootstrap_replicates`, `bootstrap_ci` (clips are the unit).
+  `group_cis` adds the second, group-level CI (0004 decision 3, §5).
+- `bootstrap`: `bootstrap_replicates`, `bootstrap_ci` (clips are the unit);
+  `cluster_bootstrap_replicates`, `cluster_bootstrap_ci` (source groups).
+- `groups`: the 0004 §3 source-group keys (TVSpeech video id, FLEURS sentence id).
 - `run_io`: `REQUIRED_RECORD_KEYS`, `write_score_records`, `write_run_manifest`.
 - `run`: the run driver (numbers -> align -> scoring -> eval) for one dataset
   manifest. It loads the model, so it is imported only on demand.
+- `resummarize`: both CIs from a recorded run's files, with no model.
 """

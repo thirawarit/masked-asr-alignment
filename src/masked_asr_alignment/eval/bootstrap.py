@@ -9,17 +9,32 @@ A statistic may return None when a resample has nothing to measure (for
 example, no decoder-decided span). That replicate is NaN in
 `bootstrap_replicates`; `bootstrap_ci` skips it, and callers count the skips
 with `count_skipped` (0002 cl. 14).
+
+Cluster bootstrap (0004 decision 3, §3 rule (b), §5.2): the resampling unit is
+a source group (a TVSpeech video, a FLEURS sentence id). Each resample draws as
+many groups as the table has, with replacement, and keeps every span of every
+clip of each drawn group. Groups are taken in order of first appearance in the
+table, as clips are, and the same random draws are used; so with one clip per
+group the replicates equal `bootstrap_replicates` exactly. Single-clip groups
+stay their own clusters.
 """
 
 from __future__ import annotations
 
-from typing import Callable, Sequence, TypeVar
+from typing import Callable, Mapping, Sequence, TypeVar
 
 import numpy as np
 
 from masked_asr_alignment.constants import BOOTSTRAP_SEED, CI_LEVEL, N_BOOTSTRAP
 
-__all__ = ["bootstrap_replicates", "bootstrap_ci", "count_skipped", "percentile_ci"]
+__all__ = [
+    "bootstrap_replicates",
+    "bootstrap_ci",
+    "count_skipped",
+    "percentile_ci",
+    "cluster_bootstrap_replicates",
+    "cluster_bootstrap_ci",
+]
 
 T = TypeVar("T")
 
@@ -35,6 +50,38 @@ def _clip_groups(results: Sequence[T]) -> list[list[T]]:
 def _resample_indices(n_clips: int, n_resamples: int, seed: int) -> np.ndarray:
     rng = np.random.default_rng(seed)
     return rng.integers(0, n_clips, size=(n_resamples, n_clips))
+
+
+def _source_groups(results: Sequence[T], groups: Mapping[str, str]) -> list[list[T]]:
+    """Rows grouped by source group, groups in order of first appearance in `results`.
+
+    Clips in `groups` but not in `results` are ignored. ValueError if a clip in
+    `results` has no group.
+    """
+    out: dict[str, list[T]] = {}
+    missing: list[str] = []
+    for r in results:
+        cid = r.clip_id  # type: ignore[attr-defined]
+        if cid not in groups:
+            if cid not in missing:
+                missing.append(cid)
+            continue
+        out.setdefault(str(groups[cid]), []).append(r)
+    if missing:
+        raise ValueError(f"{len(missing)} scored clips have no source group, e.g. {missing[0]!r}")
+    return list(out.values())
+
+
+def _replicates(
+    units: list[list[T]], statistic: Callable[[Sequence[T]], float | None], n_resamples: int, seed: int
+) -> np.ndarray:
+    idx = _resample_indices(len(units), n_resamples, seed)
+    out = np.empty(n_resamples, dtype=np.float64)
+    for k in range(n_resamples):
+        rows = [r for i in idx[k] for r in units[i]]
+        v = statistic(rows)
+        out[k] = np.nan if v is None else float(v)
+    return out
 
 
 def bootstrap_replicates(
@@ -53,13 +100,7 @@ def bootstrap_replicates(
     groups = _clip_groups(results)
     if not groups:
         raise ValueError("no results to resample")
-    idx = _resample_indices(len(groups), n_resamples, seed)
-    out = np.empty(n_resamples, dtype=np.float64)
-    for k in range(n_resamples):
-        rows = [r for i in idx[k] for r in groups[i]]
-        v = statistic(rows)
-        out[k] = np.nan if v is None else float(v)
-    return out
+    return _replicates(groups, statistic, n_resamples, seed)
 
 
 def count_skipped(replicates: np.ndarray) -> int:
@@ -91,6 +132,44 @@ def bootstrap_ci(
     Raises ValueError if no resample has a value.
     """
     ci = percentile_ci(bootstrap_replicates(results, statistic, n_resamples, seed), level)
+    if ci is None:
+        raise ValueError("the statistic has no value in any resample")
+    return ci
+
+
+def cluster_bootstrap_replicates(
+    results: Sequence[T],
+    statistic: Callable[[Sequence[T]], float | None],
+    groups: Mapping[str, str],
+    n_resamples: int = N_BOOTSTRAP,
+    seed: int = BOOTSTRAP_SEED,
+) -> np.ndarray:
+    """The statistic on `n_resamples` resamples of source groups; shape (n_resamples,), float64.
+
+    `groups` maps clip_id to its group key (`eval.groups.group_keys`). A
+    replicate whose statistic is None is NaN. Raises ValueError for an empty
+    table, a non-positive `n_resamples`, or a clip in `results` with no group.
+    """
+    if n_resamples <= 0:
+        raise ValueError(f"n_resamples must be positive, got {n_resamples}")
+    if not results:
+        raise ValueError("no results to resample")
+    return _replicates(_source_groups(results, groups), statistic, n_resamples, seed)
+
+
+def cluster_bootstrap_ci(
+    results: Sequence[T],
+    statistic: Callable[[Sequence[T]], float | None],
+    groups: Mapping[str, str],
+    n_resamples: int = N_BOOTSTRAP,
+    seed: int = BOOTSTRAP_SEED,
+    level: float = CI_LEVEL,
+) -> tuple[float, float]:
+    """Percentile cluster-bootstrap CI over source groups, skipping resamples with no value.
+
+    Raises ValueError if no resample has a value.
+    """
+    ci = percentile_ci(cluster_bootstrap_replicates(results, statistic, groups, n_resamples, seed), level)
     if ci is None:
         raise ValueError("the statistic has no value in any resample")
     return ci
