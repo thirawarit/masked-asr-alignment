@@ -20,6 +20,12 @@ Rules:
   rates, agreement, the flip shares or silver accuracy (0002 cl. 2, 4). The
   latin_adjacent win rate is reported on its own.
 - A rate with nothing to count is None (never NaN, so summaries compare equal).
+
+Group-level CI (0004 decision 3, §3 rule (b), §5): `group_cis` gives every CI
+of `summarize` a second one from a cluster bootstrap over source groups, with
+the same resamples and seed. The clip-level CI in `summarize` stays the main CI,
+and `summarize` is unchanged. A group CI is undefined (None) when fewer than
+MIN_GROUPS_FOR_CI groups hold the spans its statistic uses (§5.1, §5.2).
 """
 
 from __future__ import annotations
@@ -27,12 +33,17 @@ from __future__ import annotations
 import statistics as _stats
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import Callable, Iterable, Sequence
+from typing import Callable, Iterable, Mapping, Sequence
 
 import numpy as np
 
 from masked_asr_alignment.constants import BOOTSTRAP_SEED, CI_LEVEL, N_BOOTSTRAP, PRIOR_GAP_POINTS
-from masked_asr_alignment.eval.bootstrap import bootstrap_replicates, count_skipped, percentile_ci
+from masked_asr_alignment.eval.bootstrap import (
+    bootstrap_replicates,
+    cluster_bootstrap_replicates,
+    count_skipped,
+    percentile_ci,
+)
 
 __all__ = [
     "SpanResult",
@@ -54,6 +65,8 @@ __all__ = [
     "prior_check",
     "summarize",
     "MIN_DECODER_SPANS_FOR_CI",
+    "MIN_GROUPS_FOR_CI",
+    "group_cis",
 ]
 
 DIGIT = "digit"
@@ -66,6 +79,10 @@ FORMAT_ORDER = ("price", "time", "phone", "date", "plain")
 # 0002 cl. 14: with fewer decoder-decided spans than this in a group, the mean
 # ΔDEC CI is reported as undefined (None).
 MIN_DECODER_SPANS_FOR_CI = 10
+
+# 0004 §5.1 (user: "Undefined below 10"): a group CI is undefined when fewer than
+# this many source groups hold the spans its statistic uses.
+MIN_GROUPS_FOR_CI = 10
 
 
 @dataclass(frozen=True)
@@ -512,6 +529,21 @@ def _group_summary(
     }
 
 
+def _one_dataset(results: Sequence[SpanResult]) -> list[SpanResult]:
+    rows = list(results)
+    if not rows:
+        raise ValueError("no results to summarize")
+    datasets = sorted({r.dataset for r in rows})
+    if len(datasets) != 1:
+        raise ValueError(f"results mix datasets {datasets}; each dataset is summarized on its own (0001 §8)")
+    return rows
+
+
+def _formats(rows: Sequence[SpanResult]) -> list[str]:
+    present = {r.format for r in rows}
+    return [f for f in FORMAT_ORDER if f in present] + sorted(present - set(FORMAT_ORDER))
+
+
 def summarize(
     results: Sequence[SpanResult],
     eps: float,
@@ -527,16 +559,114 @@ def summarize(
     MIN_DECODER_SPANS_FOR_CI decoder-decided spans (cl. 14). Raises ValueError
     if the results mix datasets (FLEURS and TVSpeech are never pooled) or are empty.
     """
-    rows = list(results)
-    if not rows:
-        raise ValueError("no results to summarize")
-    datasets = sorted({r.dataset for r in rows})
-    if len(datasets) != 1:
-        raise ValueError(f"results mix datasets {datasets}; each dataset is summarized on its own (0001 §8)")
-    present = {r.format for r in rows}
-    formats = [f for f in FORMAT_ORDER if f in present] + sorted(present - set(FORMAT_ORDER))
+    rows = _one_dataset(results)
+    formats = _formats(rows)
     out = {
         f: _group_summary([r for r in rows if r.format == f], eps, eps_dec, n_resamples, seed) for f in formats
     }
     out["overall"] = _group_summary(rows, eps, eps_dec, n_resamples, seed)
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Group-level CI (0004 decision 3, §3 rule (b), §5)
+# --------------------------------------------------------------------------- #
+def _group_boot(
+    rows: Sequence[SpanResult],
+    stat: Callable[[Sequence[SpanResult]], float | None],
+    groups: Mapping[str, str],
+    n_resamples: int,
+    seed: int,
+) -> tuple[tuple[float, float] | None, int]:
+    if not rows or stat(rows) is None:  # the same pre-check as the clip CI (`_boot`)
+        return None, 0
+    reps = cluster_bootstrap_replicates(rows, stat, groups, n_resamples=n_resamples, seed=seed)
+    return percentile_ci(reps, CI_LEVEL), count_skipped(reps)
+
+
+def _n_groups(rows: Iterable[SpanResult], groups: Mapping[str, str]) -> int:
+    return len({groups[r.clip_id] for r in rows})
+
+
+def _group_ci_row(
+    rows: Sequence[SpanResult],
+    groups: Mapping[str, str],
+    eps: float,
+    eps_dec: float,
+    n_resamples: int,
+    seed: int,
+) -> dict:
+    kept = _kept(rows)
+    ctc_rows = [r for r in kept if r.scorer == CTC]
+    dec_rows = [r for r in kept if r.scorer == DECODER]
+    n_groups = _n_groups(kept, groups)
+    n_groups_ctc = _n_groups(ctc_rows, groups)
+    n_groups_decoder = _n_groups(dec_rows, groups)
+
+    # Each CI is gated on the groups holding the spans its statistic uses (§5.2):
+    # win rate -> n_groups, mean Δ -> n_groups_ctc, mean ΔDEC -> n_groups_decoder,
+    # and mean ΔDEC also needs MIN_DECODER_SPANS_FOR_CI decoder-decided spans (0002 cl. 14).
+    specs = (
+        ("win_rate_cardinal", lambda t: _cardinal_share(_kept(t), eps, eps_dec), n_groups >= MIN_GROUPS_FOR_CI),
+        ("mean_delta", mean_delta, n_groups_ctc >= MIN_GROUPS_FOR_CI),
+        (
+            "mean_decoder_delta",
+            mean_decoder_delta,
+            len(dec_rows) >= MIN_DECODER_SPANS_FOR_CI and n_groups_decoder >= MIN_GROUPS_FOR_CI,
+        ),
+    )
+    out: dict = {
+        "n_groups": n_groups,
+        "n_groups_ctc": n_groups_ctc,
+        "n_groups_decoder": n_groups_decoder,
+    }
+    for name, stat, enough in specs:
+        ci, skipped = _group_boot(kept, stat, groups, n_resamples, seed) if enough else (None, 0)
+        out[f"{name}_group_ci"] = ci
+        out[f"{name}_group_ci_skipped"] = skipped
+        out[f"{name}_group_ci_defined"] = ci is not None
+    return out
+
+
+def group_cis(
+    results: Sequence[SpanResult],
+    groups: Mapping[str, str],
+    eps: float,
+    eps_dec: float,
+    n_resamples: int = N_BOOTSTRAP,
+    seed: int = BOOTSTRAP_SEED,
+) -> dict[str, dict]:
+    """The second, group-level CI for every CI of `summarize` (0004 decision 3).
+
+    `groups` maps clip_id to its source-group key (`eval.groups.group_keys`).
+    The rows are those of `summarize` (each format present, plus "overall"),
+    and each row is resampled over its own kept spans, as the clip CI is, with
+    a cluster bootstrap over groups (`bootstrap.cluster_bootstrap_replicates`).
+
+    Per row:
+    - group counts, always given (rule (b)): `n_groups` (groups with a kept
+      span: the clusters resampled), `n_groups_ctc` and `n_groups_decoder`
+      (groups with a kept CTC- or decoder-decided span);
+    - for each of `win_rate_cardinal`, `mean_delta`, `mean_decoder_delta`:
+      `<name>_group_ci` ((lo, hi) or None), `<name>_group_ci_skipped`
+      (resamples with no value, 0002 cl. 14) and `<name>_group_ci_defined`.
+
+    A group CI is None (skipped 0) when fewer than MIN_GROUPS_FOR_CI groups
+    hold the spans it uses: `n_groups` for the win rate, `n_groups_ctc` for
+    mean Δ, `n_groups_decoder` for mean ΔDEC, which also needs
+    MIN_DECODER_SPANS_FOR_CI kept decoder-decided spans (0004 §5.1-5.2). It is
+    also None when the statistic has no value on the row, as the clip CI is.
+
+    Raises ValueError for a clip in `results` with no group, mixed datasets,
+    or no results.
+    """
+    rows = _one_dataset(results)
+    missing = sorted({r.clip_id for r in rows if r.clip_id not in groups})
+    if missing:
+        raise ValueError(f"{len(missing)} scored clips have no source group, e.g. {missing[0]!r}")
+    out = {
+        f: _group_ci_row([r for r in rows if r.format == f], groups, eps, eps_dec, n_resamples, seed)
+        for f in _formats(rows)
+    }
+    out["overall"] = _group_ci_row(rows, groups, eps, eps_dec, n_resamples, seed)
     return out
