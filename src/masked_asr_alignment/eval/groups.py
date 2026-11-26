@@ -4,8 +4,10 @@ The key is derived here from fields the clip manifest already has (rule (a));
 no data or manifest field is added.
 
 - TVSpeech: the source video id, `clip_id.rsplit("_", 2)[0]`. Every real id
-  matches `^(.+)_(\d+)_(\d+)$` (an 11-character YouTube id and two millisecond
-  offsets). Video ids may hold `_` themselves, so the first `_` is not the cut.
+  matches `^(.+)_([0-9]+)_([0-9]+)$` (an 11-character YouTube id and two
+  millisecond offsets in ASCII digits; Thai or other Unicode digits are off the
+  pattern, lead decision N3). Video ids may hold `_` themselves, so the first
+  `_` is not the cut.
   An id off the pattern raises ValueError (§5.2); it is never split anyway.
 - FLEURS (any dataset name starting `fleurs`): `fleurs_sentence_id`. A clip
   without one (None or "") raises ValueError (§5.2).
@@ -33,7 +35,9 @@ TVSPEECH_GROUPING = 'clip_id.rsplit("_", 2)[0]'
 FLEURS_GROUPING = "fleurs_sentence_id"
 
 _TVSPEECH = "tvspeech"
-_TVSPEECH_ID = re.compile(r"^(.+)_(\d+)_(\d+)$")
+# ASCII digits only in the offsets (lead decision on qa note N3): `\d` would also match
+# Thai and any other Unicode decimal digit.
+_TVSPEECH_ID = re.compile(r"^(.+)_([0-9]+)_([0-9]+)$")
 
 
 def grouping_key(dataset: str) -> str | None:
@@ -46,7 +50,7 @@ def grouping_key(dataset: str) -> str | None:
 
 
 def tvspeech_video_id(clip_id: str) -> str:
-    r"""`clip_id.rsplit("_", 2)[0]`; ValueError unless the id matches ^(.+)_(\d+)_(\d+)$."""
+    r"""`clip_id.rsplit("_", 2)[0]`; ValueError unless the id matches ^(.+)_([0-9]+)_([0-9]+)$."""
     if not isinstance(clip_id, str) or _TVSPEECH_ID.fullmatch(clip_id) is None:
         raise ValueError(
             f"TVSpeech clip id {clip_id!r} does not match <video id>_<ms>_<ms> (0004 §5.2); no group key"
