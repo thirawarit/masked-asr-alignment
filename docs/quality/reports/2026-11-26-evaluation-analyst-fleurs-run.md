@@ -10,6 +10,8 @@
 
 ## Verdict: **fail** (one blocking finding, B1, wording only)
 
+**Re-check at 833d3a5 (end of this report): pass with notes.** B1 is fixed, and so are N1–N4. N5 is open, information only. My B1 table below was wrong in two cells; the correction is in the re-check.
+
 Every number I checked reproduces exactly from the run files. That covers every row of every table in §2, §3, §4, §6 and §7, plus the §6.1 lists. Provenance holds: both runs are at 10b351a with `git_dirty: false`, use the fixed settings, cover 570/570 and 1,447/1,447 clips, and have 0 errors. The FLEURS gate is reportable with `settings_match: true`, and the TVSpeech scores are byte-identical to b69f3be. All the required content is present.
 
 The one blocking finding is a claim stronger than the evidence. In §7 and §8 the report states as fact that, for 3 time spans, the main pair "does not contain the reading the speaker used" ("the spoken reading", bolded in §8). FLEURS has no labels (0001 §2). For one of the three spans, the decoder's own sentence CE and the CTC score both prefer the main cardinal over the variant. Two of the three are `latin_adjacent` spans, which 0001 §3.7 keeps out of the main rate. The fix is a wording change, and no number changes.
@@ -180,3 +182,87 @@ These are spec questions for research-lead before PROP-08a can be built.
 1. B1: is the proposed wording acceptable, or should §7 and §8 also drop the 2 `latin_adjacent` spans from the claim, since they are outside the main rate?
 2. PLAN-08 (N3): should the analyst's rule become the spec rule? If so, what is the pairing for digit-family variants (`digit_o`), and does a variant-only crossing token switch the span to the sentence CE?
 3. PLAN-10: will you fix required literal markers in run reports (a provenance row naming each run id, and fixed caveat phrases), so that PROP-10a–e can be built as tests?
+
+## Re-check (round 1 of the fix): `evaluation-analyst/fleurs-run` @ 833d3a5
+
+- Commit under review: 833d3a5, parent 3919e4f. The report is now Draft v2.
+- Lead decisions for B1, from the brief:
+  - name the measures and show where they disagree;
+  - say that only listening can tell;
+  - keep the 2 `latin_adjacent` spans out of the main claim.
+- **Verdict: pass with notes.** B1 is fixed, and so are N1, N2, N3 and N4. N5 is still open; it is information only and was not in the fix brief.
+
+### Scope, tests, attribution
+- `git diff 3919e4f..833d3a5 --stat`: only `docs/reports/2026-11-26-fleurs-run.md` changed (+54 / −18). Nothing under `tests/` or `src/` changed.
+- The commit message has no attribution lines.
+- The builder's worktree at 833d3a5 passes the suite: 684 passed, 19 skipped.
+
+### Correction to my own B1 table
+The builder's difference from the brief is correct, and I confirmed it against the records. My B1 table above was wrong for test/12537282641170654080 s0 (`cardinal_jud`, 06.30):
+- I wrote that only the summed span CE favours the variant. The decoder mean per token favours it too (0.042 vs 0.676; digit 0.503).
+- I said CTC favours the main cardinal, but I had looked only at the CTC span score (−0.834 vs −0.652). The CTC sentence loss, which I did not check for variants, favours the variant (289.38 vs 346.18; digit 353.81).
+- So 3 measures favour the variant (span CE, mean per token, CTC sentence loss) and 2 favour the main cardinal (decoder sentence CE 37.74 vs 36.77, CTC span score). v2 says exactly this.
+
+B1 itself stands as raised: the v1 text claimed the spoken reading.
+
+### B1: fixed
+The new measure table is at `docs/reports/2026-11-26-fleurs-run.md:385–396`. I printed every value from `scores.jsonl` for the 3 spans and their main and variant records (`qa_recheck_variants.py`, session scratchpad), and every cell matches:
+- test/14078229348975221602 s0, `cardinal_jud`, variant / cardinal (digit):
+  - span CE 2.00 / 10.98 (10.22);
+  - mean per token 0.074 / 0.915 (0.365);
+  - sentence CE 14.82 / 22.85 (23.55);
+  - CTC span score −0.361 / −0.244 (−0.630);
+  - CTC sentence loss 73.47 / 57.10 (115.57).
+- The same span, `cardinal_mong`: 11.01 / 10.98, a tie (|0.03| < ε_dec), then 1.376 / 0.915, 27.90 / 22.85, −0.764 / −0.244 and 137.64 / 57.10.
+- test/12537282641170654080 s0, `cardinal_jud`: 0.55 / 12.16 (9.57), 0.042 / 0.676 (0.503), 37.74 / 36.77 (44.32), −0.834 / −0.652 (−1.142), 289.38 / 346.18 (353.81).
+- test/2139244420629869820 s0, `cardinal_mong`: 1.09 / 6.64 (26.73), 0.078 / 0.369 (1.407), 55.97 / 61.40 (81.18), −0.182 / −0.416 (−0.855), 250.08 / 282.34 (394.03).
+- The "prefers" labels and "none is `bpe_cross`" are correct.
+
+The wording meets all three lead decisions:
+- **§7, `:398–408`.** The main claim rests on 1 main span. It names the deciding measure, says that CTC disagrees on both of its measures, and says "Only listening can tell". The 2 `latin_adjacent` spans are reported separately, with the reason (0002 cl. 3, 0001 §3.7) and with where the measures disagree.
+- **§8, `:425–429`.** It is restated as a scorer preference, names the measures, and says only listening can tell. The `latin_adjacent` spans are separate.
+- **§6.1 A, `:255–260`.** All three decoder measures and both CTC measures are given, and the CTC figures match the records: the span score is 0.117 nats/frame lower, and the sentence loss is 73.47 vs 57.10. "The speaker probably used…" is gone, and the text ends with "Only listening can tell".
+- No sentence in v2 calls a FLEURS winner or variant "the spoken reading".
+
+Note, not a finding: two of the three measures that favour the 06.30 `cardinal_jud` variant are sums over different lengths (the summed span CE and the CTC all-paths sentence loss). The variant is shorter, at 13 decoder tokens against 18. The mean per token is length-normalized and favours it too, and v2 draws no conclusion from the count, so nothing needs to change.
+
+### N1: fixed
+- The table at `:145–151` matches my width ratios to the rounding shown:
+  - win rate: overall +18.7 %, plain +45.3 %, date +12.8 %;
+  - mean Δ: +46.7 %, +57.8 %, +36.4 %;
+  - mean ΔDEC: +43.9 %, +56.7 %, −6.5 %.
+- The "36–58 %" range for the means is correct, with date ΔDEC as the stated exception.
+- The reasoning at `:155` is corrected: within-sentence agreement is what makes the clip CI overstate precision. The win-rate CIs widen less because the rates are near 1.
+
+### N2: fixed
+- `:422`: 1811 and 1850 "may come from the same article `[ASSUMPTION]`; this was not checked (0004 §3(c))".
+- `:193`: "the audio-conditioned score overrode the silent-input prior", plus "10 of the 11 are under 3.5 nats". The margins are 0.77, 2.87, 2.75, 3.44, 9.21, 0.76, 1.42, 1.17, 1.49, 1.39 and 3.38, so 10 are under 3.5.
+
+### N3: fixed in the report text
+- `:369`: `digit_o` is compared with the main digit reading `[ASSUMPTION]`.
+- `:373`: a crossing token in either the variant or the main reading sends that comparison to the sentence CE `[ASSUMPTION]`. "No case in all 38 variant records" is correct; I checked this in round 1.
+- `:377`: the decoder column header now says "sentence CE on `bpe_cross` spans: 9 of the 12 FLEURS main time spans", which is correct.
+- The rule is still the analyst's own and is left open for Gate 4, so open question 2 above still stands.
+
+### N4: fixed. Every printed sha256 matches
+I re-hashed every file the report names, after the fix. All prefixes and suffixes match:
+- FLEURS run, 4 files: `6527f21b…f989`, `d8fd5155…bce3`, `a75c4b9d…6e5a`, `30a5637e…3103`.
+- TVSpeech gate run, 4 files: `28412ff1…175b`, `9376c610…bce6`, `6197ad70…6116`, `724c5e56…ec82`.
+- Recorded b69f3be run, the 4 files now printed at `:22`: `28412ff1…175b`, `c3e3f986…61be`, `d05d0a2a…8bcd`, `724c5e56…ec82`.
+- The 7 derived files and scripts.
+- Both manifests, by full hash.
+
+### No number changed from 3919e4f
+- I compared the numeric tokens of v1 and v2 (`qa_recheck_numbers.py`, session scratchpad). Every number in v1 appears in v2 at least as often, with one exception: an "18" drops from 2 occurrences to 1. That is the v1 sentence "In 3 of the 18 time spans that have variants…", which was removed as part of B1.
+- Every number new in v2 is one of the following, and each reproduces:
+  - the B1 measure values and the §6.1 A figures;
+  - the N1 width percentages;
+  - the N2 "10 of the 11 under 3.5";
+  - "38 variant records" and "9 of the 12";
+  - the N4 hashes;
+  - spec and section references.
+
+### Remaining
+- **B#:** none.
+- **N5** (key order in `analysis.json`): still open, information only. No number depends on it.
+- Open questions 2 and 3 above still stand. Question 1 is answered by the lead's decision.
