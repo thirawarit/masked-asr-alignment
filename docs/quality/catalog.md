@@ -162,7 +162,7 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 579 items in 27 files.
+Counts are collected items, with each parametrized case counted. Total: 601 items in 27 files.
 - 261 before 0002.
 - 334 after round 1.
 - 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
@@ -172,7 +172,8 @@ Counts are collected items, with each parametrized case counted. Total: 579 item
 - 445 after the Phase B review of the align/scoring build (+20: MOD-01 … 08, VOC-11 ×4, EMI-04 ×4, DEC-14 ×2, CON-09 and LIM-07).
 - 501 now: +56 for the Phase B review of the eval build and the fixture manifest (branch `qa-reviewer/phase-b-eval-build`). That is EVM-45 ×3, 45b, 45c, 46; BOOT-09 … 11; RUN-07 … 12; RUND-01 … 21; E2E-01 … 03; FIX-01, FIX-02 ×3, FIX-03 … 12, MAN-W1/2 and DATA-12. EVM-44 keeps its assertions, and its table changed (lead decision 1).
 - 509 after the re-check of fix round 1 (5800114): +8, RUND-22 … 24, RUND-25 ×3, RUND-26 and 27.
-- 579 now: +70 for 0004 decision 3 (branch `qa-reviewer/phase-a-0004-group-ci`): GRP-01 … 11 (19 items), CBOOT-01 … 12 (13), GCI-01 … 14 (24), RGRP-01 … 14 (14). On b69f3be, 67 fail on missing functionality and 3 pass (GRP-08, RGRP-05, RGRP-06: guards that hold today and must keep holding).
+- 579 after the first 0004 round (167a856): +70 for decision 3, GRP-01 … 11 (19 items), CBOOT-01 … 12 (13), GCI-01 … 14 (24), RGRP-01 … 14 (14).
+- 601 now: +22 for 0004 §5 (the answers to the qa questions): GRP-12 ×10, GCI-15 … 19 (8 items), RGRP-15 … 18 (4). GCI-03 … 12 and RGRP-14 were changed for the cut-off of 10 groups. On b69f3be, the 92 items for 0004 give 89 failures on missing functionality and 3 passes (GRP-08, RGRP-05, RGRP-06: guards that hold today and must keep holding).
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -193,10 +194,10 @@ Counts are collected items, with each parametrized case counted. Total: 579 item
 | `test_eval_run_io.py` | eval.run_io | 13 | +2 (RUN-03 parametrized); +6 RUN-07 … 12 (PLAN-16) |
 | `test_eval_run.py` | eval.run, fake model | 29 | new (RUND-01 … 21); +8 RUND-22 … 27 (fix round 1) |
 | `test_eval_run_model.py` | eval.run end to end | 3 (all `model`; 2 `synthetic`, 1 `data`) | new (E2E-01 … 03; E2E-01 is PLAN-03) |
-| `test_eval_groups.py` | eval.groups (0004 §3) | 19 (2 `data`) | new (GRP-01 … 11) |
+| `test_eval_groups.py` | eval.groups (0004 §3, §5.2) | 30 (2 `data`) | new (GRP-01 … 12) |
 | `test_eval_cluster_bootstrap.py` | eval.bootstrap, cluster bootstrap (0004 dec. 3) | 13 | new (CBOOT-01 … 12) |
-| `test_eval_group_ci.py` | eval.metrics.group_cis (0004 dec. 3, §3 (b)) | 24 | new (GCI-01 … 14) |
-| `test_eval_run_groups.py` | eval.run group CI, eval.resummarize | 14 (1 `data`) | new (RGRP-01 … 14). `test_eval_run.py`'s `Fake.manifest` now gives FLEURS clips a `fleurs_sentence_id` (default `sent-<clip_id>`), as the real manifest has; no assertion changed |
+| `test_eval_group_ci.py` | eval.metrics.group_cis (0004 dec. 3, §3 (b), §5.1) | 31 | new (GCI-01 … 19) |
+| `test_eval_run_groups.py` | eval.run group CI, eval.resummarize | 18 (1 `data`) | new (RGRP-01 … 18). In `test_eval_run.py`, `Fake.manifest` now gives FLEURS clips a `fleurs_sentence_id` (default `sent-<clip_id>`), as the real manifest has, and the fake TVSpeech ids follow the real pattern (§5.2). No assertion changed meaning. |
 | `test_data_fixtures.py` | data.fixtures, data.manifest | 17 (2 `synthetic`) | new (FIX-01 … 12, MAN-W1/2, DATA-12) |
 | `test_constants.py` | constants | 9 | +2; +1 CON-09 |
 | `test_data_loading.py` | data.* | 13 (2 `data`) | — |
@@ -496,23 +497,25 @@ These tests read the build outputs without changing them, and import nothing fro
   - CON-06 also checks the default of `prior_check`;
   - CON-09 `BOOTSTRAP_SEED` is 20261121 (lead answer 1).
 
-### 0004: group-level CI (decision 3, §3)
-**Proposed interface: a proposal for research-lead; not built.** Names and signatures for evaluation-analyst. Nothing here is implemented on this branch, and nothing under `src/` changed.
+### 0004: group-level CI (decision 3, §3, §5)
+**Proposed interface, not built.** Names and signatures for evaluation-analyst. The rules come from 0004 §5 (the user's answer to Q1 and the lead's decisions on Q2–Q5, 2026-11-26). The names themselves are qa's proposal. Nothing here is implemented on this branch, and nothing under `src/` changed.
 
 | Module | Name | Signature / contract |
 |---|---|---|
 | `eval.groups` (new) | `TVSPEECH_GROUPING`, `FLEURS_GROUPING` | `'clip_id.rsplit("_", 2)[0]'`, `"fleurs_sentence_id"`: the strings recorded in summary.json |
-| | `grouping_key` | `(dataset) -> str \| None`. `"tvspeech"` → `TVSPEECH_GROUPING`; a name starting `fleurs` → `FLEURS_GROUPING`; anything else (the `tts_kanya` fixture) → `None` (open question 4) |
-| | `tvspeech_video_id` | `(clip_id) -> str`. Exactly `clip_id.rsplit("_", 2)[0]`. Ids that do not match `^(.+)_(\d+)_(\d+)$` are not tested (open question 4) |
+| | `grouping_key` | `(dataset) -> str \| None`. `"tvspeech"` → `TVSPEECH_GROUPING`; a name starting `fleurs` → `FLEURS_GROUPING`; anything else (the `tts_kanya` fixture) → `None`, and that dataset gets no group CI (§5.2) |
+| | `tvspeech_video_id` | `(clip_id) -> str`. Exactly `clip_id.rsplit("_", 2)[0]`; **`ValueError` if the id does not match `^(.+)_(\d+)_(\d+)$`** (§5.2) |
 | | `group_key` | `(clip: Clip) -> str`. TVSpeech: the video id; FLEURS: `fleurs_sentence_id`. `ValueError` for a FLEURS clip with no sentence id (`None` or `""`) and for a dataset with no grouping. Uses only `clip_id` and `fleurs_sentence_id`; no manifest field is added (rule (a)) |
 | | `group_keys` | `(clips) -> dict[clip_id, key]` |
 | `eval.bootstrap` | `cluster_bootstrap_replicates` | `(results, statistic, groups: Mapping[clip_id, key], n_resamples=N_BOOTSTRAP, seed=BOOTSTRAP_SEED) -> ndarray`. Each resample draws as many groups as `results` has, with replacement, and keeps every span of every clip of each drawn group. **Groups are taken in order of first appearance in `results`**, as the clip bootstrap takes clips. So with one clip per group the replicates are identical to `bootstrap_replicates` with the same seed and `n_resamples`. Clips in `groups` but not in `results` are ignored. A `None` statistic is a NaN replicate. `ValueError` for a scored clip with no group, an empty table, or `n_resamples <= 0`. In `__all__`. |
 | | `cluster_bootstrap_ci` | `(results, statistic, groups, n_resamples, seed, level=CI_LEVEL) -> (lo, hi)`. Skips NaN; `ValueError` only if no resample has a value. In `__all__`. |
-| `eval.metrics` | `group_cis` | `(results, groups, eps, eps_dec, n_resamples=N_BOOTSTRAP, seed=BOOTSTRAP_SEED) -> dict[str, dict]`. The same keys as `summarize` (each format, plus `overall`), each row resampled over its own kept spans, like the clip CI. Per row: for every `<name>_ci` that `summarize` reports (now `win_rate_cardinal`, `mean_delta`, `mean_decoder_delta`), `<name>_group_ci` (`None` exactly when `<name>_ci` is `None`) and `<name>_group_ci_skipped`; `mean_decoder_delta_group_ci_defined` (the 0002 cl. 14 rule: ≥ 10 kept decoder-decided **spans**); `n_groups` (groups with a kept span: the clusters resampled), `n_groups_ctc`, `n_groups_decoder` (groups with a kept CTC- or decoder-decided span). `ValueError` for a scored clip with no group, mixed datasets, or no rows. In `__all__`. |
+| `eval.metrics` | `MIN_GROUPS_FOR_CI` | `10` (0004 §5.1). In `__all__`. |
+| | `group_cis` | `(results, groups, eps, eps_dec, n_resamples=N_BOOTSTRAP, seed=BOOTSTRAP_SEED) -> dict[str, dict]`. The same keys as `summarize` (each format, plus `overall`), each row resampled over its own kept spans, like the clip CI. Group counts, **always given**: `n_groups` (groups with a kept span: the clusters resampled), `n_groups_ctc` and `n_groups_decoder` (groups with a kept CTC- or decoder-decided span). For every `<name>_ci` that `summarize` reports (now `win_rate_cardinal`, `mean_delta`, `mean_decoder_delta`), three keys: `<name>_group_ci`, `<name>_group_ci_skipped` and `<name>_group_ci_defined` (True exactly when the CI is not `None`). Rules (§5.1, cl. 14): a group CI is `None` (skipped 0) when its row has fewer than `MIN_GROUPS_FOR_CI` groups. The mean ΔDEC group CI also needs ≥ 10 kept decoder-decided spans **and** ≥ 10 groups holding such spans (`n_groups_decoder`). A group CI is always `None` when the clip CI is. `ValueError` for a scored clip with no group, mixed datasets, or no rows. In `__all__`. |
 | | `summarize` | **Unchanged**: same signature and output, with no group key. The clip CI stays the main CI. |
-| `eval.run` | `summary.json` | Adds `grouping_key` (`groups.grouping_key(dataset)`) and `group_ci` (`group_cis(results, group_keys(manifest clips), eps, eps_dec, n_resamples, seed)`). `summary` (the clip table) is unchanged, so RUND-03 and RUND-27 still hold. A separate section, not keys merged into each row: open question 2. |
+| `eval.run` | `summary.json` | Adds `grouping_key` (`groups.grouping_key(dataset)`) and `group_ci` (`group_cis(results, group_keys(manifest clips), eps, eps_dec, n_resamples, seed)`). Both are `None` for a dataset with no key. `summary` (the clip table) is unchanged, so RUND-03 and RUND-27 still hold. It is a separate section, not keys merged into each row (§5.2). A TVSpeech id off the pattern, or a FLEURS clip with no sentence id, makes the run raise `ValueError`. |
 | | `RunOutcome` | Adds `group_ci: dict \| None = None` (equal to summary.json's `group_ci`). |
-| `eval.resummarize` (new) | `resummarize` | `(run_dir, manifest, out, *, overwrite=False) -> dict`. Reads `scores.jsonl`, `summary.json` (eps, eps_dec, n_resamples, seed) and `run_manifest.json` from `run_dir`, plus the clip manifest. Loads no model, aligns nothing, and changes nothing in `run_dir`; writes the returned document to `out`. Keys: `dataset, run_dir, grouping_key, eps, eps_dec, n_resamples, seed, n_results, summary` (clip-level `summarize`, recomputed), `group_ci`. `ValueError` if a scored clip is not in the manifest, the manifest is of another dataset, or its sha256 differs from `run_manifest.json` `data_manifests[dataset].sha256` (open question 3). `FileExistsError` if `out` exists and not `overwrite`. `out` has no default. |
+| | run manifest `constants` | Adds `MIN_GROUPS_FOR_CI` (qa proposal, like `MIN_DECODER_SPANS_FOR_CI`). |
+| `eval.resummarize` (new) | `resummarize` | `(run_dir, manifest, out, *, overwrite=False) -> dict`. Reads `scores.jsonl`, `summary.json` (eps, eps_dec, n_resamples, seed) and `run_manifest.json` from `run_dir`, plus the clip manifest. Loads no model, aligns nothing, and changes nothing in `run_dir`; writes the returned document to `out`. Keys: `dataset, run_dir, grouping_key, eps, eps_dec, n_resamples, seed, n_results, summary` (clip-level `summarize`, recomputed), `group_ci`. `ValueError` if a scored clip is not in the manifest, the manifest is of another dataset, or its sha256 differs from `run_manifest.json` `data_manifests[dataset].sha256` (§5.2: a rebuilt manifest means a new run). `FileExistsError` if `out` exists and not `overwrite`. `out` has no default. |
 | | `main` | `(argv) -> int`. `--run`, `--manifest`, `--out` (all required), `--overwrite`. Returns 0. |
 
 #### eval.groups (`tests/test_eval_groups.py`)
@@ -522,9 +525,10 @@ These tests read the build outputs without changing them, and import nothing fro
 | GRP-02 (×3) | for those ids the first-`_` split gives another key | 0004 §3 | active |
 | GRP-03 | TVSpeech `group_key` / `group_keys`: one video shares a key | 0004 §3 | active |
 | GRP-04 | FLEURS `group_key` is `fleurs_sentence_id`; the clip id is not used | 0004 §3 | active |
-| GRP-05 (×2) | a FLEURS clip with no sentence id (`None`, `""`) raises `ValueError` | 0004 §3 rule (a); qa proposal | active |
-| GRP-06 | `grouping_key`: the two rule strings, and `None` for `tts_kanya` | 0004 §3; qa proposal (Q4) | active |
-| GRP-07 | `group_key` refuses a dataset with no grouping | qa proposal (Q4) | active |
+| GRP-12 (×10) | an id off `^(.+)_(\d+)_(\d+)$` raises `ValueError` in `tvspeech_video_id` and `group_key` (`t_card`, `vid_12`, `vid_12_x`, `vid_x_12`, `vid_-1_2`, `vid_1_2_`, `_1_2`, `vid_1.5_2`, `vid`, `""`) | 0004 §5.2 | active (new) |
+| GRP-05 (×2) | a FLEURS clip with no sentence id (`None`, `""`) raises `ValueError` | 0004 §3 rule (a), §5.2 | active |
+| GRP-06 | `grouping_key`: the two rule strings, and `None` for `tts_kanya` | 0004 §3, §5.2 | active |
+| GRP-07 | `group_key` refuses a dataset with no grouping | 0004 §5.2 | active |
 | GRP-08 | the `Clip` field set is unchanged (no manifest field added) | rule (a) | active (passes now; a guard) |
 | GRP-09 | keys come from a manifest written and read with today's fields; other fields don't matter | rule (a) | active |
 | GRP-10 | (`data`) real TVSpeech manifest: 570 ids match the pattern, keys are the 11-character video id, 18 videos, 4 underscored ids over 23 clips, and the first-`_` split gives wrong keys for exactly those 23. On this manifest the wrong keys happen to give the same partition. | 0004 §3 | active |
@@ -549,20 +553,31 @@ These tests read the build outputs without changing them, and import nothing fro
 #### Group CIs in the report table (`tests/test_eval_group_ci.py`)
 | ID | Checks | Spec | Status |
 |---|---|---|---|
-| GCI-01 | every `<name>_ci` of `summarize` has `<name>_group_ci` and `_skipped` in the same row; plus the group counts and `_defined` | dec. 3; rule (b) | active |
-| GCI-02 | `summarize` keeps its signature and output, holds no group key, and is not changed by computing group CIs | dec. 3 (clip CI stays main) | active |
-| GCI-03 (×6) | one clip per group (two labellings) × 3 tables: each group CI, skip count and `_defined` equal the clip ones per format and overall; `n_groups == n_main_clips` | dec. 3 | active |
-| GCI-04 | a group CI is `None` exactly when the clip CI is | dec. 3 | active |
-| GCI-05 (×3) | hand-computed `n_groups`, `n_groups_ctc`, `n_groups_decoder` per format: groups with only left-out spans don't count | rule (b) | active |
-| GCI-06 | one group: each group CI is (value, value), hand-computed (1.0, 0.10, 2.0) | dec. 3 | active |
-| GCI-07 | outcomes clustered by video (6 × 5 clips): the group CI holds the clip CI and is more than 1.5× as wide | dec. 3; 0004 evidence | active |
+Which group count gates the mean Δ group CI? §5.1 says "its row" (`n_groups`). The tables are built so that `n_groups ≥ 10` exactly when `n_groups_ctc ≥ 10`, so every test holds under either reading.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| GCI-01 | every `<name>_ci` of `summarize` has `<name>_group_ci`, `_skipped` and `_defined` in the same row; the three group counts are ints | dec. 3; rule (b); §5.1 | active (changed: `_defined` for each CI; table report_table ×4) |
+| GCI-02 | `summarize` keeps its signature and output, holds no group key, and is not changed by computing group CIs | dec. 3; §5.2 | active |
+| GCI-03 (×6) | one clip per group (two labellings) × 3 tables (report ×4, ci_table(10), EVM-46): `n_groups == n_main_clips`. Where the row has ≥ 10 groups (decoder: ≥ 10 decoder groups and a defined clip CI), each group CI and its skip count equal the clip ones. Otherwise the group CI is `None`, skipped 0 and `_defined` False. | dec. 3; §5.1 | active (changed: restated under the cut-off; was "always equal") |
+| GCI-04 | a group CI is `None` whenever the clip CI is | dec. 3 | active (changed: one direction only; the converse no longer holds below 10 groups) |
+| GCI-05 (×3) | hand-computed `n_groups`, `n_groups_ctc`, `n_groups_decoder` per format are shown although every group CI there is undefined; groups with only left-out spans don't count | rule (b); §5.1 | active (changed: adds the undefined check) |
+| GCI-06 | 10 identical videos: each group CI is (value, value), hand-computed (1.0, 0.10, 2.0) | dec. 3 | active (changed: was one video, which is now undefined, GCI-18) |
+| GCI-07 | outcomes clustered by video (10 × 5 clips, 0.7): the group CI holds the clip CI and is more than 1.5× as wide | dec. 3; 0004 evidence | active (changed: 10 videos instead of 6) |
 | GCI-08 | defaults 1,000 / 20261121; same seed, same output; another seed differs | dec. 3 | active |
-| GCI-09 (×3) | 1, 5, 9 decoder-decided spans: the mean ΔDEC group CI is undefined; the CTC one is given | cl. 14 | active |
-| GCI-10 | 10 decoder spans in 5 groups: defined, inside [1, 3], none skipped | cl. 14 | active |
-| GCI-11 | 10 decoder spans all in one of 10 groups: defined (cl. 14 counts spans), the misses skipped and counted, CI (2.0, 2.0) | cl. 14; Q1 | active |
-| GCI-12 | a latin_adjacent decoder span does not count toward the 10 | cl. 2, 14 | active |
+| GCI-09 (×3) | 1, 5, 9 decoder-decided spans in their own groups (row padded to 12 groups): the mean ΔDEC group CI is undefined; the mean Δ group CI is given | cl. 14 | active (changed: padded to 12 groups) |
+| GCI-10 | 10 decoder spans in 10 groups: defined, inside [1, 3], none skipped | cl. 14; §5.1 | active (changed: was 5 groups, now the GCI-19 case) |
+| GCI-11 | 10 decoder spans all in one of 10 groups: the decoder group CI is undefined (1 decoder group) although the clip CI is defined; skipped 0; the mean Δ group CI is given | cl. 14; §5.1 | active (changed: was "defined, misses skipped") |
+| GCI-12 | a latin_adjacent decoder span counts toward neither 10: (a) 9 kept spans + 1 latin → undefined; (b) 10 kept spans in 9 groups + a latin span in a 10th group → 9 decoder groups → undefined | cl. 2, 14; §5.1 | active (changed: adds (b); 12 groups in the row) |
 | GCI-13 | refuses a clip with no group, mixed datasets, and empty input | §8 | active |
-| GCI-14 | `group_cis` in `metrics.__all__` | — | active |
+| GCI-14 | `group_cis` and `MIN_GROUPS_FOR_CI` in `metrics.__all__` | — | active (changed: adds the constant) |
+| GCI-15 | `MIN_GROUPS_FOR_CI == 10 == MIN_DECODER_SPANS_FOR_CI` | §5.1 | active (new) |
+| GCI-16 | `<name>_group_ci_defined` is True exactly when the group CI is given, on 3 tables | §5.1 | active (new) |
+| GCI-17 (×4) | 1, 9, 10, 11 groups of 2 CTC clips: the win-rate and mean Δ group CIs are undefined at 1 and 9 and defined at 10 and 11; the count is shown; the clip CI is always given | §5.1 | active (new: **9 undefined, 10 defined**) |
+| GCI-18 | the whole table in one video: every group CI undefined, `n_groups` 1 shown, the clip CIs stand | §5.1 | active (new) |
+| GCI-19 | 10 decoder spans in 5 groups, with 15 groups in the row: the decoder group CI is undefined (spans ≥ 10, groups < 10) while the clip CI is defined, and the win-rate and mean Δ group CIs are given | §5.1 (both conditions) | active (new) |
+
+Report-level skip counts: with ≥ 10 decoder groups, the chance that a resample has no decoder span is at most e⁻¹⁰ (≈ 4.5 × 10⁻⁵). So a skip almost never happens in a *defined* group CI. The skipping and counting is tested at the bootstrap level (CBOOT-08, CBOOT-10), and the `_skipped` keys are checked to be 0 where nothing can be skipped.
 
 #### Run files and re-summarizing (`tests/test_eval_run_groups.py`, fake model)
 | ID | Checks | Spec | Status |
@@ -573,28 +588,34 @@ These tests read the build outputs without changing them, and import nothing fro
 | RGRP-04 | FLEURS: shared sentence ids give overall 2, plain 1, date 1, price 1 (the latin_adjacent clip's group is not counted) | §3 | active |
 | RGRP-05 | summary.json `summary` holds no group key and is still `summarize` apart from the true `n_single_digit` | dec. 3 | active (passes now; a guard) |
 | RGRP-06 | the run leaves the clip manifest folder byte-identical | rule (a) | active (passes now; a guard) |
+| RGRP-15 | the run manifest's `constants` include `MIN_GROUPS_FOR_CI = 10` | §9; §5.1; qa proposal | active (new) |
+| RGRP-16 | a TVSpeech clip id off the pattern makes the run raise `ValueError` | §5.2 | active (new) |
+| RGRP-17 | a FLEURS clip without `fleurs_sentence_id` makes the run raise `ValueError` | §5.2 | active (new) |
+| RGRP-18 | a `tts_kanya` run: `grouping_key` and `group_ci` are `None` in summary.json and `RunOutcome`; the clip summary is still written | §5.2 | active (new) |
 | RGRP-07 | `resummarize` with every model, audio and decoder function replaced by a failing stub: the same `group_ci` and clip summary as the run, the run's settings, `out` written, `run_dir` unchanged | 0004 consequences, step 4 | active (proposal) |
 | RGRP-08 | it works on a summary.json with no `group_ci` or `grouping_key` (as in run `20261125-tvspeech-full-b69f3be`) | step 4 | active (proposal) |
 | RGRP-09 | refuses a manifest that lacks a scored clip | — | active (proposal) |
 | RGRP-10 | refuses a manifest of another dataset | §8 | active (proposal) |
-| RGRP-11 | refuses a manifest whose sha256 differs from run_manifest.json's record, even with the same keys | §9; PLAN-16; Q3 | active (proposal) |
+| RGRP-11 | refuses a manifest whose sha256 differs from run_manifest.json's record, even with the same keys | §9; PLAN-16; §5.2 | active |
 | RGRP-12 | `out` has no default; `FileExistsError` unless `overwrite` | §9 | active (proposal) |
 | RGRP-13 | `main` writes the same document, returns 0, and requires `--out` | — | active (proposal) |
-| RGRP-14 | (`data`) re-summarizing the recorded TVSpeech run read-only: 463 main spans, 16 source videos, every recorded clip CI unchanged (overall [0.817, 0.902]), and the video-level CI **[0.754, 0.960] to 3 decimals**, as in the 0004 evidence. This is reproduced with first-appearance group order; sorted order gives [0.752, 0.959] (Q5). | 0004 evidence, step 4 | active (proposal) |
+| RGRP-14 | (`data`) re-summarizing the recorded TVSpeech run read-only: 463 main spans, 16 source videos, every recorded clip CI unchanged (overall [0.817, 0.902]), and the video-level CI **[0.754, 0.960] to 3 decimals**, as in the 0004 evidence. First-appearance group order reproduces it; sorted order gives [0.752, 0.959], and the build is held to the exact figure (§5.2). The overall win-rate group CI is defined (16 groups). In every row, `_defined` matches the CI, and a row with fewer than 10 groups (or fewer than 10 decoder groups) has no group CI. | 0004 evidence, step 4; §5 | active (changed: adds the §5.1 checks) |
 
-How these tests were checked: a scratch reference implementation lived outside the worktree, in the session scratchpad (`refimpl.py`), and was loaded as a pytest plugin. With it, all 579 items pass or skip (560 passed, 19 skipped), including GRP-10/11 and RGRP-14 on the real data. It is not on any branch.
+`test_eval_run.py` fixture change (§5.2): the fake TVSpeech ids now follow the real pattern. `t_card`, `t_dig_year`, `t_approx`, `t_arabic` and `t_dig_wrong` became `T_CARD = vidCard0001_100_200`, `T_DIG_YEAR = vidYear0002_300_400`, `T_APPROX = vidAppr0003_500_600`, `T_ARABIC = vidArab0004_700_800` and `T_DIG_WRONG = vidWron0005_900_1000`. They still avoid "err" and "leak", which steer the fake. RUND-07 names the new constants; no assertion changed meaning.
+
+How these tests were checked: a scratch reference implementation lived outside the worktree, in the session scratchpad (`refimpl.py`), and was loaded as a pytest plugin. With it, all 601 items pass or skip (582 passed, 19 skipped), including GRP-10/11 and RGRP-14 on the real data. It is not on any branch.
 
 ### Planned (not written)
 | ID | What | Spec | Why planned |
 |---|---|---|---|
-| PLAN-17 | a minimum number of groups for a group CI (e.g. undefined below N groups, per format) | 0004 dec. 3; cl. 14 | Cl. 14 counts spans, not groups. A one-group CI has zero width (GCI-06). TVSpeech per format has few videos. The number is needed (Q1). |
-| PLAN-18 | TVSpeech ids that don't match `^(.+)_(\d+)_(\d+)$`: refused or split anyway | 0004 §3 | Not specified (Q4). The fake TVSpeech ids in `test_eval_run.py` (`t_card`, …) don't match, so a refusal would also need those fixtures changed. |
 | PLAN-01 | ε and ε_dec equal their calibrated values | §6, ch. 5 | The values are fixed on TTS + TVSpeech before FLEURS. Send me the numbers. |
 | PLAN-02 | the leak detector separates known spans (≤ 0.15 clean, ≥ 0.88 leaked; "20 นาที" is flagged) | §7, 0002 evidence | Needs the model and a labelled span list |
 | PLAN-08 | secondary variant table | §4 | Format not specified. The variant records are in `scores.jsonl`, but no table is built from them yet. |
 | PLAN-10 | run report: TVSpeech credit, licence version unknown, dropped ids, and the prior-check stop rule | §2, §8, ch. 6 | Report format not specified. The manifest part is RUN-04/RUND-08, and the stop rule is RUND-13 … 18. |
 
 Retired from the planned list:
+- PLAN-17 (minimum number of groups): closed by 0004 §5.1, "Undefined below 10 (Recommended)". Now GCI-15 … 19, with GCI-03, 05, 06, 09 … 12 changed.
+- PLAN-18 (TVSpeech ids off the pattern): closed by 0004 §5.2, which says they raise `ValueError`. Now GRP-12 and RGRP-16; the fake ids in `test_eval_run.py` follow the pattern.
 - PLAN-03: now E2E-01. The fixture manifest exists (`data.fixtures`), and the pass criterion is the qa proposal, marked **[DECIDE]**.
 - PLAN-16: now RUN-07 and RUND-08 (the `data_manifests` keyword, as proposed).
 - PLAN-14: now MOD-08 (`proj_out` tied to `embed_tokens`).
@@ -633,7 +654,14 @@ Q1 → cl. 12, Q2 → cl. 13, Q3 → cl. 14 (EVM-45/46, BOOT-09 … 11), Q4 → 
 4. **Decoder flip share for `bpe_cross` spans.** Their main decision uses the sentence CE, while the mean-per-token check is span-based. Should they count, or be excluded? No test covers this.
 5. **`bpe_cross` with one crossing candidate.** This is still an assumption: the span is flagged, with the sentence-CE fallback, when *either* main candidate has a crossing token (DEC-07, EVM-21). Cl. 9 answered only the denominator.
 
-## 0004 Phase A questions (open, for research-lead)
+## 0004 Phase A questions (resolved by 0004 §5, 2026-11-26)
+- Q1 → §5.1, the user's answer "Undefined below 10 (Recommended)". Tests: GCI-15 … 19, with GCI-03, 05, 06, 09 … 12 and RGRP-14 changed.
+- Q2 → §5.2: a separate `group_ci` section. Tests: GCI-02, RGRP-05.
+- Q3 → §5.2: refuse a changed manifest. Test: RGRP-11.
+- Q4 → §5.2: no key means no group CI; a FLEURS clip without a sentence id raises; a TVSpeech id off the pattern raises. Tests: GRP-05 … 07, GRP-12, RGRP-16 … 18; the fake ids were changed.
+- Q5 → §5.2: groups in first-appearance order, held to [0.754, 0.960]. Tests: CBOOT-07, RGRP-14.
+
+The questions as asked are kept below for the record.
 1. **Minimum number of groups for a group CI.** Cl. 14 counts decoder-decided *spans*. The tests apply that rule to the group CI unchanged and set no group minimum (GCI-10, GCI-11: 10 spans from a single video count as defined). A one-group CI has zero width (GCI-06), and on TVSpeech some formats have very few videos. Should a group CI be undefined below N groups (per CI: `n_groups`, `n_groups_ctc`, `n_groups_decoder`), and if so, what N? (PLAN-17)
 2. **Where the group CIs sit in summary.json.** The tests expect a separate `group_ci` section with the same format keys, and leave the clip-level `summary` table byte-identical. That keeps RUND-03 and RUND-27 as they are. The alternative is to add `<name>_group_ci` keys into each row of `summary`, which would change those tests. Please confirm the separate section.
 3. **Re-summarize interface.** Proposed: `eval.resummarize.resummarize(run_dir, manifest, out, *, overwrite=False)` and a CLI. It takes the settings from the run's summary.json, writes only to `out`, and refuses a manifest whose sha256 differs from the one in run_manifest.json (RGRP-11). Is that refusal wanted? It makes the TVSpeech re-report fail if the manifest has been rebuilt since run b69f3be. Today the hash matches.

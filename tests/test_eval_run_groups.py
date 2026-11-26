@@ -8,10 +8,17 @@ Uses the fake model of tests/test_eval_run.py (no model, no data), except the
 `data` test at the end, which re-summarizes the recorded run
 `20261125-tvspeech-full-b69f3be` read-only and writes only to tmp_path.
 
+0004 §5.2 (lead decisions): a separate `group_ci` section; re-summarize refuses
+a changed manifest; a TVSpeech id off the pattern or a FLEURS clip without a
+sentence id raises; a dataset without a key gets no group CI; groups in order
+of first appearance, held to the exact [0.754, 0.960].
+
 Proposed interface (docs/quality/catalog.md; a proposal for research-lead):
 - `summary.json` adds `grouping_key` (`eval.groups.grouping_key(dataset)`) and
   `group_ci` (`metrics.group_cis(results, group_keys(manifest clips), eps,
-  eps_dec, n_resamples, seed)`). `summary` (the clip-level table) is unchanged.
+  eps_dec, n_resamples, seed)`; both None for a dataset without a key).
+  `summary` (the clip-level table) is unchanged. The run manifest's
+  `constants` add `MIN_GROUPS_FOR_CI`.
 - `RunOutcome` adds `group_ci: dict | None = None`.
 - `masked_asr_alignment.eval.resummarize`:
     resummarize(run_dir, manifest, out, *, overwrite=False) -> dict
@@ -38,17 +45,17 @@ from pathlib import Path
 import pytest
 
 from _helpers import mod
-from test_eval_run import FLEURS, TV_PASS, Fake
+from test_eval_run import FLEURS, T_APPROX, T_ARABIC, T_CARD, T_DIG_YEAR, TV_PASS, Fake
 
 TV_RULE = 'clip_id.rsplit("_", 2)[0]'
 
-# The TV_PASS texts under real-looking TVSpeech ids: two clips of video _uoazRjhG_I,
+# The TV_PASS texts under real TVSpeech-style ids: two clips of video _uoazRjhG_I,
 # one of 8XnJYCa-h_A, and an approximation-only clip (no span) of 3M_kJC8zJZg.
 TV_IDS = {
-    "_uoazRjhG_I_100_200": TV_PASS["t_card"],        # plain, cardinal-spoken 20
-    "_uoazRjhG_I_3000_9000": TV_PASS["t_dig_year"],  # date, digit-spoken 2567
-    "8XnJYCa-h_A_0_5000": TV_PASS["t_arabic"],       # plain, cardinal-spoken 200
-    "3M_kJC8zJZg_10_20": TV_PASS["t_approx"],        # no span
+    "_uoazRjhG_I_100_200": TV_PASS[T_CARD],        # plain, cardinal-spoken 20
+    "_uoazRjhG_I_3000_9000": TV_PASS[T_DIG_YEAR],  # date, digit-spoken 2567
+    "8XnJYCa-h_A_0_5000": TV_PASS[T_ARABIC],       # plain, cardinal-spoken 200
+    "3M_kJC8zJZg_10_20": TV_PASS[T_APPROX],        # no span
 }
 
 
@@ -127,6 +134,42 @@ def test_fleurs_groups_are_sentence_ids(fake):
     assert (g["overall"]["n_groups"], g["plain"]["n_groups"], g["date"]["n_groups"],
             g["price"]["n_groups"]) == (2, 1, 1, 1)
     assert g == _json(_expected_group_ci(out, man))
+
+
+def test_the_run_manifest_records_the_group_cut_off(fake):
+    # RGRP-15 (§9; 0004 §5.1; qa proposal, like MIN_DECODER_SPANS_FOR_CI in RUND-08): the
+    # run manifest's constants include MIN_GROUPS_FOR_CI = 10
+    _, out = _tv(fake)
+    m = json.loads(out.files["manifest"].read_text(encoding="utf-8"))
+    assert m["constants"]["MIN_GROUPS_FOR_CI"] == 10
+
+
+def test_a_tvspeech_id_off_the_pattern_stops_the_run(fake):
+    # RGRP-16 (0004 §5.2): a TVSpeech clip id that does not match ^(.+)_(\d+)_(\d+)$ raises
+    # ValueError; it is never grouped by a guessed key
+    man = fake.manifest("tvspeech", "tvspeech", TV_IDS | {"t_card": TV_PASS[T_CARD]})
+    with pytest.raises(ValueError):
+        fake.run(man, "out_tv_bad")
+
+
+def test_a_fleurs_clip_without_a_sentence_id_stops_the_run(fake):
+    # RGRP-17 (0004 §5.2): a FLEURS clip without fleurs_sentence_id raises ValueError
+    sids = {cid: f"sent-{cid}" for cid in FLEURS} | {"f_room": None}
+    man = fake.manifest("fleurs_th_th", "fleurs_th_th", FLEURS, sentence_ids=sids)
+    with pytest.raises(ValueError):
+        fake.run(man, "out_fleurs_bad")
+
+
+def test_a_dataset_without_a_key_gets_no_group_ci(fake):
+    # RGRP-18 (0004 §5.2): the TTS fixtures have no grouping key: summary.json records
+    # grouping_key None and group_ci None, RunOutcome.group_ci is None, and the clip-level
+    # summary is still written
+    man = fake.manifest("tts_kanya", "tts_kanya", {"room20_digit": FLEURS["f_room"]})
+    out = fake.run(man, "out_tts")
+    doc = _doc(out)
+    assert doc["grouping_key"] is None and doc["group_ci"] is None
+    assert out.group_ci is None
+    assert doc["summary"]["overall"]["win_rate_cardinal_ci"] is not None
 
 
 def test_the_clip_level_table_in_summary_json_is_unchanged(fake):
@@ -223,8 +266,8 @@ def test_resummarize_refuses_a_manifest_of_another_dataset(fake):
 
 
 def test_resummarize_refuses_a_manifest_that_differs_from_the_recorded_one(fake):
-    # RGRP-11 (§9, PLAN-16; qa proposal, open question 3): same clips and keys, but the
-    # file differs from the sha256 in run_manifest.json -> refused
+    # RGRP-11 (§9, PLAN-16; 0004 §5.2): same clips and keys, but the file differs from the
+    # sha256 in run_manifest.json -> refused (a rebuilt manifest means a new run)
     man, out = _tv(fake)
     changed = dict(TV_IDS)
     changed["3M_kJC8zJZg_10_20"] = "ไม่มีตัวเลข"
@@ -284,8 +327,17 @@ def test_resummarize_the_recorded_tvspeech_run(data_path, tmp_path):
     assert g["n_groups"] == 16
     lo, hi = g["win_rate_cardinal_group_ci"]
     assert (round(lo, 3), round(hi, 3)) == (0.754, 0.960)
+    assert g["win_rate_cardinal_group_ci_defined"] is True  # 16 groups >= 10 (§5.1)
     for row, vals in recorded["summary"].items():
+        gr = doc["group_ci"][row]
         for name in ("win_rate_cardinal", "mean_delta", "mean_decoder_delta"):
             ci = doc["summary"][row][f"{name}_ci"]
             assert (None if ci is None else list(ci)) == vals[f"{name}_ci"], (row, name)
+            assert gr[f"{name}_group_ci_defined"] is (gr[f"{name}_group_ci"] is not None), (row, name)
+        # §5.1: fewer than 10 groups in a row -> every group CI of that row is undefined
+        if gr["n_groups"] < 10:
+            assert not any(gr[f"{name}_group_ci_defined"] for name in
+                           ("win_rate_cardinal", "mean_delta", "mean_decoder_delta")), row
+        if gr["n_groups_decoder"] < 10:
+            assert gr["mean_decoder_delta_group_ci"] is None, row
     assert _tree(run) | {f"manifests/{k}": v for k, v in _tree(man.parent).items()} == before

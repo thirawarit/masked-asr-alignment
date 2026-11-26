@@ -1,4 +1,4 @@
-"""Source-group keys for the group-level CI, 0004 decision 3 and §3 (owner: evaluation-analyst).
+r"""Source-group keys for the group-level CI, 0004 decision 3 and §3 (owner: evaluation-analyst).
 
 0004 §3 (Accepted):
 - TVSpeech: source video id = `clip_id.rsplit("_", 2)[0]`. Video ids may hold
@@ -6,6 +6,9 @@
 - FLEURS: `fleurs_sentence_id`, already in the manifest.
 - Rule (a): the key is derived inside the eval code from fields the manifest
   already has. No data or manifest change.
+- §5.2 (lead decisions): a TVSpeech id that does not match ^(.+)_(\d+)_(\d+)$
+  raises; a FLEURS clip without a sentence id raises; a dataset without a key
+  (the TTS fixtures) gets no group CI.
 
 Proposed interface (docs/quality/catalog.md, "0004: group-level CI"; a proposal
 for research-lead):
@@ -61,6 +64,19 @@ def test_tvspeech_video_id_is_rsplit_on_the_last_two_underscores(clip_id, video)
     assert g().tvspeech_video_id(clip_id) == clip_id.rsplit("_", 2)[0]
 
 
+@pytest.mark.parametrize(
+    "clip_id",
+    ["t_card", "vid_12", "vid_12_x", "vid_x_12", "vid_-1_2", "vid_1_2_", "_1_2", "vid_1.5_2", "vid", ""],
+)
+def test_a_tvspeech_id_off_the_pattern_raises(clip_id):
+    # GRP-12 (0004 §5.2): an id that does not match ^(.+)_(\d+)_(\d+)$ raises ValueError,
+    # in tvspeech_video_id and in group_key; it is never split anyway
+    with pytest.raises(ValueError):
+        g().tvspeech_video_id(clip_id)
+    with pytest.raises(ValueError):
+        g().group_key(clip(clip_id))
+
+
 @pytest.mark.parametrize("clip_id", ["_uoazRjhG_I_100_200", "3M_kJC8zJZg_0_5120", "8XnJYCa-h_A_12000_19500"])
 def test_splitting_on_the_first_underscore_would_be_wrong(clip_id):
     # GRP-02 (0004 §3): for a video id that holds "_", the first-"_" split gives another key
@@ -93,15 +109,15 @@ def test_fleurs_group_key_is_the_sentence_id():
 
 @pytest.mark.parametrize("missing", [None, ""])
 def test_a_fleurs_clip_without_a_sentence_id_has_no_key(missing):
-    # GRP-05 (0004 §3 rule (a); qa proposal): the key comes from the manifest only, so a
-    # FLEURS clip without fleurs_sentence_id is refused, never grouped by its clip id
+    # GRP-05 (0004 §3 rule (a), §5.2): the key comes from the manifest only, so a FLEURS
+    # clip without fleurs_sentence_id raises; it is never grouped by its clip id
     with pytest.raises(ValueError):
         g().group_key(clip("test/1.wav", "fleurs_th_th", missing))
 
 
 def test_grouping_key_names_the_rule_per_dataset():
     # GRP-06 (0004 §3; recorded in summary.json): one string per dataset. A dataset with
-    # no grouping in 0004 (the TTS fixture) has None (qa proposal, open question 4)
+    # no key (the TTS fixture) has None and gets no group CI (0004 §5.2)
     assert g().TVSPEECH_GROUPING == 'clip_id.rsplit("_", 2)[0]'
     assert g().FLEURS_GROUPING == "fleurs_sentence_id"
     assert g().grouping_key("tvspeech") == g().TVSPEECH_GROUPING
@@ -110,7 +126,7 @@ def test_grouping_key_names_the_rule_per_dataset():
 
 
 def test_a_dataset_without_a_grouping_has_no_group_key():
-    # GRP-07 (qa proposal): group_key refuses a clip of a dataset 0004 gives no key for
+    # GRP-07 (0004 §5.2): group_key refuses a clip of a dataset 0004 gives no key for
     with pytest.raises(ValueError):
         g().group_key(clip("room20_digit", "tts_kanya"))
 
