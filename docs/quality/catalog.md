@@ -6,7 +6,7 @@
   - `docs/decisions/0001-scoring-method.md` (Gate 2, 2026-11-21)
   - `docs/decisions/0002-decoder-scorer-for-digit-leak.md` (2026-11-21; amends 0001 §7 and answers the Phase A questions in "Clarifications of 0001")
   - `docs/decisions/0004-tvspeech-calibration-and-group-ci.md` (v2, 2026-11-25; decision 3 and §3 amend 0001 §8: a second, group-level CI)
-- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); latest update on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations)
+- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); latest update on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31)
 - Status values:
   - `active`: written; it runs now and fails until the module is built.
   - `planned`: not written; a number or a rule is missing.
@@ -162,7 +162,7 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 610 items in 28 files.
+Counts are collected items, with each parametrized case counted. Total: 665 items in 29 files.
 - 261 before 0002.
 - 334 after round 1.
 - 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
@@ -174,7 +174,9 @@ Counts are collected items, with each parametrized case counted. Total: 610 item
 - 509 after the re-check of fix round 1 (5800114): +8, RUND-22 … 24, RUND-25 ×3, RUND-26 and 27.
 - 579 after the first 0004 round (167a856): +70 for decision 3, GRP-01 … 11 (19 items), CBOOT-01 … 12 (13), GCI-01 … 14 (24), RGRP-01 … 14 (14).
 - 601 after 0004 §5 (the answers to the qa questions): +22, GRP-12 ×10, GCI-15 … 19 (8 items), RGRP-15 … 18 (4). GCI-03 … 12 and RGRP-14 were changed for the cut-off of 10 groups. On b69f3be, the 92 items for 0004 give 89 failures on missing functionality and 3 passes (GRP-08, RGRP-05, RGRP-06: guards that hold today and must keep holding).
-- 610 now: +9 for the Phase B review of the 0004 decision 3 build (lead decisions 1, 2 and 4 on the builder's declared deviations): RGRP-19, RGRP-20 ×4, RGRP-21 ×2, RGRP-22, RGRP-23. All pass on 707feb9.
+- 610 after the Phase B review of the 0004 decision 3 build: +9 (lead decisions 1, 2 and 4 on the builder's declared deviations): RGRP-19, RGRP-20 ×4, RGRP-21 ×2, RGRP-22, RGRP-23. All pass on 707feb9.
+- 653 after the first pass of the hardening round before FLEURS (lead decisions on qa notes N1–N3, 2026-11-26): GRP-12 +9 (non-ASCII digit ids), RGRP-24 ×10, RGRP-25 ×2, RGRP-26, RGRP-27 ×10, RGRP-28 ×10, RGRP-29. On 5c6ea1c (model off): 594 passed, 40 failed, 19 skipped. The 40 failures are exactly the new items that need the fix (GRP-12 ×9, RGRP-24 ×10, RGRP-27 ×10, RGRP-28 ×10, RGRP-29); RGRP-25 ×2 (controls) and RGRP-26 (a guard) pass now and must keep passing. RGRP-14 still passes on the real run folder.
+- 665 now: +12 for the lead's answers to the hardening questions Q1–Q3 (2026-11-26): RGRP-30 ×2 (Q3: the containment check comes before the existence check) and RGRP-31 ×10 (Q2: a setting missing from summary.json). Q1 confirmed RGRP-28 as written. On 5c6ea1c (model off): 594 passed, 52 failed, 19 skipped. The 52 failures are the 40 above plus RGRP-30 ×2 (`FileExistsError` instead of `ValueError`) and RGRP-31 ×10 (`KeyError` for an absent eps, eps_dec, n_resamples or seed; `TypeError` for a null one; no error for leak_threshold, absent or null).
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -195,11 +197,12 @@ Counts are collected items, with each parametrized case counted. Total: 610 item
 | `test_eval_run_io.py` | eval.run_io | 13 | +2 (RUN-03 parametrized); +6 RUN-07 … 12 (PLAN-16) |
 | `test_eval_run.py` | eval.run, fake model | 29 | new (RUND-01 … 21); +8 RUND-22 … 27 (fix round 1) |
 | `test_eval_run_model.py` | eval.run end to end | 3 (all `model`; 2 `synthetic`, 1 `data`) | new (E2E-01 … 03; E2E-01 is PLAN-03) |
-| `test_eval_groups.py` | eval.groups (0004 §3, §5.2) | 30 (2 `data`) | new (GRP-01 … 12) |
+| `test_eval_groups.py` | eval.groups (0004 §3, §5.2) | 39 (2 `data`) | new (GRP-01 … 12); +9 GRP-12 cases (lead decision N3) |
 | `test_eval_cluster_bootstrap.py` | eval.bootstrap, cluster bootstrap (0004 dec. 3) | 13 | new (CBOOT-01 … 12) |
 | `test_eval_group_ci.py` | eval.metrics.group_cis (0004 dec. 3, §3 (b), §5.1) | 31 | new (GCI-01 … 19) |
 | `test_eval_run_groups.py` | eval.run group CI, eval.resummarize | 18 (1 `data`) | new (RGRP-01 … 18). In `test_eval_run.py`, `Fake.manifest` now gives FLEURS clips a `fleurs_sentence_id` (default `sent-<clip_id>`), as the real manifest has, and the fake TVSpeech ids follow the real pattern (§5.2). No assertion changed meaning. |
 | `test_eval_group_ci_lead_decisions.py` | eval.resummarize, eval.run (0004 dec. 3 lead decisions 1, 2, 4) | 9 | new (RGRP-19 … 23, Phase B) |
+| `test_eval_resummarize_hardening.py` | eval.resummarize, eval.run (lead decisions on qa notes N1–N3 and questions Q1–Q3) | 46 | new (RGRP-24 … 31, hardening round) |
 | `test_data_fixtures.py` | data.fixtures, data.manifest | 17 (2 `synthetic`) | new (FIX-01 … 12, MAN-W1/2, DATA-12) |
 | `test_constants.py` | constants | 9 | +2; +1 CON-09 |
 | `test_data_loading.py` | data.* | 13 (2 `data`) | — |
@@ -509,7 +512,7 @@ These tests read the build outputs without changing them, and import nothing fro
 |---|---|---|
 | `eval.groups` (new) | `TVSPEECH_GROUPING`, `FLEURS_GROUPING` | `'clip_id.rsplit("_", 2)[0]'`, `"fleurs_sentence_id"`: the strings recorded in summary.json |
 | | `grouping_key` | `(dataset) -> str \| None`. `"tvspeech"` → `TVSPEECH_GROUPING`; a name starting `fleurs` → `FLEURS_GROUPING`; anything else (the `tts_kanya` fixture) → `None`, and that dataset gets no group CI (§5.2) |
-| | `tvspeech_video_id` | `(clip_id) -> str`. Exactly `clip_id.rsplit("_", 2)[0]`; **`ValueError` if the id does not match `^(.+)_(\d+)_(\d+)$`** (§5.2) |
+| | `tvspeech_video_id` | `(clip_id) -> str`. Exactly `clip_id.rsplit("_", 2)[0]`; **`ValueError` if the id does not match `^(.+)_(\d+)_(\d+)$`** (§5.2), **with ASCII digits only** in the two offsets (`re.ASCII` or `[0-9]`; lead decision N3): Thai or any other Unicode digit raises |
 | | `group_key` | `(clip: Clip) -> str`. TVSpeech: the video id; FLEURS: `fleurs_sentence_id`. `ValueError` for a FLEURS clip with no sentence id (`None` or `""`) and for a dataset with no grouping. Uses only `clip_id` and `fleurs_sentence_id`; no manifest field is added (rule (a)) |
 | | `group_keys` | `(clips) -> dict[clip_id, key]` |
 | `eval.bootstrap` | `cluster_bootstrap_replicates` | `(results, statistic, groups: Mapping[clip_id, key], n_resamples=N_BOOTSTRAP, seed=BOOTSTRAP_SEED) -> ndarray`. Each resample draws as many groups as `results` has, with replacement, and keeps every span of every clip of each drawn group. **Groups are taken in order of first appearance in `results`**, as the clip bootstrap takes clips. So with one clip per group the replicates are identical to `bootstrap_replicates` with the same seed and `n_resamples`. Clips in `groups` but not in `results` are ignored. A `None` statistic is a NaN replicate. `ValueError` for a scored clip with no group, an empty table, or `n_resamples <= 0`. In `__all__`. |
@@ -520,7 +523,7 @@ These tests read the build outputs without changing them, and import nothing fro
 | `eval.run` | `summary.json` | Adds `grouping_key` (`groups.grouping_key(dataset)`) and `group_ci` (`group_cis(results, group_keys(manifest clips), eps, eps_dec, n_resamples, seed)`). Both are `None` for a dataset with no key. `summary` (the clip table) is unchanged, so RUND-03 and RUND-27 still hold. It is a separate section, not keys merged into each row (§5.2). A TVSpeech id off the pattern, or a FLEURS clip with no sentence id, makes the run raise `ValueError`. |
 | | `RunOutcome` | Adds `group_ci: dict \| None = None` (equal to summary.json's `group_ci`). |
 | | run manifest `constants` | Adds `MIN_GROUPS_FOR_CI` (qa proposal, like `MIN_DECODER_SPANS_FOR_CI`). |
-| `eval.resummarize` (new) | `resummarize` | `(run_dir, manifest, out, *, overwrite=False) -> dict`. Reads `scores.jsonl`, `summary.json` (eps, eps_dec, n_resamples, seed) and `run_manifest.json` from `run_dir`, plus the clip manifest. Loads no model, aligns nothing, and changes nothing in `run_dir`; writes the returned document to `out`. Keys: `dataset, run_dir, grouping_key, eps, eps_dec, n_resamples, seed, n_results, summary` (clip-level `summarize`, recomputed), `group_ci`. `ValueError` if a scored clip is not in the manifest, the manifest is of another dataset, or its sha256 differs from `run_manifest.json` `data_manifests[dataset].sha256` (§5.2: a rebuilt manifest means a new run). `FileExistsError` if `out` exists and not `overwrite`. `out` has no default. |
+| `eval.resummarize` (new) | `resummarize` | `(run_dir, manifest, out, *, overwrite=False) -> dict`. Reads `scores.jsonl`, `summary.json` (eps, eps_dec, n_resamples, seed) and `run_manifest.json` from `run_dir`, plus the clip manifest. Loads no model, aligns nothing, and changes nothing in `run_dir`; writes the returned document to `out`. Keys: `dataset, run_dir, grouping_key, eps, eps_dec, n_resamples, seed, n_results, summary` (clip-level `summarize`, recomputed), `group_ci`. `ValueError` if a scored clip is not in the manifest, the manifest is of another dataset, or its sha256 differs from `run_manifest.json` `data_manifests[dataset].sha256` (§5.2: a rebuilt manifest means a new run). `FileExistsError` if `out` exists and not `overwrite`. `out` has no default. **Hardening (lead decisions N1, N2):** `ValueError`, with nothing written, if `out` resolved (symlinks, `..`, relative to the working directory) equals or is inside `run_dir` resolved; and if `summary.json` and `run_manifest.json` disagree on `eps`, `eps_dec`, `n_resamples`, `seed` / `bootstrap_seed` or `leak_threshold`, or either file does not record one of them (absent or `null`; never `KeyError` or `TypeError`; by analogy with lead decision 2, confirmed on Q1 and Q2). The containment check comes first: `ValueError` also for an existing `out` with `overwrite=False`, never `FileExistsError` (Q3). Only the top-level settings are compared, not the `constants` snapshot. |
 | | `main` | `(argv) -> int`. `--run`, `--manifest`, `--out` (all required), `--overwrite`. Returns 0. |
 
 #### eval.groups (`tests/test_eval_groups.py`)
@@ -530,13 +533,13 @@ These tests read the build outputs without changing them, and import nothing fro
 | GRP-02 (×3) | for those ids the first-`_` split gives another key | 0004 §3 | active |
 | GRP-03 | TVSpeech `group_key` / `group_keys`: one video shares a key | 0004 §3 | active |
 | GRP-04 | FLEURS `group_key` is `fleurs_sentence_id`; the clip id is not used | 0004 §3 | active |
-| GRP-12 (×10) | an id off `^(.+)_(\d+)_(\d+)$` raises `ValueError` in `tvspeech_video_id` and `group_key` (`t_card`, `vid_12`, `vid_12_x`, `vid_x_12`, `vid_-1_2`, `vid_1_2_`, `_1_2`, `vid_1.5_2`, `vid`, `""`) | 0004 §5.2 | active (new) |
+| GRP-12 (×19) | an id off `^(.+)_([0-9]+)_([0-9]+)$` raises `ValueError` in `tvspeech_video_id` and `group_key` (`t_card`, `vid_12`, `vid_12_x`, `vid_x_12`, `vid_-1_2`, `vid_1_2_`, `_1_2`, `vid_1.5_2`, `vid`, `""`). Plus 9 ids whose offsets use non-ASCII decimal digits: Thai in both, the first or the last offset (`vid_๑๒_๓`, `vid_12_๓`, `vid_๑๒_3`), a real-style video id with Thai offsets (`_uoazRjhG_I_๑๐๐_๒๐๐`), Arabic-Indic, extended Arabic-Indic, Devanagari, fullwidth and mathematical bold digits | 0004 §5.2; lead decision N3 | active (9 cases new in the hardening round; they fail on 5c6ea1c, where `\d` matches any Unicode digit) |
 | GRP-05 (×2) | a FLEURS clip with no sentence id (`None`, `""`) raises `ValueError` | 0004 §3 rule (a), §5.2 | active |
 | GRP-06 | `grouping_key`: the two rule strings, and `None` for `tts_kanya` | 0004 §3, §5.2 | active |
 | GRP-07 | `group_key` refuses a dataset with no grouping | 0004 §5.2 | active |
 | GRP-08 | the `Clip` field set is unchanged (no manifest field added) | rule (a) | active (passes now; a guard) |
 | GRP-09 | keys come from a manifest written and read with today's fields; other fields don't matter | rule (a) | active |
-| GRP-10 | (`data`) real TVSpeech manifest: 570 ids match the pattern, keys are the 11-character video id, 18 videos, 4 underscored ids over 23 clips, and the first-`_` split gives wrong keys for exactly those 23. On this manifest the wrong keys happen to give the same partition. | 0004 §3 | active |
+| GRP-10 | (`data`) real TVSpeech manifest: 570 ids match the pattern (the test's own oracle is now `[0-9]`, so the real ids are checked to be ASCII; lead decision N3), keys are the 11-character video id, 18 videos, 4 underscored ids over 23 clips, and the first-`_` split gives wrong keys for exactly those 23. On this manifest the wrong keys happen to give the same partition. | 0004 §3 | active |
 | GRP-11 | (`data`) real FLEURS manifest: 495 groups, sizes 464×3, 24×2, 7×1, no id in both dev and test | 0004 §3 | active |
 
 #### Cluster bootstrap (`tests/test_eval_cluster_bootstrap.py`)
@@ -616,6 +619,20 @@ Lead decisions 1, 2 and 4 of 2026-11-26 on the deviations declared by the 0004 d
 | RGRP-21 (×2) | a TVSpeech id off the pattern, last in the manifest and not selected (`clip_ids=[good id]`, `limit=1`): the run raises `ValueError` before `load_model_a` is called and creates no run folder | lead decision 4; §5.2 | active (new) |
 | RGRP-22 | the same for a FLEURS clip without a sentence id, not selected; a control run of the same selection on a complete manifest succeeds (1 group) | lead decision 4; §5.2 | active (new) |
 | RGRP-23 | control for RGRP-21: the same selection on a clean TVSpeech manifest runs, records the rule and has 1 group | lead decision 4 | active (new) |
+
+#### Hardening before FLEURS (`tests/test_eval_resummarize_hardening.py`, fake model)
+The Phase B report `docs/quality/reports/2026-11-26-evaluation-analyst-group-ci-build.md` raised non-blocking notes N1–N3. research-lead decided them on 2026-11-26, and answered qa's follow-up questions Q1–Q3 the same day, and the user chose "Fix before FLEURS". On 5c6ea1c every item below fails only because the fix is missing, except the controls RGRP-25 and the guard RGRP-26. With a scratch reference fix loaded as a pytest plugin (session scratchpad, `refimpl_n1n3.py`; not on any branch), all 665 items pass or skip (646 passed, 19 model skips), including RGRP-14 on the real run folder. Three scratch mutants of the N1 check were each caught: a string-prefix check (RGRP-25 ×2 fail), `os.path.abspath` without symlink resolution (2 symlink cases of RGRP-24 fail), and an unresolved path check (4 cases of RGRP-24 fail).
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RGRP-24 (×10) | `out` equal to or inside `run_dir`, after resolving symlinks and relative parts, raises `ValueError`: a new file in the run folder; a file in a new subfolder; `summary.json` and `scores.jsonl` with `overwrite=True`; `run_dir` itself with `overwrite=True`; `other/../out_tv/…`; a relative `out` with the working directory in the run folder; relative `run_dir` and `out`; `out` through a symlink to the run folder; `run_dir` given through a symlink. Afterwards the run folder and the whole test folder are byte-identical (no `out`, no `out.tmp`, no new folder) | lead decision N1; 0004 consequences, step 4 | active (new; fails now) |
+| RGRP-25 (×2) | control: `out_tv-resum/resum.json` and `out_tv2.json`, siblings whose names start with the run folder's name, are allowed and written; the run folder is unchanged | lead decision N1 | active (new; passes now, a guard against a string-prefix check) |
+| RGRP-26 | guard: a fake run writes `eps`, `eps_dec`, `n_resamples`, `seed` to summary.json and `eps`, `eps_dec`, `n_resamples`, `bootstrap_seed`, `leak_threshold` to run_manifest.json (plus `leak_threshold` in summary.json), with equal non-null values | lead decision N2 | active (new; passes now) |
+| RGRP-27 (×10) | each of the five settings changed in one file only, run_manifest.json or summary.json: `ValueError`; no `out`, no `out.tmp`, nothing else written | lead decision N2 | active (new; fails now) |
+| RGRP-28 (×10) | each of the five settings absent from run_manifest.json, or `null` there: `ValueError`; nothing written. consistent with deviation 2 (RGRP-20); confirmed by research-lead (Q1) | lead decision N2 (missing value); Q1 | active (new; fails now) |
+| RGRP-29 | a TVSpeech manifest holding `vidThai0006_๑๐๐_๒๐๐` stops the run with `ValueError` before `load_model_a` and writes no run folder (as RGRP-16) | lead decision N3; §5.2 | active (new; fails now) |
+| RGRP-30 (×2) | the containment check comes first: `out` equal to `run_dir`, or the existing `summary.json` in it, with `overwrite=False`, raises `ValueError` (not `FileExistsError`); the test folder is byte-identical afterwards | lead decision N1; Q3 | active (new; fails now with `FileExistsError`) |
+| RGRP-31 (×10) | each of eps, eps_dec, n_resamples, seed and leak_threshold absent from summary.json, or `null` there: `ValueError`, never `KeyError` or `TypeError`; no `out`, no `out.tmp`, nothing written (mirrors RGRP-28) | lead decision N2; Q2 | active (new; fails now: `KeyError` / `TypeError`, or no error for leak_threshold) |
 
 `test_eval_run.py` fixture change (§5.2): the fake TVSpeech ids now follow the real pattern. `t_card`, `t_dig_year`, `t_approx`, `t_arabic` and `t_dig_wrong` became `T_CARD = vidCard0001_100_200`, `T_DIG_YEAR = vidYear0002_300_400`, `T_APPROX = vidAppr0003_500_600`, `T_ARABIC = vidArab0004_700_800` and `T_DIG_WRONG = vidWron0005_900_1000`. They still avoid "err" and "leak", which steer the fake. RUND-07 names the new constants; no assertion changed meaning.
 
