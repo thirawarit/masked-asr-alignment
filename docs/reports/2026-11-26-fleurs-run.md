@@ -1,6 +1,6 @@
 # FLEURS full run, 2026-11-26 (Draft)
 
-- Status: **Draft** (v1, 2026-11-26), for qa and Gate 4. Nothing here has been reviewed.
+- Status: **Draft** (v2, 2026-11-26), for qa and Gate 4. v2 is fix round 1 after qa Phase B (`docs/quality/reports/2026-11-26-evaluation-analyst-fleurs-run.md`, fail on B1, wording only). It changes wording, labels and printed hashes only; **no number changed**.
 - Author: evaluation-analyst
 - Scope: Stage 5 step 2.
   - A TVSpeech gate run at the current commit (§5). It reproduces the recorded TVSpeech run bit for bit.
@@ -19,7 +19,7 @@
 | Run commit (both runs) | `10b351abee7eee3e0fc2e2276fe7f3284a9bca56` (`git_dirty: false` in both), the base of branch `evaluation-analyst/fleurs-run`; no commit was made on the branch before both runs finished |
 | FLEURS run files (git-ignored) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261126-fleurs-full-10b351a/`; sha256: `scores.jsonl` `6527f21b…f989`, `summary.json` `d8fd5155…bce3`, `run_manifest.json` `a75c4b9d…6e5a`, `exclusions.jsonl` `30a5637e…3103` |
 | TVSpeech gate run files (git-ignored) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261126-tvspeech-full-10b351a/`; sha256: `scores.jsonl` `28412ff1…175b` (equal to the recorded run), `summary.json` `9376c610…bce6`, `run_manifest.json` `6197ad70…6116`, `exclusions.jsonl` `724c5e56…ec82` (equal to the recorded run) |
-| Recorded TVSpeech run (compared, not changed) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261125-tvspeech-full-b69f3be/` at commit b69f3be. Its four files have the same sha256 before and after this work. |
+| Recorded TVSpeech run (compared, not changed) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261125-tvspeech-full-b69f3be/` at commit b69f3be. Its four files have the same sha256 before and after this work: `scores.jsonl` `28412ff1…175b`, `summary.json` `c3e3f986…61be`, `run_manifest.json` `d05d0a2a…8bcd`, `exclusions.jsonl` `724c5e56…ec82`. |
 | Derived results (git-ignored) | FLEURS: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/20261126-fleurs-full-10b351a/`: `analysis.json` (sha256 `1b805e74…b4e7`) from `analyze_fleurs.py` (`8063a801…9e96`); `extra.json` (`16b2208c…15a0`) from `extra_fleurs.py` (`a59293b4…25b0`); `fleurs-run.log`. TVSpeech: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/20261126-tvspeech-full-10b351a/`: `compare_vs_b69f3be.json` (`a0b60d9a…5715`) from `compare_runs.py` (`648a9e63…96e7`); `analysis.json` (`b2706af8…69ee`); `tvspeech-run.log`. All scripts are read-only on the run folders. |
 | Manifests | FLEURS `data/interim/manifests/fleurs_th_th.jsonl`, sha256 `bd40b83712c927cd43f3b3e80111e5af0047f8967c68c482abd6d514a4c4b9d3` (as recorded in `run_manifest.json`); TVSpeech `data/interim/manifests/tvspeech.jsonl`, sha256 `49fedfd8ee26e21f81feb51e5d84279c472b374019e41ff81204eceefa2228cd` (unchanged since the recorded run) |
 
@@ -142,7 +142,17 @@ Mean differences are each computed over their own scorer's spans (0002 cl. 8). P
 
 Where both CIs are defined, the group CI is wider than the clip CI at both ends, with one exception: the lower end of the date mean ΔDEC (11.64 against 11.26). No defined CI includes 0, so every defined mean favours cardinal for both scorers.
 
-`[INTERPRETATION]` Grouping by sentence widens the CIs only a little: 84 groups against 248 clips overall. Most sentences have three recordings, and these mostly agree (§6.1 H: 107 of 119 span groups). The clip CI therefore overstates the precision only moderately. That holds only for the dependence the sentence id captures (§8).
+**How much the group CI widens** (width of the group CI over the width of the clip CI, minus 1):
+
+| Statistic | Overall | Plain | Date |
+|---|---|---|---|
+| Win rate | +19 % | +45 % | +13 % |
+| Mean Δ | +47 % | +58 % | +36 % |
+| Mean ΔDEC | +44 % | +57 % | −6.5 % (narrower) |
+
+For the means, the sentence-level CIs are about 36–58 % wider than the clip CIs (overall mean Δ +47 %, mean ΔDEC +44 %). The one exception is the date mean ΔDEC, which is 6.5 % narrower. The overall analysis rests on 84 sentence groups against 248 clips.
+
+`[INTERPRETATION]` Most sentences have three recordings, and their winners mostly agree (§6.1 H: 107 of 119 span groups). That agreement is what makes the clip CI overstate precision: near-copies of one sentence count as separate observations. The win-rate CIs widen less, mainly because the rates are close to 1. Even the group CI covers only the dependence that the sentence id captures (§8).
 
 Separately reported `latin_adjacent` spans: n = 23, cardinal win rate 0.565 (time 0.833 of 6; date 0.600 of 5; plain 0.417 of 12). In plain, 9 of the 12 are "802.11" in an IEEE standard name, read next to Latin letters.
 
@@ -180,7 +190,7 @@ The CTC-alone date rate is low because CTC picks digit on 35 of the 57 decoder-d
 `[INTERPRETATION]`
 - On FLEURS the silent prior leans cardinal on dates (77 %). On TVSpeech dates it leaned digit (29 % cardinal; TVSpeech report §5).
 - So on FLEURS dates, the decoder's cardinal winners agree with its prior, and FLEURS alone cannot separate the audio from the prior.
-- The 11 decoder-decided digit winners point the other way: 9 of them win against a prior that leans cardinal (§6.1 G). For those spans, the audio, not the prior, decided.
+- The 11 decoder-decided digit winners point the other way: 9 of them win against a prior that leans cardinal (§6.1 G). For those spans, the audio-conditioned score overrode the silent-input prior. The margins are small, though: 10 of the 11 are under 3.5 nats, so a modest change in the score could reverse them.
 - Subtracting the prior changes only 6 of 195 decoder-decided spans, and moves the rate by under 5 points in every format.
 - The TVSpeech prior check (§5) passed, but its decoder accuracies are upper bounds (0004 §4). So the check does not show that the decoder's prior is harmless on FLEURS.
 
@@ -242,7 +252,12 @@ Every disagreement is listed. FLEURS has no labels, so no row says which reading
 |---|---|---|---|---|---|---|---|
 | test/14078229348975221602.wav | s0 | time | test/1854 | 12.00 นาฬิกา | digit (−0.764) | cardinal | cardinal (+0.386) |
 
-`[INTERPRETATION]` On this span, the secondary variant สิบสองจุดศูนย์ศูนย์นาฬิกา ("twelve point zero zero o'clock") has a decoder span CE of 2.00. That is far below both main readings (digit 10.22, cardinal 10.98; §7). The speaker probably used this mixed reading, which neither main candidate is. The two other recordings of sentence 1854 come out cardinal.
+On this span the decoder prefers the secondary variant สิบสองจุดศูนย์ศูนย์นาฬิกา ("twelve point zero zero o'clock") to both main readings, on all three decoder measures:
+- summed span CE: 2.00 against cardinal 10.98 and digit 10.22;
+- mean per token: 0.074 against 0.915 and 0.365;
+- sentence CE: 14.82 against 22.85 and 23.55.
+
+CTC prefers the main cardinal: the variant's span score is 0.117 nats/frame lower, and its CTC sentence loss is 73.47 against 57.10. The two other recordings of sentence 1854 come out cardinal. `[INTERPRETATION]` The scorers disagree on whether a reading outside the main pair fits better. Only listening can tell which reading was spoken (§7).
 
 **B. CTC vs decoder on clean spans (0).** None.
 
@@ -349,15 +364,17 @@ In all 13, both sentence losses agree with the span winner, except the time span
 
 ## 7. Secondary variant table (PLAN-08; 0001 §4)
 
-The variant scores **are recorded** in `scores.jsonl`: one record per variant, with every raw value, scored on the main pair's window W (0002 cl. 5). This table is built from them, read-only, and is kept **out of the main win rate**. 0001 §4 and the catalog give no format for it (PLAN-08), so the comparison rules below are mine `[ASSUMPTION]`:
-- Each variant is compared with the main **cardinal** reading of its span, because every generated variant is a form of the cardinal reading.
+The variant scores **are recorded** in `scores.jsonl`: one record per variant, with every raw value, scored on the main pair's window W (0002 cl. 5). This table is built from them, read-only, and is kept **out of the main win rate**. 0001 §4 and the catalog give no format for it (PLAN-08), so the comparison rules below are mine `[ASSUMPTION]`. They stay open for the user at Gate 4:
+- Each cardinal-family variant (`cardinal_mong`, `cardinal_nalika`, `cardinal_jud`, `cardinal_o`, `cardinal_nueng`) is compared with the main **cardinal** reading of its span. Every variant in these two runs is cardinal-family.
+- The digit-family variant `digit_o` (phone, 0 read โอ) would be compared with the main **digit** reading `[ASSUMPTION]`. No such record exists yet.
 - "Beats" uses the span's deciding scorer and the same tie rule as the main comparison:
-  - CTC: variant span score minus cardinal span score > ε;
-  - decoder: cardinal CE minus variant CE > ε_dec, using the sentence CE for `bpe_cross` spans (0002 change 4).
+  - CTC: variant span score minus main span score > ε;
+  - decoder: main CE minus variant CE > ε_dec. The sentence CE is used for `bpe_cross` spans (0002 change 4).
+- A token crossing the span edge in **either** the variant or the main reading it is compared with sends that comparison to the sentence CE `[ASSUMPTION]`. This extends 0002 cl. 16 to variants. No case occurs today: in all 38 variant records, no variant crosses on a span whose main pair does not.
 - "Best of three" means the variant beats both main readings under the deciding scorer.
 - There are no CIs: the counts are too small, and the spec asks for none.
 
-| Dataset | Format / variant | Example (variant vs main cardinal) | Spans (clips) | Deciding scorer | Variant beats the main cardinal (ties) | Best of three | CTC: variant − cardinal span score, mean (median), nats/frame | Decoder: cardinal − variant CE, mean (median), nats |
+| Dataset | Format / variant | Example (variant vs main cardinal) | Spans (clips) | Deciding scorer | Variant beats the main cardinal (ties) | Best of three | CTC: variant − cardinal span score, mean (median), nats/frame | Decoder: cardinal − variant CE, mean (median), nats (summed span CE, or the sentence CE on `bpe_cross` spans: 9 of the 12 FLEURS main time spans) |
 |---|---|---|---|---|---|---|---|---|
 | FLEURS | time / `cardinal_mong` (โมง for นาฬิกา), main spans | ยี่สิบสองโมง vs ยี่สิบสองนาฬิกา | 12 (9) | decoder 12 | 0 (1 tie) | 0 | −1.056 (−0.892) | −8.90 (−9.51) |
 | FLEURS | time / `cardinal_jud` (hour จุด minute digits), main spans | สิบสองจุดศูนย์ศูนย์นาฬิกา vs สิบสองนาฬิกา | 12 (9) | decoder 12 | **1** (0) | **1** | −2.585 (−1.991) | −30.84 (−30.19) |
@@ -365,14 +382,29 @@ The variant scores **are recorded** in `scores.jsonl`: one record per variant, w
 | FLEURS | time / `cardinal_jud`, `latin_adjacent` spans | หกจุดสามศูนย์ vs หกนาฬิกาสามสิบนาที | 6 (3) | decoder 6 | 1 (0) | 1 | −0.607 (−0.535) | −13.12 (−17.79) |
 | TVSpeech | time / `cardinal_nalika` (นาฬิกา for the transcribed โมง), main spans | สิบเอ็ดนาฬิกา vs สิบเอ็ดโมง (the transcript) | 2 (2) | decoder 1, CTC 1 | 0 (0) | 0 | −2.802 (−2.802) | −9.53 (−9.53) |
 
-Rows with a variant win or tie:
-- FLEURS `cardinal_jud`, main: test/14078229348975221602.wav s0 (12.00 นาฬิกา). Decoder CE: variant 2.00, cardinal 10.98, digit 10.22. This is the span-vs-sentence disagreement in §6.1 A.
-- FLEURS `cardinal_mong`, main: the same span is a decoder tie with the cardinal (CE 11.01 vs 10.98).
-- FLEURS `cardinal_jud`, `latin_adjacent`: test/12537282641170654080.wav s0 (06.30). Decoder CE: variant 0.55, cardinal 12.16, digit 9.57.
-- FLEURS `cardinal_mong`, `latin_adjacent`: test/2139244420629869820.wav s0 (06.30). Decoder CE: variant 1.09, cardinal 6.64, digit 26.73.
+Rows with a variant win or tie, with every measure. Values are variant / main cardinal (main digit). Lower is better for the three decoder measures and the CTC sentence loss; higher is better for the CTC span score. None of these spans is `bpe_cross`, so the deciding measure is the summed span CE.
+
+| Span | Variant | In the main rate | Decoder span CE (deciding) | Decoder mean per token | Decoder sentence CE | CTC span score (nats/frame) | CTC sentence loss |
+|---|---|---|---|---|---|---|---|
+| test/14078229348975221602.wav s0, 12.00 นาฬิกา | `cardinal_jud` | yes | 2.00 / 10.98 (10.22): prefers the variant | 0.074 / 0.915 (0.365): prefers the variant | 14.82 / 22.85 (23.55): prefers the variant | −0.361 / −0.244 (−0.630): **prefers the cardinal** | 73.47 / 57.10 (115.57): **prefers the cardinal** |
+| same span | `cardinal_mong` | yes | 11.01 / 10.98: decoder tie (\|diff\| 0.03 < ε_dec) | 1.376 / 0.915: prefers the cardinal | 27.90 / 22.85: prefers the cardinal | −0.764 / −0.244: prefers the cardinal | 137.64 / 57.10: prefers the cardinal |
+| test/12537282641170654080.wav s0, 06.30 | `cardinal_jud` | no (`latin_adjacent`) | 0.55 / 12.16 (9.57): prefers the variant | 0.042 / 0.676 (0.503): prefers the variant | 37.74 / 36.77 (44.32): **prefers the cardinal** | −0.834 / −0.652 (−1.142): **prefers the cardinal** | 289.38 / 346.18 (353.81): prefers the variant |
+| test/2139244420629869820.wav s0, 06.30 | `cardinal_mong` | no (`latin_adjacent`) | 1.09 / 6.64 (26.73): prefers the variant | 0.078 / 0.369 (1.407): prefers the variant | 55.97 / 61.40 (81.18): prefers the variant | −0.182 / −0.416 (−0.855): prefers the variant | 250.08 / 282.34 (394.03): prefers the variant |
+
 - TVSpeech: none. In both spans the transcribed โมง reading beats นาฬิกา under both scorers, as the TVSpeech report §3 also showed.
 
-`[INTERPRETATION]` On most FLEURS clock times, the generated main cardinal (… นาฬิกา … นาที) scores better than both variants under both scorers. In 3 of the 18 time spans that have variants (1 main, 2 `latin_adjacent`), however, a variant fits far better than either main reading. For those spans, the main digit/cardinal pair does not contain the reading the speaker used. They count in the main win rate anyway: there, 12.00 นาฬิกา is a digit win, and the 06.30 spans are out of the main rate.
+On most FLEURS clock times, the generated main cardinal (… นาฬิกา … นาที) scores better than both variants under both scorers.
+
+**On 1 main span, the deciding scorer (the decoder, summed span CE) prefers a variant to both main readings.** This is test/14078229348975221602.wav s0 (12.00 นาฬิกา) with `cardinal_jud`:
+- The decoder prefers the variant on all three of its measures, including the deciding summed span CE (2.00 against 10.98 and 10.22).
+- CTC prefers the main cardinal, on both its span score and its sentence loss.
+- So the measures disagree, and this span counts in the main win rate as a digit win (ΔDEC −0.764, §6.1 A).
+- FLEURS has no labels (0001 §2), so these scores do not show which reading was spoken. Only listening can tell.
+
+**Outside the main rate** (`latin_adjacent`, 0001 §3.7), the summed decoder span CE also prefers a variant on 2 spans, both 06.30:
+- test/2139244420629869820.wav s0 (`cardinal_mong`): every measure, decoder and CTC, prefers the variant.
+- test/12537282641170654080.wav s0 (`cardinal_jud`): the decoder's span CE and mean per token, and the CTC sentence loss, prefer the variant. The decoder sentence CE and the CTC span score prefer the main cardinal.
+- Their Latin neighbour is removed from the alignment target (0002 cl. 3). That is why such spans are kept out of the main rate, so they do not support the main-rate claim above.
 
 **What the table cannot show, and what would be needed:**
 - **ศูนย์/โอ (`digit_o`, `cardinal_o`)** is generated only for phone spans (0003, "Readings"). Neither dataset has a phone span, so no record exists. That needs phone data (0003 decision 7, Gate 4).
@@ -387,10 +419,14 @@ Rows with a variant win or tie:
 - **Was the model trained on FLEURS? Not stated** (`docs/research/asr-models.md` §7.3 point 6). The Typhoon paper's training mixture (Table 2) does not list FLEURS. Whether the medium model's own mix includes FLEURS is not stated anywhere. The sibling `typhoon-whisper-large-v3` lists "Google Fleurs (Thai)" as an evaluation set. If FLEURS audio or transcripts were seen in training, the decoder's preferences here could reflect memorized transcripts. That is not testable from these runs.
 - **Sentence-id grouping does not cover shared speakers or articles** (0004 §3(c)).
   - The group CI resamples `fleurs_sentence_id`, so it accounts for repeated readings of the same sentence.
-  - FLEURS publishes no speaker id, and `gender` is FEMALE for every kept clip (0004 §3). The same speaker may read many sentences, and sentences from the same FLoRes article share topics and number styles (for example 802.11 in sentences 1811 and 1850).
+  - FLEURS publishes no speaker id, and `gender` is FEMALE for every kept clip (0004 §3). The same speaker may read many sentences, and sentences from the same FLoRes article may share topics and number styles. For example, sentences 1811 and 1850 both contain 802.11, so they may come from the same article `[ASSUMPTION]`; this was not checked (0004 §3(c)).
   - Neither dependence is covered, so the group CIs are still too narrow by an unknown amount.
 - **The decoder's prior is not separable from the audio on FLEURS** (§4). On dates the silent prior leans cardinal, the same way as most winners. The TVSpeech prior check passed, but it rests on upper-bound accuracies, so it does not rule out a prior effect here.
-- **The main pair does not always contain the spoken reading** (§7). For 1 main time span and 2 `latin_adjacent` time spans, a variant fits far better than either main reading. Such spans still count in the main win rate under 0001 §4.
+- **On 1 main span, the deciding scorer prefers a reading outside the main pair** (§7): test/14078229348975221602.wav s0, 12.00 นาฬิกา, `cardinal_jud`.
+  - The measure that prefers it is the decoder: summed span CE, mean per token and sentence CE all prefer the variant. CTC prefers the main cardinal on both its span score and its sentence loss.
+  - The span still counts in the main win rate, as a digit win (0001 §4 keeps variants out of the main rate).
+  - FLEURS has no labels, so only listening can tell which reading was spoken.
+  - Separately, outside the main rate, the decoder span CE also prefers a variant on 2 `latin_adjacent` 06.30 spans (0001 §3.7). Not all measures agree on one of them.
 - **Thin coverage.** Phone: no data. Price: 6 spans from 2 sentences. Time: 15 main spans from 4 sentences. None of these has a group CI, and price and time have no CTC-decided span, so no mean Δ. 13 digit wins carry the whole digit side of the main rate.
 - **Many decoder-decided spans.** 195 of 352 main spans (55 %) are decoder-decided, including every price and time span. The leak posterior does not split into two groups here either (§2), so the 0.5 threshold mostly sets how many spans the decoder decides (as on TVSpeech, 0004 Evidence). It was fixed before this run and not tuned.
 - **Peak MPS memory was not measured.** Only CPU-side maximum RSS was recorded (FLEURS 0.81 GB, TVSpeech 1.66 GB).
