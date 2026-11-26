@@ -162,7 +162,7 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 702 items in 30 files.
+Counts are collected items, with each parametrized case counted. Total: 703 items in 30 files.
 - 261 before 0002.
 - 334 after round 1.
 - 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
@@ -178,7 +178,8 @@ Counts are collected items, with each parametrized case counted. Total: 702 item
 - 653 after the first pass of the hardening round before FLEURS (lead decisions on qa notes N1–N3, 2026-11-26): GRP-12 +9 (non-ASCII digit ids), RGRP-24 ×10, RGRP-25 ×2, RGRP-26, RGRP-27 ×10, RGRP-28 ×10, RGRP-29. On 5c6ea1c (model off): 594 passed, 40 failed, 19 skipped. The 40 failures are exactly the new items that need the fix (GRP-12 ×9, RGRP-24 ×10, RGRP-27 ×10, RGRP-28 ×10, RGRP-29); RGRP-25 ×2 (controls) and RGRP-26 (a guard) pass now and must keep passing. RGRP-14 still passes on the real run folder.
 - 665 after the lead's answers to the hardening questions Q1–Q3 (2026-11-26): RGRP-30 ×2 (Q3: the containment check comes before the existence check) and RGRP-31 ×10 (Q2: a setting missing from summary.json). Q1 confirmed RGRP-28 as written. On 5c6ea1c (model off): 594 passed, 52 failed, 19 skipped. The 52 failures are the 40 above plus RGRP-30 ×2 (`FileExistsError` instead of `ValueError`) and RGRP-31 ×10 (`KeyError` for an absent eps, eps_dec, n_resamples or seed; `TypeError` for a null one; no error for leak_threshold, absent or null).
 - 678 after the Phase B review of the N1–N3 fix (dccb66e): RGRP-32 ×4, RGRP-33 ×2, RGRP-34 ×7 (`tests/test_eval_resummarize_paths.py`). On a merged extract of dccb66e and these tests (model off): 651 passed, 7 failed, 20 skipped (the extra skip is RUND-09, not a git checkout; a real merge gives 652 / 7 / 19); model on: 670 passed, 7 failed, 1 skipped. The 7 failures are RGRP-34 (blocking finding B1 of `docs/quality/reports/2026-11-26-evaluation-analyst-n1-n3-fix.md`); RGRP-32 and RGRP-33 pin behaviour that is safe today and must stay safe.
-- 702 now: +24 for the lead's answers to the Phase B questions (2026-11-26: B1 blocking; PLAN-19 and PLAN-20 decided, in this round). RGRP-33 grows from 2 to 4 ancestors, and RGRP-32 and RGRP-33 now require `ValueError` before any computation with nothing written anywhere (stricter, not looser: they used to accept `ValueError` or `OSError`, and RGRP-33 pinned only the runs area). New: RGRP-35 ×8 (PLAN-19), RGRP-36 ×12 and RGRP-37 ×2 (PLAN-20). PLAN-19 and PLAN-20 move from the planned list to these items. Counts with model off: on the base be1e70d, 594 passed, 89 failed, 19 skipped (the 52 hardening items plus all 37 in `test_eval_resummarize_paths.py`). On a merged extract of dccb66e and these tests, 645 passed, 37 failed, 20 skipped (all 37 path items fail; the extra skip is RUND-09). With a scratch reference fix (`refimpl_round1.py`), 682 passed, 20 skipped.
+- 702 after the lead's answers to the Phase B questions (2026-11-26: B1 blocking; PLAN-19 and PLAN-20 decided, in this round). RGRP-33 grows from 2 to 4 ancestors, and RGRP-32 and RGRP-33 now require `ValueError` before any computation with nothing written anywhere (stricter, not looser: they used to accept `ValueError` or `OSError`, and RGRP-33 pinned only the runs area). New: RGRP-35 ×8 (PLAN-19), RGRP-36 ×12 and RGRP-37 ×2 (PLAN-20). PLAN-19 and PLAN-20 move from the planned list to these items. Counts with model off: on the base be1e70d, 594 passed, 89 failed, 19 skipped (the 52 hardening items plus all 37 in `test_eval_resummarize_paths.py`). On a merged extract of dccb66e and these tests, 645 passed, 37 failed, 20 skipped (all 37 path items fail; the extra skip is RUND-09). With a scratch reference fix (`refimpl_round1.py`), 682 passed, 20 skipped. On the merged extract of 1a7ea14 (fix round 1) and these tests: 682 passed, 20 skipped (model off); 701 passed, 1 skipped (model on).
+- 703 now: +1, CON-10 (was PLAN-01: the fixed ε, ε_dec and leak threshold of 0004 decisions 1 and 2). It passes on be1e70d and on 1a7ea14.
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -207,7 +208,7 @@ Counts are collected items, with each parametrized case counted. Total: 702 item
 | `test_eval_resummarize_hardening.py` | eval.resummarize, eval.run (lead decisions on qa notes N1–N3 and questions Q1–Q3) | 46 | new (RGRP-24 … 31, hardening round) |
 | `test_eval_resummarize_paths.py` | eval.resummarize, `out` paths outside run_dir that are its ancestors or pass through it (0004 consequences, step 4) | 37 | new (RGRP-32 … 37, Phase B of the N1–N3 fix and the lead's answers on B1, PLAN-19, PLAN-20) |
 | `test_data_fixtures.py` | data.fixtures, data.manifest | 17 (2 `synthetic`) | new (FIX-01 … 12, MAN-W1/2, DATA-12) |
-| `test_constants.py` | constants | 9 | +2; +1 CON-09 |
+| `test_constants.py` | constants | 10 | +2; +1 CON-09; +1 CON-10 (was PLAN-01) |
 | `test_data_loading.py` | data.* | 13 (2 `data`) | — |
 | `test_data_manifests.py` | built data vs raw sources | 11 (all `data`) | new (PLAN-13) |
 | `test_project_limits.py` | all of src/ (static) | 22 | +1 LIM-07 |
@@ -503,7 +504,8 @@ These tests read the build outputs without changing them, and import nothing fro
   - CON-07 `EPS_DEC` is a positive float;
   - CON-08 `PRIOR_GAP_POINTS` is 10;
   - CON-06 also checks the default of `prior_check`;
-  - CON-09 `BOOTSTRAP_SEED` is 20261121 (lead answer 1).
+  - CON-09 `BOOTSTRAP_SEED` is 20261121 (lead answer 1);
+  - CON-10 (was PLAN-01; active since 2026-11-26) `EPS == 0.02` (nats per frame), `EPS_DEC == 0.5` (nats per span) and `LEAK_THRESHOLD == 0.5`, all floats, exact values (0004 decision 2, "Fix as is (Recommended)": fixed and not changed after any FLEURS run; 0004 decision 1, "Keep 0.5 (Recommended)"). CON-03, CON-04 and CON-07 stay as they are; CON-10 is the stricter check on top of them. Passes on be1e70d and 1a7ea14.
 
 ### 0004: group-level CI (decision 3, §3, §5)
 **Interface, built on `evaluation-analyst/group-ci-build` @ 707feb9 (Phase B, 2026-11-26).** The names were qa's proposal for evaluation-analyst. The rules come from 0004 §5 (the user's answer to Q1 and the lead's decisions on Q2–Q5, 2026-11-26). Three declared deviations were accepted by research-lead and are now part of the contract (RGRP-19 … 23):
@@ -660,12 +662,12 @@ How these tests were checked: a scratch reference implementation lived outside t
 ### Planned (not written)
 | ID | What | Spec | Why planned |
 |---|---|---|---|
-| PLAN-01 | ε and ε_dec equal their calibrated values | §6, ch. 5 | The values are fixed on TTS + TVSpeech before FLEURS. Send me the numbers. |
 | PLAN-02 | the leak detector separates known spans (≤ 0.15 clean, ≥ 0.88 leaked; "20 นาที" is flagged) | §7, 0002 evidence | Needs the model and a labelled span list |
 | PLAN-08 | secondary variant table | §4 | Format not specified. The variant records are in `scores.jsonl`, but no table is built from them yet. |
 | PLAN-10 | run report: TVSpeech credit, licence version unknown, dropped ids, and the prior-check stop rule | §2, §8, ch. 6 | Report format not specified. The manifest part is RUN-04/RUND-08, and the stop rule is RUND-13 … 18. |
 
 Retired from the planned list:
+- PLAN-01 (ε and ε_dec equal their calibrated values): closed by 0004 decision 2 (ε = 0.02, ε_dec = 0.5, fixed) and decision 1 (leak threshold 0.5). Now CON-10.
 - PLAN-19 (an `out` that is an existing folder): decided by research-lead on 2026-11-26 (`ValueError` before any computation, whatever `overwrite`). Now RGRP-35, with RGRP-32 and RGRP-33 made stricter.
 - PLAN-20 (an existing `<out>.tmp`, including a planted symlink): decided by research-lead on 2026-11-26 (`ValueError` when `os.path.lexists`, before any computation; exclusive create). Now RGRP-36 and RGRP-37.
 - PLAN-17 (minimum number of groups): closed by 0004 §5.1, "Undefined below 10 (Recommended)". Now GCI-15 … 19, with GCI-03, 05, 06, 09 … 12 changed.
