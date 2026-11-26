@@ -1,10 +1,12 @@
 """Re-summarize a recorded run without re-aligning (0004 decision 3, consequences step 4; §5.2).
 
 Reads from `run_dir` only: `scores.jsonl`, `summary.json` (dataset, eps, eps_dec,
-n_resamples, seed) and `run_manifest.json` (the clip manifest's sha256), plus
-the clip manifest itself for the source-group keys (`eval.groups`). It loads no
-model, aligns nothing and changes nothing in `run_dir`. The one output is the
-JSON document written to `out`, which has no default.
+n_resamples, seed, leak_threshold, git_commit) and `run_manifest.json` (eps,
+eps_dec, n_resamples, bootstrap_seed and leak_threshold, to cross-check
+summary.json; the clip manifest's sha256), plus the clip manifest itself for
+the source-group keys (`eval.groups`). It loads no model, aligns nothing and
+changes nothing in `run_dir`. The one output is the JSON document written to
+`out`, which has no default.
 
 The manifest must be the one the run used: a manifest of another dataset, a
 manifest that lacks a scored clip, or a manifest whose sha256 differs from the
@@ -17,6 +19,16 @@ is refused with ValueError before any other check, so nothing is written; and
 a run whose summary.json and run_manifest.json do not both record eps,
 eps_dec, n_resamples, seed (`bootstrap_seed` there) and leak_threshold, non-null
 and equal, is refused with ValueError.
+
+Paths (qa B1, lead decisions PLAN-19, PLAN-20): `out` is resolved once, and
+every filesystem step (existence check, mkdir, tmp file, rename) uses the
+resolved path, so a written form through `run_dir` (`<run>/..`) never touches
+it. Before any computation, ValueError if the resolved `out` is an existing
+folder (whatever `overwrite` says) or if `<resolved out>.tmp` exists in any
+form, a dangling or live symlink included (`os.path.lexists`). The tmp file is
+then created exclusively (mode "x"). Side effect of resolving: if `out` is a
+symlink to a file outside the run folder, that target file is replaced, not
+the link.
 
 Document keys: `dataset, run_dir, grouping_key, eps, eps_dec, n_resamples, seed,
 n_results, summary` (the clip-level `metrics.summarize`, recomputed) and
@@ -32,6 +44,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 from pathlib import Path
 from typing import Sequence
 
@@ -64,11 +77,14 @@ def _json_default(obj):
     raise TypeError(f"not JSON serializable: {type(obj).__name__}")
 
 
-def _refuse_out_in_run_dir(run_dir: Path, out: Path) -> None:
-    """ValueError if `out` is `run_dir` or inside it, after resolving symlinks and `..` (qa N1).
+def _resolved_out(run_dir: Path, out: Path) -> Path:
+    """`out` resolved once (symlinks, `..`, the working directory); ValueError if it is `run_dir` or inside it (qa N1).
 
     Compares resolved path parts, not string prefixes, so a sibling such as
-    `<run>-resum/` or `<run>2.json` is allowed.
+    `<run>-resum/` or `<run>2.json` is allowed. The caller uses the returned
+    path for every filesystem step (existence check, mkdir, tmp file, rename),
+    so a written form that passes through `run_dir` (`<run>/..`,
+    `<run>/new/../..`) never touches it (qa B1, RGRP-34).
     """
     run_r = run_dir.resolve()
     out_r = out.resolve()
@@ -77,6 +93,28 @@ def _refuse_out_in_run_dir(run_dir: Path, out: Path) -> None:
             f"out {out} resolves to {out_r}, which is in the run folder {run_r}; "
             "a re-summary changes nothing in run_dir (0004 consequences, step 4)"
         )
+    return out_r
+
+
+def _tmp_path(out_r: Path) -> Path:
+    return out_r.with_name(out_r.name + ".tmp")
+
+
+def _write_atomic(out_r: Path, text: str) -> None:
+    """Write `text` to `<out_r>.tmp`, created exclusively (never through an existing entry), then rename onto `out_r`."""
+    out_r.parent.mkdir(parents=True, exist_ok=True)
+    tmp = _tmp_path(out_r)
+    # PLAN-20, second guard: mode "x" is O_CREAT | O_EXCL, so it fails on any existing entry
+    # and follows no symlink. Past this line the tmp file is ours, so removing it on failure
+    # is safe.
+    fh = open(tmp, "x", encoding="utf-8")
+    try:
+        with fh:
+            fh.write(text)
+        tmp.replace(out_r)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 # summary.json key -> run_manifest.json key (lead decision on qa note N2)
@@ -115,8 +153,11 @@ def resummarize(run_dir: Path, manifest: Path, out: Path, *, overwrite: bool = F
     """Recompute the clip summary and the group CIs of a recorded run; write them to `out`.
 
     Raises ValueError, before anything else and with nothing written, if `out`
-    resolved is `run_dir` resolved or inside it (qa N1). Then FileExistsError
-    if `out` exists and not `overwrite`. ValueError if summary.json and
+    resolved is `run_dir` resolved or inside it (qa N1). Then ValueError if the
+    resolved `out` is an existing folder (PLAN-19) or `<resolved out>.tmp`
+    exists in any form (PLAN-20), and FileExistsError if `out` exists and not
+    `overwrite`; all of these come before any computation, and every write
+    uses the resolved path (qa B1). ValueError if summary.json and
     run_manifest.json do not both record eps, eps_dec, n_resamples, seed
     (`bootstrap_seed`) and leak_threshold with equal values (qa N2), and for a
     manifest that is of another dataset, differs from the recorded one, or
@@ -128,9 +169,15 @@ def resummarize(run_dir: Path, manifest: Path, out: Path, *, overwrite: bool = F
     run_dir = Path(run_dir)
     manifest = Path(manifest)
     out = Path(out)
-    # N1: first, before any existence or overwrite check, so nothing is ever written there
-    _refuse_out_in_run_dir(run_dir, out)
-    if out.exists() and not overwrite:
+    # N1: first, before any existence or overwrite check, so nothing is ever written there.
+    # From here on only the resolved path is used on the filesystem (qa B1).
+    out_r = _resolved_out(run_dir, out)
+    if out_r.is_dir():  # PLAN-19: whatever `overwrite` says, before any computation
+        raise ValueError(f"out {out} resolves to {out_r}, an existing folder; give a file path")
+    tmp = _tmp_path(out_r)
+    if os.path.lexists(tmp):  # PLAN-20: an existing entry, a live or a dangling symlink
+        raise ValueError(f"{tmp} exists (file, folder or symlink); remove it first, it is never written through")
+    if out_r.exists() and not overwrite:
         raise FileExistsError(f"{out} exists; pass overwrite=True")
 
     run_summary = _read_json(run_dir / SUMMARY_FILENAME)
@@ -191,10 +238,7 @@ def resummarize(run_dir: Path, manifest: Path, out: Path, *, overwrite: bool = F
         "min_groups_for_ci": metrics.MIN_GROUPS_FOR_CI,
         "min_decoder_spans_for_ci": metrics.MIN_DECODER_SPANS_FOR_CI,
     }
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_name(out.name + ".tmp")
-    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2, default=_json_default) + "\n", encoding="utf-8")
-    tmp.replace(out)
+    _write_atomic(out_r, json.dumps(doc, ensure_ascii=False, indent=2, default=_json_default) + "\n")
     return doc
 
 
