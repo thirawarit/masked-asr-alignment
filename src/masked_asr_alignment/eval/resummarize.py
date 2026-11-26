@@ -11,6 +11,13 @@ manifest that lacks a scored clip, or a manifest whose sha256 differs from the
 run manifest's `data_manifests[dataset].sha256` is refused (ValueError). A
 rebuilt manifest means a new run, not a re-summary (0001 §9; 0004 §5.2).
 
+Hardening (lead decisions on qa notes N1, N2): an `out` equal to or inside
+`run_dir` (both resolved: symlinks, `..`, relative to the working directory)
+is refused with ValueError before any other check, so nothing is written; and
+a run whose summary.json and run_manifest.json do not both record eps,
+eps_dec, n_resamples, seed (`bootstrap_seed` there) and leak_threshold, non-null
+and equal, is refused with ValueError.
+
 Document keys: `dataset, run_dir, grouping_key, eps, eps_dec, n_resamples, seed,
 n_results, summary` (the clip-level `metrics.summarize`, recomputed) and
 `group_ci` (`metrics.group_cis`; None for a dataset without a key), plus
@@ -57,12 +64,63 @@ def _json_default(obj):
     raise TypeError(f"not JSON serializable: {type(obj).__name__}")
 
 
+def _refuse_out_in_run_dir(run_dir: Path, out: Path) -> None:
+    """ValueError if `out` is `run_dir` or inside it, after resolving symlinks and `..` (qa N1).
+
+    Compares resolved path parts, not string prefixes, so a sibling such as
+    `<run>-resum/` or `<run>2.json` is allowed.
+    """
+    run_r = run_dir.resolve()
+    out_r = out.resolve()
+    if out_r == run_r or run_r in out_r.parents:
+        raise ValueError(
+            f"out {out} resolves to {out_r}, which is in the run folder {run_r}; "
+            "a re-summary changes nothing in run_dir (0004 consequences, step 4)"
+        )
+
+
+# summary.json key -> run_manifest.json key (lead decision on qa note N2)
+_SETTINGS = {
+    "eps": "eps",
+    "eps_dec": "eps_dec",
+    "n_resamples": "n_resamples",
+    "seed": "bootstrap_seed",
+    "leak_threshold": "leak_threshold",
+}
+
+
+def _checked_settings(run_dir: Path, run_summary: dict, run_manifest: dict) -> dict:
+    """The five run settings, after checking both files record them, non-null and equal (qa N2).
+
+    Only the top-level settings of run_manifest.json are compared, not its
+    `constants` snapshot (the code defaults). ValueError otherwise, never
+    KeyError or TypeError.
+    """
+    s_path, m_path = run_dir / SUMMARY_FILENAME, run_dir / MANIFEST_FILENAME
+    problems = []
+    for s_key, m_key in _SETTINGS.items():
+        s_val, m_val = run_summary.get(s_key), run_manifest.get(m_key)
+        if s_val is None:
+            problems.append(f"{s_path} records no {s_key!r}")
+        if m_val is None:
+            problems.append(f"{m_path} records no {m_key!r}")
+        if s_val is not None and m_val is not None and s_val != m_val:
+            problems.append(f"{s_key!r} is {s_val!r} in {s_path.name} but {m_key!r} is {m_val!r} in {m_path.name}")
+    if problems:
+        raise ValueError("cannot re-summarize: " + "; ".join(problems))
+    return {s_key: run_summary[s_key] for s_key in _SETTINGS}
+
+
 def resummarize(run_dir: Path, manifest: Path, out: Path, *, overwrite: bool = False) -> dict:
     """Recompute the clip summary and the group CIs of a recorded run; write them to `out`.
 
-    Raises FileExistsError if `out` exists and not `overwrite`, and ValueError
-    for a manifest that is of another dataset, differs from the recorded one,
-    or lacks a scored clip.
+    Raises ValueError, before anything else and with nothing written, if `out`
+    resolved is `run_dir` resolved or inside it (qa N1). Then FileExistsError
+    if `out` exists and not `overwrite`. ValueError if summary.json and
+    run_manifest.json do not both record eps, eps_dec, n_resamples, seed
+    (`bootstrap_seed`) and leak_threshold with equal values (qa N2), and for a
+    manifest that is of another dataset, differs from the recorded one, or
+    lacks a scored clip.
     """
     from masked_asr_alignment.data.manifest import read_manifest
     from masked_asr_alignment.eval.run import _git_state
@@ -70,14 +128,17 @@ def resummarize(run_dir: Path, manifest: Path, out: Path, *, overwrite: bool = F
     run_dir = Path(run_dir)
     manifest = Path(manifest)
     out = Path(out)
+    # N1: first, before any existence or overwrite check, so nothing is ever written there
+    _refuse_out_in_run_dir(run_dir, out)
     if out.exists() and not overwrite:
         raise FileExistsError(f"{out} exists; pass overwrite=True")
 
     run_summary = _read_json(run_dir / SUMMARY_FILENAME)
     run_manifest = _read_json(run_dir / MANIFEST_FILENAME)
+    settings = _checked_settings(run_dir, run_summary, run_manifest)
     dataset = run_summary["dataset"]
-    eps, eps_dec = run_summary["eps"], run_summary["eps_dec"]
-    n_resamples, seed = int(run_summary["n_resamples"]), int(run_summary["seed"])
+    eps, eps_dec = settings["eps"], settings["eps_dec"]
+    n_resamples, seed = int(settings["n_resamples"]), int(settings["seed"])
 
     clips = read_manifest(manifest)
     datasets = sorted({c.dataset for c in clips})
