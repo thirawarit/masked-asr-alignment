@@ -6,7 +6,7 @@
   - `docs/decisions/0001-scoring-method.md` (Gate 2, 2026-11-21)
   - `docs/decisions/0002-decoder-scorer-for-digit-leak.md` (2026-11-21; amends 0001 §7 and answers the Phase A questions in "Clarifications of 0001")
   - `docs/decisions/0004-tvspeech-calibration-and-group-ci.md` (v2, 2026-11-25; decision 3 and §3 amend 0001 §8: a second, group-level CI)
-- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); latest update on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3)
+- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); latest update on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations)
 - Status values:
   - `active`: written; it runs now and fails until the module is built.
   - `planned`: not written; a number or a rule is missing.
@@ -162,7 +162,7 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 601 items in 27 files.
+Counts are collected items, with each parametrized case counted. Total: 610 items in 28 files.
 - 261 before 0002.
 - 334 after round 1.
 - 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
@@ -173,7 +173,8 @@ Counts are collected items, with each parametrized case counted. Total: 601 item
 - 501 now: +56 for the Phase B review of the eval build and the fixture manifest (branch `qa-reviewer/phase-b-eval-build`). That is EVM-45 ×3, 45b, 45c, 46; BOOT-09 … 11; RUN-07 … 12; RUND-01 … 21; E2E-01 … 03; FIX-01, FIX-02 ×3, FIX-03 … 12, MAN-W1/2 and DATA-12. EVM-44 keeps its assertions, and its table changed (lead decision 1).
 - 509 after the re-check of fix round 1 (5800114): +8, RUND-22 … 24, RUND-25 ×3, RUND-26 and 27.
 - 579 after the first 0004 round (167a856): +70 for decision 3, GRP-01 … 11 (19 items), CBOOT-01 … 12 (13), GCI-01 … 14 (24), RGRP-01 … 14 (14).
-- 601 now: +22 for 0004 §5 (the answers to the qa questions): GRP-12 ×10, GCI-15 … 19 (8 items), RGRP-15 … 18 (4). GCI-03 … 12 and RGRP-14 were changed for the cut-off of 10 groups. On b69f3be, the 92 items for 0004 give 89 failures on missing functionality and 3 passes (GRP-08, RGRP-05, RGRP-06: guards that hold today and must keep holding).
+- 601 after 0004 §5 (the answers to the qa questions): +22, GRP-12 ×10, GCI-15 … 19 (8 items), RGRP-15 … 18 (4). GCI-03 … 12 and RGRP-14 were changed for the cut-off of 10 groups. On b69f3be, the 92 items for 0004 give 89 failures on missing functionality and 3 passes (GRP-08, RGRP-05, RGRP-06: guards that hold today and must keep holding).
+- 610 now: +9 for the Phase B review of the 0004 decision 3 build (lead decisions 1, 2 and 4 on the builder's declared deviations): RGRP-19, RGRP-20 ×4, RGRP-21 ×2, RGRP-22, RGRP-23. All pass on 707feb9.
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -198,6 +199,7 @@ Counts are collected items, with each parametrized case counted. Total: 601 item
 | `test_eval_cluster_bootstrap.py` | eval.bootstrap, cluster bootstrap (0004 dec. 3) | 13 | new (CBOOT-01 … 12) |
 | `test_eval_group_ci.py` | eval.metrics.group_cis (0004 dec. 3, §3 (b), §5.1) | 31 | new (GCI-01 … 19) |
 | `test_eval_run_groups.py` | eval.run group CI, eval.resummarize | 18 (1 `data`) | new (RGRP-01 … 18). In `test_eval_run.py`, `Fake.manifest` now gives FLEURS clips a `fleurs_sentence_id` (default `sent-<clip_id>`), as the real manifest has, and the fake TVSpeech ids follow the real pattern (§5.2). No assertion changed meaning. |
+| `test_eval_group_ci_lead_decisions.py` | eval.resummarize, eval.run (0004 dec. 3 lead decisions 1, 2, 4) | 9 | new (RGRP-19 … 23, Phase B) |
 | `test_data_fixtures.py` | data.fixtures, data.manifest | 17 (2 `synthetic`) | new (FIX-01 … 12, MAN-W1/2, DATA-12) |
 | `test_constants.py` | constants | 9 | +2; +1 CON-09 |
 | `test_data_loading.py` | data.* | 13 (2 `data`) | — |
@@ -498,7 +500,10 @@ These tests read the build outputs without changing them, and import nothing fro
   - CON-09 `BOOTSTRAP_SEED` is 20261121 (lead answer 1).
 
 ### 0004: group-level CI (decision 3, §3, §5)
-**Proposed interface, not built.** Names and signatures for evaluation-analyst. The rules come from 0004 §5 (the user's answer to Q1 and the lead's decisions on Q2–Q5, 2026-11-26). The names themselves are qa's proposal. Nothing here is implemented on this branch, and nothing under `src/` changed.
+**Interface, built on `evaluation-analyst/group-ci-build` @ 707feb9 (Phase B, 2026-11-26).** The names were qa's proposal for evaluation-analyst. The rules come from 0004 §5 (the user's answer to Q1 and the lead's decisions on Q2–Q5, 2026-11-26). Three declared deviations were accepted by research-lead and are now part of the contract (RGRP-19 … 23):
+- lead decision 1: the re-summary document also has `manifest, manifest_sha256, run_git_commit, git_commit, git_dirty, min_groups_for_ci, min_decoder_spans_for_ci`;
+- lead decision 2: `resummarize` raises `ValueError` when `run_manifest.json` records no sha256 for the run's dataset (no `data_manifests`, no entry, or no / null `sha256`);
+- lead decision 4: `run_dataset` derives the group keys from the whole clip manifest before `clip_ids` / `limit` and before the model loads, so a bad id anywhere stops the run.
 
 | Module | Name | Signature / contract |
 |---|---|---|
@@ -600,6 +605,17 @@ Report-level skip counts: with ≥ 10 decoder groups, the chance that a resample
 | RGRP-12 | `out` has no default; `FileExistsError` unless `overwrite` | §9 | active (proposal) |
 | RGRP-13 | `main` writes the same document, returns 0, and requires `--out` | — | active (proposal) |
 | RGRP-14 | (`data`) re-summarizing the recorded TVSpeech run read-only: 463 main spans, 16 source videos, every recorded clip CI unchanged (overall [0.817, 0.902]), and the video-level CI **[0.754, 0.960] to 3 decimals**, as in the 0004 evidence. First-appearance group order reproduces it; sorted order gives [0.752, 0.959], and the build is held to the exact figure (§5.2). The overall win-rate group CI is defined (16 groups). In every row, `_defined` matches the CI, and a row with fewer than 10 groups (or fewer than 10 decoder groups) has no group CI. | 0004 evidence, step 4; §5 | active (changed: adds the §5.1 checks) |
+
+#### Accepted build deviations (`tests/test_eval_group_ci_lead_decisions.py`, fake model; Phase B)
+Lead decisions 1, 2 and 4 of 2026-11-26 on the deviations declared by the 0004 decision 3 build. Each test was checked to fail on a scratch mutant of 707feb9 that reverses its decision (RGRP-20 ×4, RGRP-21 ×2, RGRP-22: 7 of 7 killed).
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RGRP-19 | the re-summary document holds the proposed keys plus the provenance keys; `manifest` is the path given, `manifest_sha256` is the file's sha256 and equals run_manifest.json's record, `run_git_commit` is summary.json's `git_commit`, `git_commit` a non-empty string, `git_dirty` a bool or None, `min_groups_for_ci` and `min_decoder_spans_for_ci` are 10 | lead decision 1; §9 | active (new) |
+| RGRP-20 (×4) | run_manifest.json with no recorded sha256 (key removed, `null`, dataset entry removed, `data_manifests` removed): `ValueError`; no `out` and no `out.tmp` written; the run folder unchanged | lead decision 2; §9; §5.2 | active (new) |
+| RGRP-21 (×2) | a TVSpeech id off the pattern, last in the manifest and not selected (`clip_ids=[good id]`, `limit=1`): the run raises `ValueError` before `load_model_a` is called and creates no run folder | lead decision 4; §5.2 | active (new) |
+| RGRP-22 | the same for a FLEURS clip without a sentence id, not selected; a control run of the same selection on a complete manifest succeeds (1 group) | lead decision 4; §5.2 | active (new) |
+| RGRP-23 | control for RGRP-21: the same selection on a clean TVSpeech manifest runs, records the rule and has 1 group | lead decision 4 | active (new) |
 
 `test_eval_run.py` fixture change (§5.2): the fake TVSpeech ids now follow the real pattern. `t_card`, `t_dig_year`, `t_approx`, `t_arabic` and `t_dig_wrong` became `T_CARD = vidCard0001_100_200`, `T_DIG_YEAR = vidYear0002_300_400`, `T_APPROX = vidAppr0003_500_600`, `T_ARABIC = vidArab0004_700_800` and `T_DIG_WRONG = vidWron0005_900_1000`. They still avoid "err" and "leak", which steer the fake. RUND-07 names the new constants; no assertion changed meaning.
 
