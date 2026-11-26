@@ -6,7 +6,7 @@
   - `docs/decisions/0001-scoring-method.md` (Gate 2, 2026-11-21)
   - `docs/decisions/0002-decoder-scorer-for-digit-leak.md` (2026-11-21; amends 0001 §7 and answers the Phase A questions in "Clarifications of 0001")
   - `docs/decisions/0004-tvspeech-calibration-and-group-ci.md` (v2, 2026-11-25; decision 3 and §3 amend 0001 §8: a second, group-level CI)
-- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); latest update on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31)
+- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); updated on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31); latest update on `qa-reviewer/phase-b-n1-n3-fix` (Phase B of the N1–N3 fix: RGRP-32 … 34 for `out` paths that are ancestors of run_dir or pass through it)
 - Status values:
   - `active`: written; it runs now and fails until the module is built.
   - `planned`: not written; a number or a rule is missing.
@@ -162,7 +162,7 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 665 items in 29 files.
+Counts are collected items, with each parametrized case counted. Total: 678 items in 30 files.
 - 261 before 0002.
 - 334 after round 1.
 - 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
@@ -176,7 +176,8 @@ Counts are collected items, with each parametrized case counted. Total: 665 item
 - 601 after 0004 §5 (the answers to the qa questions): +22, GRP-12 ×10, GCI-15 … 19 (8 items), RGRP-15 … 18 (4). GCI-03 … 12 and RGRP-14 were changed for the cut-off of 10 groups. On b69f3be, the 92 items for 0004 give 89 failures on missing functionality and 3 passes (GRP-08, RGRP-05, RGRP-06: guards that hold today and must keep holding).
 - 610 after the Phase B review of the 0004 decision 3 build: +9 (lead decisions 1, 2 and 4 on the builder's declared deviations): RGRP-19, RGRP-20 ×4, RGRP-21 ×2, RGRP-22, RGRP-23. All pass on 707feb9.
 - 653 after the first pass of the hardening round before FLEURS (lead decisions on qa notes N1–N3, 2026-11-26): GRP-12 +9 (non-ASCII digit ids), RGRP-24 ×10, RGRP-25 ×2, RGRP-26, RGRP-27 ×10, RGRP-28 ×10, RGRP-29. On 5c6ea1c (model off): 594 passed, 40 failed, 19 skipped. The 40 failures are exactly the new items that need the fix (GRP-12 ×9, RGRP-24 ×10, RGRP-27 ×10, RGRP-28 ×10, RGRP-29); RGRP-25 ×2 (controls) and RGRP-26 (a guard) pass now and must keep passing. RGRP-14 still passes on the real run folder.
-- 665 now: +12 for the lead's answers to the hardening questions Q1–Q3 (2026-11-26): RGRP-30 ×2 (Q3: the containment check comes before the existence check) and RGRP-31 ×10 (Q2: a setting missing from summary.json). Q1 confirmed RGRP-28 as written. On 5c6ea1c (model off): 594 passed, 52 failed, 19 skipped. The 52 failures are the 40 above plus RGRP-30 ×2 (`FileExistsError` instead of `ValueError`) and RGRP-31 ×10 (`KeyError` for an absent eps, eps_dec, n_resamples or seed; `TypeError` for a null one; no error for leak_threshold, absent or null).
+- 665 after the lead's answers to the hardening questions Q1–Q3 (2026-11-26): RGRP-30 ×2 (Q3: the containment check comes before the existence check) and RGRP-31 ×10 (Q2: a setting missing from summary.json). Q1 confirmed RGRP-28 as written. On 5c6ea1c (model off): 594 passed, 52 failed, 19 skipped. The 52 failures are the 40 above plus RGRP-30 ×2 (`FileExistsError` instead of `ValueError`) and RGRP-31 ×10 (`KeyError` for an absent eps, eps_dec, n_resamples or seed; `TypeError` for a null one; no error for leak_threshold, absent or null).
+- 678 now: +13 for the Phase B review of the N1–N3 fix (dccb66e): RGRP-32 ×4, RGRP-33 ×2, RGRP-34 ×7 (`tests/test_eval_resummarize_paths.py`). On dccb66e (model off): 652 passed, 7 failed, 19 skipped. The 7 failures are RGRP-34 (blocking finding B1 of `docs/quality/reports/2026-11-26-evaluation-analyst-n1-n3-fix.md`); RGRP-32 and RGRP-33 pin behaviour that is safe today and must stay safe.
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -203,6 +204,7 @@ Counts are collected items, with each parametrized case counted. Total: 665 item
 | `test_eval_run_groups.py` | eval.run group CI, eval.resummarize | 18 (1 `data`) | new (RGRP-01 … 18). In `test_eval_run.py`, `Fake.manifest` now gives FLEURS clips a `fleurs_sentence_id` (default `sent-<clip_id>`), as the real manifest has, and the fake TVSpeech ids follow the real pattern (§5.2). No assertion changed meaning. |
 | `test_eval_group_ci_lead_decisions.py` | eval.resummarize, eval.run (0004 dec. 3 lead decisions 1, 2, 4) | 9 | new (RGRP-19 … 23, Phase B) |
 | `test_eval_resummarize_hardening.py` | eval.resummarize, eval.run (lead decisions on qa notes N1–N3 and questions Q1–Q3) | 46 | new (RGRP-24 … 31, hardening round) |
+| `test_eval_resummarize_paths.py` | eval.resummarize, `out` paths outside run_dir that are its ancestors or pass through it (0004 consequences, step 4) | 13 | new (RGRP-32 … 34, Phase B of the N1–N3 fix) |
 | `test_data_fixtures.py` | data.fixtures, data.manifest | 17 (2 `synthetic`) | new (FIX-01 … 12, MAN-W1/2, DATA-12) |
 | `test_constants.py` | constants | 9 | +2; +1 CON-09 |
 | `test_data_loading.py` | data.* | 13 (2 `data`) | — |
@@ -634,6 +636,15 @@ The Phase B report `docs/quality/reports/2026-11-26-evaluation-analyst-group-ci-
 | RGRP-30 (×2) | the containment check comes first: `out` equal to `run_dir`, or the existing `summary.json` in it, with `overwrite=False`, raises `ValueError` (not `FileExistsError`); the test folder is byte-identical afterwards | lead decision N1; Q3 | active (new; fails now with `FileExistsError`) |
 | RGRP-31 (×10) | each of eps, eps_dec, n_resamples, seed and leak_threshold absent from summary.json, or `null` there: `ValueError`, never `KeyError` or `TypeError`; no `out`, no `out.tmp`, nothing written (mirrors RGRP-28) | lead decision N2; Q2 | active (new; fails now: `KeyError` / `TypeError`, or no error for leak_threshold) |
 
+#### `out` paths outside run_dir that touch it (`tests/test_eval_resummarize_paths.py`, fake model)
+Added in Phase B of the N1–N3 fix (dccb66e) to answer the builder's question on an `out` that is an ancestor of run_dir. The N1 check is on resolved paths, but dccb66e then checks existence, makes folders and writes `<out>.tmp` through the unresolved `out`. Layout: `<tmp>/area/runs/out_tv` (the run), a sibling run `out_tv_other` and a sibling file `note.txt`. With a scratch fix that uses `out.resolve()` for the existence check, the `mkdir`, the tmp file and the rename (session scratchpad, `refimpl_resolved_write.py`; not on any branch), all 678 items pass or skip (659 passed, 19 skipped). Two scratch mutants were caught: no existence check (RGRP-32 ×4 fail) and `shutil.rmtree` of an existing folder before the rename (RGRP-33 ×2 fail).
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RGRP-32 (×4) | an `out` that is an ancestor of run_dir (its parent, the folder above, `<run>/..`, `<run>/../..`) with `overwrite=False` raises (`ValueError` or `OSError`; today `FileExistsError`); the whole test folder is byte-identical and no `<out>.tmp` exists next to the resolved ancestor | 0004 consequences, step 4; lead decision N1 | active (new; passes on dccb66e, a guard) |
+| RGRP-33 (×2) | the same ancestors (parent, folder above) with `overwrite=True` raise (`ValueError` or `OSError`); the run folder, the sibling run folder and the sibling file are byte-identical (nothing deleted, replaced, moved or added) and the ancestor is still a folder | 0004 consequences, step 4; lead decision N1 | active (new; passes on dccb66e, a guard) |
+| RGRP-34 (×7) | an `out` whose written form goes through run_dir but resolves outside it (`<run>/..` and `<run>/../..` with `overwrite=True`; `<run>/new/../..` with and without; `<run>/new/../../x.json`; `<run>/new/../../out_tv_other`; `..` with the working directory in the run folder) may raise (`ValueError` or `OSError`) or be written, but the run folder and the sibling run are byte-identical and the folder holding the runs gains nothing but the requested document: no `...tmp`, no `new/` | 0004 consequences, step 4; lead decision N1 | active (new; fails on dccb66e: B1) |
+
 `test_eval_run.py` fixture change (§5.2): the fake TVSpeech ids now follow the real pattern. `t_card`, `t_dig_year`, `t_approx`, `t_arabic` and `t_dig_wrong` became `T_CARD = vidCard0001_100_200`, `T_DIG_YEAR = vidYear0002_300_400`, `T_APPROX = vidAppr0003_500_600`, `T_ARABIC = vidArab0004_700_800` and `T_DIG_WRONG = vidWron0005_900_1000`. They still avoid "err" and "leak", which steer the fake. RUND-07 names the new constants; no assertion changed meaning.
 
 How these tests were checked: a scratch reference implementation lived outside the worktree, in the session scratchpad (`refimpl.py`), and was loaded as a pytest plugin. With it, all 601 items pass or skip (582 passed, 19 skipped), including GRP-10/11 and RGRP-14 on the real data. It is not on any branch.
@@ -644,6 +655,8 @@ How these tests were checked: a scratch reference implementation lived outside t
 | PLAN-01 | ε and ε_dec equal their calibrated values | §6, ch. 5 | The values are fixed on TTS + TVSpeech before FLEURS. Send me the numbers. |
 | PLAN-02 | the leak detector separates known spans (≤ 0.15 clean, ≥ 0.88 leaked; "20 นาที" is flagged) | §7, 0002 evidence | Needs the model and a labelled span list |
 | PLAN-08 | secondary variant table | §4 | Format not specified. The variant records are in `scores.jsonl`, but no table is built from them yet. |
+| PLAN-19 | an `out` that resolves to an existing folder (e.g. an ancestor of run_dir) with `overwrite=True` raises before any computation and writes no `<out>.tmp` anywhere. dccb66e computes the whole document, writes `<ancestor>.tmp` beside the ancestor (e.g. `data/runs.tmp` for `out=data/runs`), replacing a file of that name if one exists, and then fails on the rename | 0004 consequences, step 4 (only run_dir is named) | Outside run_dir, so no spec rule; the lead decides whether it is refused (and with which error) |
+| PLAN-20 | a pre-existing symlink at `<out>.tmp` pointing into run_dir does not let the write reach run_dir. On dccb66e and on the base, `write_text` follows it and replaces the target (checked: `summary.json` replaced) | 0004 consequences, step 4 | Needs a planted symlink; pre-existing, not part of N1; the lead decides whether to harden the tmp write (e.g. exclusive create) |
 | PLAN-10 | run report: TVSpeech credit, licence version unknown, dropped ids, and the prior-check stop rule | §2, §8, ch. 6 | Report format not specified. The manifest part is RUN-04/RUND-08, and the stop rule is RUND-13 … 18. |
 
 Retired from the planned list:
