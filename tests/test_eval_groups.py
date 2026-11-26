@@ -9,6 +9,8 @@ r"""Source-group keys for the group-level CI, 0004 decision 3 and §3 (owner: ev
 - §5.2 (lead decisions): a TVSpeech id that does not match ^(.+)_(\d+)_(\d+)$
   raises; a FLEURS clip without a sentence id raises; a dataset without a key
   (the TTS fixtures) gets no group CI.
+- Lead decision on qa note N3 (2026-11-26): the offsets are ASCII digits only
+  (`re.ASCII` or `[0-9]`); Thai or other Unicode digits raise (GRP-12).
 
 Proposed interface (docs/quality/catalog.md, "0004: group-level CI"; a proposal
 for research-lead):
@@ -64,13 +66,31 @@ def test_tvspeech_video_id_is_rsplit_on_the_last_two_underscores(clip_id, video)
     assert g().tvspeech_video_id(clip_id) == clip_id.rsplit("_", 2)[0]
 
 
+# Lead decision on qa note N3 (2026-11-26, hardening round): the two offsets are ASCII
+# digits only (`re.ASCII`, or `[0-9]`). Any other Unicode decimal digit (Nd) is off the
+# pattern and raises, as any other malformed id does.
+NON_ASCII_DIGIT_IDS = [
+    pytest.param("vid_๑๒_๓", id="thai-both"),
+    pytest.param("vid_12_๓", id="thai-end"),
+    pytest.param("vid_๑๒_3", id="thai-start"),
+    pytest.param("_uoazRjhG_I_๑๐๐_๒๐๐", id="thai-real-video-id"),
+    pytest.param("vid_١٢_٣", id="arabic-indic"),
+    pytest.param("vid_۱۲_۳", id="extended-arabic-indic"),
+    pytest.param("vid_१२_३", id="devanagari"),
+    pytest.param("vid_１２_３", id="fullwidth"),
+    pytest.param("vid_𝟏𝟐_𝟑", id="math-bold"),
+]
+
+
 @pytest.mark.parametrize(
     "clip_id",
-    ["t_card", "vid_12", "vid_12_x", "vid_x_12", "vid_-1_2", "vid_1_2_", "_1_2", "vid_1.5_2", "vid", ""],
+    ["t_card", "vid_12", "vid_12_x", "vid_x_12", "vid_-1_2", "vid_1_2_", "_1_2", "vid_1.5_2", "vid", "",
+     *NON_ASCII_DIGIT_IDS],
 )
 def test_a_tvspeech_id_off_the_pattern_raises(clip_id):
-    # GRP-12 (0004 §5.2): an id that does not match ^(.+)_(\d+)_(\d+)$ raises ValueError,
-    # in tvspeech_video_id and in group_key; it is never split anyway
+    # GRP-12 (0004 §5.2; lead decision N3): an id that does not match ^(.+)_([0-9]+)_([0-9]+)$
+    # raises ValueError, in tvspeech_video_id and in group_key; it is never split anyway.
+    # The offsets are ASCII digits only: Thai and other Unicode digits raise too
     with pytest.raises(ValueError):
         g().tvspeech_video_id(clip_id)
     with pytest.raises(ValueError):
@@ -174,7 +194,7 @@ def test_real_tvspeech_manifest_groups(data_path):
     # the wrong keys happen to give the same partition; the key values still differ.)
     clips = _manifest(data_path, "tvspeech")
     assert len(clips) == 570
-    pat = re.compile(r"^(.+)_(\d+)_(\d+)$")
+    pat = re.compile(r"^(.+)_([0-9]+)_([0-9]+)$")  # ASCII offsets (lead decision N3)
     assert all(pat.match(c.clip_id) for c in clips)
     keys = g().group_keys(clips)
     assert set(keys) == {c.clip_id for c in clips}
