@@ -137,13 +137,18 @@ class Fake:
 
     # -- inputs ------------------------------------------------------------------------------
     def manifest(self, name: str, dataset: str, texts: dict[str, str], seconds: float = 5.0,
-                 dropped: list[dict] | None = None) -> Path:
+                 dropped: list[dict] | None = None, sentence_ids: dict[str, str] | None = None) -> Path:
+        # FLEURS clips always carry a `fleurs_sentence_id`, as the real manifest does
+        # (0004 §3: the FLEURS group key). By default each clip is its own sentence.
         clips = mod("data.clips")
         n = int(seconds * 16000)
+        if sentence_ids is None and dataset.startswith("fleurs"):
+            sentence_ids = {cid: f"sent-{cid}" for cid in texts}
         rows = [
             clips.Clip(clip_id=cid, dataset=dataset, split="test", transcript=t, duration_s=seconds,
                        sample_rate=16000, n_samples=n, audio_path=f"raw/fake/{cid}.wav", license="test",
-                       source_revision="fake")
+                       source_revision="fake",
+                       fleurs_sentence_id=None if sentence_ids is None else sentence_ids[cid])
             for cid, t in texts.items()
         ]
         path = self.data / "interim" / "manifests" / f"{name}.jsonl"
