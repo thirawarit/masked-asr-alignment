@@ -1,10 +1,23 @@
-# TVSpeech full run, 2026-11-25 (DRAFT)
+# TVSpeech full run, 2026-11-25 (final for TVSpeech)
 
-- Status: **Draft**, for Gate 4 review. Nothing in this report changes a setting or the code.
+- Status: **Final for TVSpeech** (v2, 2026-11-26). It replaces the draft of 2026-11-25 (branch `evaluation-analyst/tvspeech-run-2` @ 8c96153). v2 adds the group-level CIs, the group counts, the cut-off note, the training-overlap caveat and the fixed settings (0004). **No audio was re-run and no score changed**: every clip-level figure is the same as in the draft.
 - Author: evaluation-analyst
-- Scope: Stage 5 step 1, a **full TVSpeech run only**. FLEURS was **not** run.
-- Spec: 0001 (Accepted), as amended by 0002 (Accepted; decisions A–G) and clarified by 0003 (Accepted).
+- Scope: Stage 5 step 1, a **full TVSpeech run only**. FLEURS was **not** run (§9).
+- Spec: 0001 (Accepted), as amended by 0002 (Accepted; decisions A–G), clarified by 0003 (Accepted) and amended by 0004 (Accepted; decisions 1–4, §3, §4, §5).
 - Labels: `[INTERPRETATION]` marks a reading beyond the numbers; `[ASSUMPTION]` marks anything inferred.
+
+### Provenance
+
+| Item | Value |
+|---|---|
+| Run id | `20261125-tvspeech-full-b69f3be` |
+| Run commit | `b69f3be692a65be53de070b046a0ca24ea0ad694` (`git_dirty: false`) |
+| Run files (git-ignored, read-only) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261125-tvspeech-full-b69f3be/`; `scores.jsonl` sha256 `28412ff1bb756a48359d18e6cb700e5b493c3a98c107ce7a67bbff740705175b` |
+| Re-summary (group CIs) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/20261126-tvspeech-full-b69f3be-group-ci-707feb9/resummary.json`, sha256 `531e06b3858a7ab2ff9e1b0d76c57f4102d4b0da73a10c5d58a8951389daa86c` |
+| Re-summary commit | `707feb9231f2ed7535ff5b2c7d6c6860d505b316` (`git_dirty: false`), the head of `evaluation-analyst/group-ci-build`, merged to main in 4cfa5d6. `git diff 707feb9 5c6ea1c` changes no file under `src/`, so the merged code at 5c6ea1c gives the same re-summary. qa Phase B reproduced it key for key. |
+| Re-summary inputs | the run's `scores.jsonl`, `summary.json`, `run_manifest.json` and the manifest (sha256 `49fedfd8…28cd`, equal to the recorded one). No model was loaded; the run folder was not changed. |
+| Silver-accuracy group CIs (§4) | computed read-only from `scores.jsonl` at commit 5c6ea1c with the merged `eval.bootstrap.cluster_bootstrap_replicates` and `eval.groups.tvspeech_video_id`; script and output in `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-a3df599b090ecd1d9/data/results/20261126-tvspeech-full-b69f3be-silver-group-ci-5c6ea1c/` (`silver_group_ci.py` sha256 `6762da06…394c`, `silver_group_ci.json` sha256 `bdaa31fc…29ea`). Its clip-level CIs equal the draft's in every cell. |
+| Draft analysis (§§4–7) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/20261125-tvspeech-full-b69f3be/` (`analysis.json`, `analyze_run.py`) |
 
 ## 1. Setup
 
@@ -17,11 +30,12 @@
 | Code | git commit `b69f3be692a65be53de070b046a0ca24ea0ad694`, `git_dirty: false` (run from the clean worktree of branch `evaluation-analyst/tvspeech-run-2`, which is at b69f3be) |
 | Model A | `typhoon-ai/typhoon-whisper-medium` @ `945a87c38a2a6390e43dbca1d09c060fd4c00bc2` (model.safetensors sha256 `8c67f6fa…d95c`); `typhoon-ai/typhoon-whisper-medium-ctc` @ `da0a5a6988bc2f5fad6435632efba487e79e986c` (head.safetensors sha256 `54abecd9…7c12`). The sha256 values are copied from the local download records, not recomputed. fp32 on MPS. |
 | Data | TVSpeech test, `typhoon-ai/TVSpeech` @ `b5cca17eb2933e96badabb96531545ed1f1bc318`. Licence "CC-BY", version unknown (0001 §2). Manifest `data/interim/manifests/tvspeech.jsonl`, sha256 `49fedfd8ee26e21f81feb51e5d84279c472b374019e41ff81204eceefa2228cd`. 570 clips in the manifest, all 570 selected, none dropped. |
-| Settings (accepted) | ε = 0.02 nats/frame; ε_dec = 0.5 nats/span; leak threshold 0.5; prior-gap limit 10 points; bootstrap over clips, 1,000 resamples, seed **20261121**, 95 % percentile CI |
+| Settings (**fixed**, 0004 decisions 1 and 2) | ε = **0.02** nats/frame; ε_dec = **0.5** nats/span; leak threshold **0.5**; prior-gap limit 10 points. These are the values the run used. ε and ε_dec are now fixed and are not changed after any FLEURS run (decision 2); the leak threshold stays at 0.5 for FLEURS (decision 1). |
+| CIs | 95 % percentile bootstrap, 1,000 resamples, seed **20261121**. **Main CI:** resamples clips (0001 §8). **Second CI (group):** cluster bootstrap over source videos, key `clip_id.rsplit("_", 2)[0]` (0004 decision 3, §3), same resamples and seed. A group CI is **undefined when its row has fewer than 10 groups** (0004 §5.1); the gate counts the groups holding the spans the statistic uses: win rates `n_groups`, mean Δ `n_groups_ctc`, mean ΔDEC `n_groups_decoder` (0004 §5.2). The group count is always shown. |
 | Runtime | 275.6 s wall time for the whole command (`/usr/bin/time`, including uv start-up); driver total 267.9 s, of which model load 16.0 s; 198 aligned clips, mean 1.26 s, median 1.01 s, max 6.13 s per clip |
 | Peak memory | Maximum resident set size 1.34 GB (`/usr/bin/time -l`). This counts CPU-side memory only. **MPS (GPU) allocations were not measured** in this run. The build measured about 4.4–5.1 GB peak for the same pipeline. |
 | Clip errors | 0. The log has no WARNING or ERROR lines from the driver. |
-| Reproduction | Recomputing `metrics.summarize` from `scores.jsonl` gives exactly the figures in `summary.json` (0 mismatches). |
+| Reproduction | Recomputing `metrics.summarize` from `scores.jsonl` gives exactly the figures in `summary.json` (0 mismatches). The re-summary's clip-level `summary` table equals `summary.json` in every key except `n_single_digit` (0 in the re-summary, which does not recompute exclusions; 316 overall in `summary.json`, from `exclusions.jsonl`) and its `n_single_digit_source` note. qa Phase B found the same. |
 
 ## 2. Spans, exclusions and flags
 
@@ -34,6 +48,7 @@ Clips: 570 in the manifest. 273 have no number span; 99 have only spans that are
 | **Scored spans** (clips) | 12 (7) | 5 (4) | 0 | 69 (50) | 384 (172) | 470 (198) |
 | `latin_adjacent`, out of the main rate | 0 | 0 | — | 0 | 7 | 7 |
 | **Main spans** (clips) | 12 (7) | 5 (4) | 0 | 69 (50) | 377 (170) | 463 (196) |
+| Source videos (groups) holding main spans: all / CTC-decided / decoder-decided | 4 / 3 / 1 | 3 / 2 / 2 | 0 | **10** / 6 / 9 | 16 / 13 / 16 | 16 / 14 / 16 |
 | `digit_leak` (decoder decides) among scored | 1 | 3 | — | 41 | 140 | 185 |
 | Decoder-decided among main | 1 | 3 | — | 41 | 136 | 181 |
 | CTC-decided among main | 11 | 2 | — | 28 | 241 | 282 |
@@ -52,27 +67,33 @@ Silver labels on main spans, digit-spoken / cardinal-spoken: price 0 / 12, time 
 
 ## 3. Win rates and mean differences (main spans; ties count half)
 
-CIs are 95 % bootstrap over clips with seed 20261121. The digit win rate is 1 − the cardinal rate, and its CI is the mirror of the cardinal CI.
+Each figure has two 95 % CIs (seed 20261121, 1,000 resamples). **Clip CI** resamples clips; it is the main CI (0001 §8). **Group CI** resamples source videos (0004 decision 3); the number in parentheses is the group count `g`, and the CI is undefined when g < 10 (0004 §5.1). The digit win rate is 1 − the cardinal rate, and both of its CIs are the mirror of the cardinal CIs.
 
-| Format | n main (clips) | Cardinal win rate [95 % CI] | Digit win rate [95 % CI] | Cardinal rate, CTC-decided (n) | Cardinal rate, decoder-decided (n) |
-|---|---|---|---|---|---|
-| price | 12 (7) | 1.000 [1.000, 1.000] | 0.000 [0.000, 0.000] | 1.000 (11) | 1.000 (1) |
-| time | 5 (4) | 1.000 [1.000, 1.000] | 0.000 [0.000, 0.000] | 1.000 (2) | 1.000 (3) |
-| phone | 0 | no data | no data | — | — |
-| date | 69 (50) | 0.428 [0.295, 0.565] | 0.572 [0.435, 0.705] | 0.393 (28) | 0.451 (41) |
-| plain | 377 (170) | 0.932 [0.899, 0.963] | 0.068 [0.037, 0.101] | 0.923 (241) | 0.949 (136) |
-| **overall** | 463 (196) | **0.860 [0.817, 0.902]** | **0.140 [0.098, 0.183]** | 0.874 (282) | 0.837 (181) |
+| Format | n main (clips) | Cardinal win rate | Clip CI | Group CI (g) | Digit win rate | Clip CI | Group CI (g) | Cardinal rate, CTC-decided (n) | Cardinal rate, decoder-decided (n) |
+|---|---|---|---|---|---|---|---|---|---|
+| price | 12 (7) | 1.000 | [1.000, 1.000] | undefined (4) | 0.000 | [0.000, 0.000] | undefined (4) | 1.000 (11) | 1.000 (1) |
+| time | 5 (4) | 1.000 | [1.000, 1.000] | undefined (3) | 0.000 | [0.000, 0.000] | undefined (3) | 1.000 (2) | 1.000 (3) |
+| phone | 0 | no data | | | no data | | | — | — |
+| date | 69 (50) | 0.428 | [0.295, 0.565] | [0.281, 0.842] (**10**, at the cut-off) | 0.572 | [0.435, 0.705] | [0.158, 0.719] (**10**) | 0.393 (28) | 0.451 (41) |
+| plain | 377 (170) | 0.932 | [0.899, 0.963] | [0.881, 0.974] (16) | 0.068 | [0.037, 0.101] | [0.026, 0.119] (16) | 0.923 (241) | 0.949 (136) |
+| **overall** | 463 (196) | **0.860** | **[0.817, 0.902]** | **[0.754, 0.960] (16)** | **0.140** | **[0.098, 0.183]** | **[0.040, 0.246] (16)** | 0.874 (282) | 0.837 (181) |
 
-Mean differences, each over its own scorer's spans (0002 cl. 8). Positive means cardinal wins. The two are never added together.
+**Cut-off note (0004 §5.1).** The date win-rate group CI rests on **exactly 10 videos**, the smallest count at which a group CI is defined. One video fewer and it would be undefined. It is also wide, [0.281, 0.842] against the clip CI [0.295, 0.565]: its upper end reaches 0.842. `[INTERPRETATION]` With 10 videos the date figure cannot tell whether TVSpeech dates lean digit or cardinal in general; the clip CI, which treats 50 clips as independent, overstates how well this is known.
 
-| Format | Mean Δ (CTC, nats/frame) [95 % CI] | Median Δ | n CTC | Mean ΔDEC (nats/span) [95 % CI] | Median ΔDEC | n decoder |
-|---|---|---|---|---|---|---|
-| price | 4.431 [3.597, 5.254] | 4.909 | 11 | 35.43, CI undefined (n < 10, 0002 cl. 14) | 35.43 | 1 |
-| time | 1.677 [1.040, 2.313] (61 resamples with no CTC span skipped) | 1.677 | 2 | 17.53, CI undefined (n < 10) | 17.31 | 3 |
-| phone | no data | | 0 | no data | | 0 |
-| date | 0.230 [−0.182, 0.819] | −0.170 | 28 | 3.105 [−1.871, 8.708] | −5.030 | 41 |
-| plain | 3.820 [3.215, 4.360] | 2.712 | 241 | 19.82 [15.45, 23.78] | 16.26 | 136 |
-| **overall** | **3.472 [2.874, 3.989]** | 2.318 | 282 | **16.08 [12.01, 20.04]** | 15.34 | 181 |
+No group CI has a skipped resample (`*_group_ci_skipped` 0 in every row).
+
+Mean differences, each over its own scorer's spans (0002 cl. 8). Positive means cardinal wins. The two are never added together. For mean Δ the group count is the number of videos with CTC-decided spans (`n_groups_ctc`); for mean ΔDEC, videos with decoder-decided spans (`n_groups_decoder`), and 0002 cl. 14 (at least 10 decoder-decided spans) also applies (0004 §5.1, §5.2).
+
+| Format | Mean Δ (CTC, nats/frame) | Clip CI | Group CI (g) | Median Δ | n CTC | Mean ΔDEC (nats/span) | Clip CI | Group CI (g) | Median ΔDEC | n decoder |
+|---|---|---|---|---|---|---|---|---|---|---|
+| price | 4.431 | [3.597, 5.254] | undefined (3) | 4.909 | 11 | 35.43 | undefined (n < 10, 0002 cl. 14) | undefined (1; n < 10) | 35.43 | 1 |
+| time | 1.677 | [1.040, 2.313] (61 resamples with no CTC span skipped) | undefined (2) | 1.677 | 2 | 17.53 | undefined (n < 10) | undefined (2; n < 10) | 17.31 | 3 |
+| phone | no data | | | | 0 | no data | | | | 0 |
+| date | 0.230 | [−0.182, 0.819] | undefined (6) | −0.170 | 28 | 3.105 | [−1.871, 8.708] | **undefined (9)**, although n = 41 | −5.030 | 41 |
+| plain | 3.820 | [3.215, 4.360] | [3.250, 4.739] (13) | 2.712 | 241 | 19.82 | [15.45, 23.78] | [13.55, 23.77] (16) | 16.26 | 136 |
+| **overall** | **3.472** | **[2.874, 3.989]** | **[2.712, 4.502] (14)** | 2.318 | 282 | **16.08** | **[12.01, 20.04]** | **[9.72, 21.77] (16)** | 15.34 | 181 |
+
+Where both CIs are defined, the group CI is wider than the clip CI at both ends except plain mean Δ (lower end 3.250 vs 3.215) and plain mean ΔDEC (upper end 23.77 vs 23.78). No defined CI changes sign: overall and plain stay above 0 for both scorers; date has no defined group CI for either mean.
 
 Separately reported `latin_adjacent` spans (plain, n = 7): cardinal win rate 0.714. Their silver accuracy is not part of §5.
 
@@ -87,19 +108,23 @@ In both, the transcribed โมง reading beats the นาฬิกา variant 
 
 ## 4. Silver accuracy (0001 §8; 0002 change 6)
 
-Main spans only. Ties are excluded and counted. "Combined" is the accepted rule: each span is decided by its own scorer. "CTC alone" and "decoder alone" let that scorer decide **every** main span. CIs are bootstrap over clips (seed 20261121). Where a group has no error, the bootstrap CI collapses to [1, 1], so the exact Clopper–Pearson 95 % lower bound is given instead.
+Main spans only. Ties are excluded and counted. "Combined" is the accepted rule: each span is decided by its own scorer. "CTC alone" and "decoder alone" let that scorer decide **every** main span. Each cell gives the clip CI (main) and the group CI over videos with its group count g (0004 decision 3), both with seed 20261121 and 1,000 resamples; a group CI is undefined when g < 10 (0004 §5.1). For silver accuracy, g counts the videos holding at least one span the cell counts (labelled, main, not a tie) `[ASSUMPTION]`: 0004 §5.2 names the count only for win rates and means, so I used the analogous rule. Where a row has no error, both bootstrap CIs collapse to [100, 100], so the exact Clopper–Pearson (CP) 95 % lower bound is given as well. CP treats spans as independent, so with clustering it is optimistic `[INTERPRETATION]`.
 
-| Group | Combined | CTC alone | Decoder alone |
+| Row | Combined | CTC alone | Decoder alone |
 |---|---|---|---|
-| **Overall, all labels** | 455 / 461 = **98.7 %** [97.7, 99.6] (2 ties) | 441 / 462 = **95.5 %** [93.0, 97.4] (1 tie) | 462 / 462 = **100 %** (CP lower bound 99.2 %) (1 tie) |
-| Overall, digit-spoken | 58 / 58 = 100 % (CP ≥ 93.8 %) (1 tie) | 59 / 59 = 100 % (CP ≥ 93.9 %) | 58 / 58 = 100 % (CP ≥ 93.8 %) (1 tie) |
-| Overall, cardinal-spoken | 397 / 403 = 98.5 % [97.4, 99.5] (1 tie) | 382 / 403 = 94.8 % [92.0, 97.0] (1 tie) | 404 / 404 = 100 % (CP ≥ 99.1 %) |
-| date, digit-spoken | 35 / 35 (1 tie) | 36 / 36 | 35 / 35 (1 tie) |
-| date, cardinal-spoken | 29 / 33 = 87.9 % [75.0, 97.3] | 24 / 33 = 72.7 % [53.3, 88.6] | 33 / 33 |
-| plain, digit-spoken | 23 / 23 | 23 / 23 | 23 / 23 |
-| plain, cardinal-spoken | 351 / 353 = 99.4 % [98.6, 100] (1 tie) | 341 / 353 = 96.6 % [94.2, 98.5] (1 tie) | 354 / 354 |
-| price (cardinal-spoken only) | 12 / 12 | 12 / 12 | 12 / 12 |
-| time (cardinal-spoken only) | 5 / 5 | 5 / 5 | 5 / 5 |
+| **Overall, all labels** | 455 / 461 = **98.7 %**; clip [97.7, 99.6]; group **[96.7, 100] (16)**; 2 ties | 441 / 462 = **95.5 %**; clip [93.0, 97.4]; group **[91.6, 97.4] (16)**; 1 tie | 462 / 462 = **100 %**, an **upper bound** (§8); both CIs [100, 100] (g 16); CP ≥ 99.2 %; 1 tie |
+| Overall, digit-spoken | 58 / 58 = 100 %; CP ≥ 93.8 %; group undefined (9); 1 tie | 59 / 59 = 100 %; CP ≥ 93.9 %; group undefined (9) | 58 / 58 = 100 %; CP ≥ 93.8 %; group undefined (9); 1 tie |
+| Overall, cardinal-spoken | 397 / 403 = 98.5 %; clip [97.4, 99.5]; group [96.0, 100] (15); 1 tie | 382 / 403 = 94.8 %; clip [92.0, 97.0]; group [90.3, 97.2] (15); 1 tie | 404 / 404 = 100 %; both CIs [100, 100] (g 15); CP ≥ 99.1 % |
+| date, all labels | 64 / 68 = 94.1 %; clip [87.5, 98.6]; group [83.0, 100] (**10**, at the cut-off); 1 tie | 60 / 69 = 87.0 %; clip [77.2, 94.8]; group [75.9, 93.8] (**10**) | 68 / 68 = 100 %; both CIs [100, 100] (g **10**); 1 tie |
+| date, digit-spoken | 35 / 35; group undefined (5); 1 tie | 36 / 36; group undefined (6) | 35 / 35; group undefined (5); 1 tie |
+| date, cardinal-spoken | 29 / 33 = 87.9 %; clip [75.0, 97.3]; group undefined (9) | 24 / 33 = 72.7 %; clip [53.3, 88.6]; group undefined (9) | 33 / 33; group undefined (9) |
+| plain, all labels | 374 / 376 = 99.5 %; clip [98.7, 100]; group [99.1, 100] (16); 1 tie | 364 / 376 = 96.8 %; clip [94.5, 98.6]; group [93.4, 98.3] (16); 1 tie | 377 / 377 = 100 %; both CIs [100, 100] (g 16) |
+| plain, digit-spoken | 23 / 23; group undefined (7) | 23 / 23; group undefined (7) | 23 / 23; group undefined (7) |
+| plain, cardinal-spoken | 351 / 353 = 99.4 %; clip [98.6, 100]; group [99.0, 100] (15); 1 tie | 341 / 353 = 96.6 %; clip [94.2, 98.5]; group [93.0, 98.2] (15); 1 tie | 354 / 354; both CIs [100, 100] (g 15) |
+| price (cardinal-spoken only) | 12 / 12; group undefined (4) | 12 / 12; group undefined (4) | 12 / 12; group undefined (4) |
+| time (cardinal-spoken only) | 5 / 5; group undefined (3) | 5 / 5; group undefined (3) | 5 / 5; group undefined (3) |
+
+**Group counts that matter here.** Every digit-spoken row is below the cut-off: the 58–59 digit-spoken main spans come from **9 videos** (date 5–6, plain 7), so no group CI exists for digit-spoken accuracy at any level. The date "all labels" row sits exactly at the cut-off (10 videos), like the date win rate in §3. In the two plain combined rows (all labels, cardinal-spoken) the group CI is narrower than the clip CI at the lower end (99.1 vs 98.7; 99.0 vs 98.6). Their 2 errors sit in the two largest plain videos (NDR985mXdBY, 95 main plain spans; NpKmGZ0nZWg, 69), so a resample that draws either video also draws many correct spans `[INTERPRETATION]`.
 
 By deciding scorer (combined rule): CTC-decided 275 / 281 right (digit-spoken 29 / 29, cardinal-spoken 246 / 252, 1 tie); decoder-decided 180 / 180 right (digit-spoken 29 / 29 with 1 tie, cardinal-spoken 151 / 151).
 
@@ -117,7 +142,7 @@ All six combined errors are **CTC-decided, cardinal-spoken spans that CTC reads 
 
 **Verdict: passed. Gap 0.00 ≤ 10 points; `flag: false`, `stop: false`; the driver exited with code 0.** One decoder tie is excluded: 5c6hg2Vn43M_1604000_1619616 / s0, a digit-spoken year (ปีหนึ่งเก้าหกศูนย์), ΔDEC −0.121.
 
-`[INTERPRETATION]` With 0 errors in 58 digit-spoken spans, the data are consistent with a true digit-spoken accuracy as low as about 94 % (Clopper–Pearson), so a true gap of up to about 6 points cannot be ruled out. That is still below the 10-point limit.
+`[INTERPRETATION]` With 0 errors in 58 digit-spoken spans, the data are consistent with a true digit-spoken accuracy as low as about 94 % (Clopper–Pearson), so a true gap of up to about 6 points cannot be ruled out. That is still below the 10-point limit. The 58 spans come from only 9 videos (30 from NpKmGZ0nZWg), so no group CI is defined for this side (§4), and the CP bound, which treats spans as independent, is optimistic. Both sides of the gap are decoder-alone accuracies, which on TVSpeech are upper bounds (§8), so a passed check here says little about the decoder's prior on other data.
 
 Sensitivity: the prior-subtracted score (0002 change 2, span CE minus the span CE on 1 s of silence; computed from the recorded values, with no re-run). Note that it uses the span CE even for the 18 `bpe_cross` spans:
 
@@ -195,7 +220,14 @@ Every disagreement is listed. All labels are from the TVSpeech transcript (silve
 
 **F. `latin_adjacent` spans (7, reported separately):** 5c6hg2Vn43M_917552_930256 s0; 5c6hg2Vn43M_2251744_2272656 s0; NR0mnK1gqf0_402240_431584 s1; NR0mnK1gqf0_2373728_2402768 s2; NpKmGZ0nZWg_2406768_2426320 s0; _uoazRjhG_I_16384_45792 s1; 4ckwvRKN2F8_309408_338656 s0.
 
-## 7. Calibration evidence (0001 §6, 0002 change 5): no setting changed
+## 7. Calibration evidence (0001 §6, 0002 change 5) and the fixed settings (0004)
+
+**Settings now fixed before FLEURS** (0004, Accepted; the user's answers "Keep 0.5 (Recommended)" and "Fix as is (Recommended)"):
+- **ε = 0.02 nats/frame and ε_dec = 0.5 nats/span are fixed** (0004 decision 2). This closes the calibration step of 0001 §6 and 0002 change 5. They are not changed after any FLEURS run.
+- **Leak threshold stays at 0.5 for FLEURS** (0004 decision 1). 0002 change 1 is unchanged: the decoder decides `digit_leak` spans, CTC decides clean spans, and the per-scorer win rates stay in the report as checks.
+- These are the values this run used, so no TVSpeech figure changes.
+
+The evidence below is the draft's, unchanged. It is what 0004 based those decisions on.
 
 Every figure here is recomputed from the recorded scores in `scores.jsonl`, with no re-run. One setting moves at a time while the other two stay at their accepted values. A leak-threshold change reassigns the deciding scorer using the recorded `digit_leak_p`. "Changed" counts main spans whose outcome (cardinal, digit or tie) differs from the accepted settings. The prior check uses the decoder on every span, so ε and the leak threshold cannot move it.
 
@@ -204,7 +236,7 @@ Every figure here is recomputed from the recorded scores in `scores.jsonl`, with
 | ε | Ties | Changed | Became tie | Left tie | Winner flipped | Silver (combined) | Cardinal win rate |
 |---|---|---|---|---|---|---|---|
 | 0 / 0.005 / 0.01 | 1 | 1 | 0 | 1 | 0 | 456 / 462 | 0.861 |
-| **0.02 (accepted)** | 2 | 0 | — | — | — | 455 / 461 | 0.860 |
+| **0.02 (fixed)** | 2 | 0 | — | — | — | 455 / 461 | 0.860 |
 | 0.03 | 2 | 0 | 0 | 0 | 0 | 455 / 461 | 0.860 |
 | 0.05 | 5 | 3 | 3 | 0 | 0 | 454 / 458 | 0.861 |
 | 0.1 | 8 | 6 | 6 | 0 | 0 | 453 / 455 | 0.862 |
@@ -216,7 +248,7 @@ Among the 282 CTC-decided spans, |Δ| is below 0.02 for 1, below 0.05 for 4 and 
 | ε_dec | Ties | Changed | Silver (combined) | Prior gap |
 |---|---|---|---|---|
 | 0 | 1 | 1 (the date tie becomes digit, which is correct) | 456 / 462 | 0.00 |
-| 0.25 / **0.5 (accepted)** / 1.0 / 2.0 | 2 | 0 | 455 / 461 | 0.00 |
+| 0.25 / **0.5 (fixed)** / 1.0 / 2.0 | 2 | 0 | 455 / 461 | 0.00 |
 
 Over all 463 main spans, only 1 span has |ΔDEC| < 2.0 nats. The 5th percentile of |ΔDEC| is 6.98 nats and the median is 16.8.
 
@@ -227,7 +259,7 @@ Over all 463 main spans, only 1 span has |ΔDEC| < 2.0 nats. The 5th percentile 
 | 0.2 | 273 | 5 | 5 (all to correct) | 460 / 461 | 0.870 |
 | 0.3 | 237 | 1 | 1 (to correct) | 456 / 461 | 0.862 |
 | 0.4 | 211 | 1 | 1 (to correct) | 456 / 461 | 0.862 |
-| **0.5 (accepted)** | 181 | 0 | — | 455 / 461 | 0.860 |
+| **0.5 (fixed)** | 181 | 0 | — | 455 / 461 | 0.860 |
 | 0.6 | 149 | 1 | 1 (to wrong) | 454 / 461 | 0.857 |
 | 0.7 | 116 | 3 | 3 | 452 / 461 | 0.853 |
 | 0.8 | 74 | 7 | 6, plus 1 leaves tie | 450 / 462 | 0.846 |
@@ -235,23 +267,26 @@ Over all 463 main spans, only 1 span has |ΔDEC| < 2.0 nats. The 5th percentile 
 
 The distribution of the leak posterior over the 470 scored spans is **not bimodal on TVSpeech**: 173 spans below 0.15, **253 between 0.15 and 0.88**, and 44 at 0.88 or above (bins in `analysis.json`). The smoke test saw ≤ 0.15 on clean spans and ≥ 0.88 on affected spans; that gap does not hold here. The leak flag is not a proxy for the reading: digit-spoken spans have a median posterior of 0.53 (30 / 59 flagged), cardinal-spoken 0.31 (151 / 404 flagged).
 
-**Recommendation** (the user decides; nothing has been changed):
-- **ε: keep 0.02** `[ASSUMPTION]`. Between 0 and 0.03 no winner flips and at most 1 span changes tie status. A larger ε hides some CTC errors as ties but also drops correct spans, so it does not fix the errors.
-- **ε_dec: keep 0.5** `[ASSUMPTION]`. The decoder margins sit far from the threshold, so no value from 0.25 to 2.0 changes any span.
-- **Leak threshold: a method decision, not a calibration.** `[INTERPRETATION]` On TVSpeech the threshold does not separate two groups of spans. In effect it sets how many spans the decoder decides, and silver accuracy rises steadily as the decoder decides more (decoder alone 462 / 462; CTC alone 441 / 462). Lowering the threshold to 0.2 fixes 5 of the 6 errors, but that choice would be tuned on the same silver set that is used to judge it. `[ASSUMPTION]` My recommendation is to keep 0.5 as accepted for now. The question the user should decide is whether the decoder should decide **every** span (an amendment to 0002 change 1). Any change should be made before FLEURS and backed by evidence that does not come from this silver set alone (see §8).
+**What the evidence showed** (the draft's recommendation, now settled by 0004 as above):
+- **ε.** Between 0 and 0.03 no winner flips and at most 1 span changes tie status. A larger ε hides some CTC errors as ties but also drops correct spans, so it does not fix the errors.
+- **ε_dec.** The decoder margins sit far from the threshold, so no value from 0.25 to 2.0 changes any span.
+- **Leak threshold: a method decision, not a calibration.** `[INTERPRETATION]` On TVSpeech the threshold does not separate two groups of spans. In effect it sets how many spans the decoder decides, and silver accuracy rises as the decoder decides more (decoder alone 462 / 462; CTC alone 441 / 462). Lowering the threshold to 0.2 fixes 5 of the 6 errors, but that choice would be tuned on the same silver set that judges it, which is why 0004 decision 1 keeps 0.5. The decoder-alone figure is also an upper bound, not an estimate (§8), so it is not by itself evidence that the decoder should decide more spans.
 
 ## 8. Limitations
 
-- **Clips are not independent.** The 463 main spans come from only 16 source videos (18 in the manifest). The source video is inferred from the clip id prefix `[ASSUMPTION]`. 30 of the 59 digit-spoken spans come from one video (NpKmGZ0nZWg). The accepted bootstrap resamples clips, which understates the uncertainty. A video-level bootstrap (same seed, 1,000 resamples; a sensitivity check only, not the spec measure) gives these wider CIs: cardinal win rate overall [0.754, 0.960] (clip-level [0.817, 0.902]), date [0.281, 0.842] (clip-level [0.295, 0.565]), plain [0.881, 0.974]; mean Δ overall [2.712, 4.502]; mean ΔDEC overall [9.72, 21.77]; combined silver overall [0.967, 1.000]; CTC-alone silver overall [0.916, 0.974].
-- **The decoder's perfect silver score needs care.** `[ASSUMPTION]` TVSpeech and Typhoon Whisper come from the same publisher. Whether the TVSpeech test audio or transcripts were in the model's training data is not known and was not checked. If they were, the teacher-forced decoder could favour the transcribed reading for reasons other than the audio. Also, the silver label is always the transcript text, while the other candidate is generated by our code, so any unnatural generated text works in the label's favour.
-- **Thin coverage.** Phone: no data. Price (12) and time (5) are cardinal-only. Digit-spoken spans exist only in date (36) and plain (23), so the prior check and digit-spoken accuracy rest on 58–59 spans.
+- **Training overlap: the decoder's 462/462 is an upper bound, not an estimate** (0004 §4; wording from `docs/research/asr-models.md` §7.3 point 5). The model authors state that TVSpeech is free of training overlap, but publish no method. Same-channel overlap with GigaSpeech2-th, which is over 95 % of the encoder's training data, cannot be excluded. The decoder was trained on transcripts with the same number conventions as TVSpeech's labels. So read the decoder-alone silver accuracy, 462 / 462, as an **upper bound, not as an estimate of the decoder's accuracy on other data**. The same applies to the decoder-decided 180 / 180 and to the decoder-based prior check (§5). The overlap verdict is "unknown" (asr-models.md §7.1). `[ASSUMPTION]` (asr-models.md §7.3 point 4): the CTC head runs on the same frozen encoder, so any acoustic overlap would also help CTC (441 / 462); the gap between the two fits a decoder language-model prior better than acoustic overlap, but does not rule overlap out.
+- **The silver label favours the transcript.** The silver label is always the transcript text, while the other candidate is generated by our code, so any unnatural generated text works in the label's favour.
+- **Clips are not independent; the group CI covers videos, not the channel.** The 463 main spans come from 16 source videos (18 in the manifest), with the key `clip_id.rsplit("_", 2)[0]` (0004 §3). 30 of the 59 digit-spoken spans come from one video (NpKmGZ0nZWg). The group CIs (§§3–4) account for clustering by video. They do not account for a shared channel: all clips sit in one `thaipublica-cc` folder, so they probably come from one channel `[ASSUMPTION]` (0004 §3), and 16 videos from one channel are not 16 independent sources.
+- **Group CIs at or below the cut-off.** Price (4 videos) and time (3) have no group CI. Date has a win-rate group CI at exactly 10 videos, but no group CI for mean Δ (6 CTC videos) or mean ΔDEC (9 decoder videos, although it has 41 decoder spans). No digit-spoken silver accuracy has a group CI (9 videos overall).
+- **Thin coverage.** Phone: no data. Price (12) and time (5) are cardinal-only. Digit-spoken spans exist only in date (36) and plain (23), so the prior check and digit-spoken accuracy rest on 58–59 spans from 9 videos.
 - **Known wrong span** (0003): 4OjNzVsrxBI_749664_778912 / s10 is parsed as 40,000,000. It is counted as a correct cardinal win, as 0003 recorded.
 - **Peak MPS memory was not measured.** Only CPU-side maximum RSS (1.34 GB) was recorded.
-- **Time format:** the mean Δ CI skipped 61 of 1,000 resamples with no CTC-decided span, and the ΔDEC CI is undefined (n = 3).
+- **Time format:** the mean Δ clip CI skipped 61 of 1,000 resamples with no CTC-decided span, and the ΔDEC clip CI is undefined (n = 3). All time group CIs are undefined (3 videos).
 - **The prior-subtracted sensitivity in §5** applies the span CE to the 18 `bpe_cross` spans and does not use the sentence-CE rule of 0002 change 4.
-- **Calibration and evaluation share one set.** The TVSpeech silver set is both the calibration set (0001 §6, 0002 change 5) and the only labelled check, so the §7 grid shows sensitivity, not an independent tuning result.
+- **Calibration and evaluation share one set.** The TVSpeech silver set is both the calibration set (0001 §6, 0002 change 5) and the only labelled check, so the §7 grid shows sensitivity, not an independent tuning result. The settings are now fixed (0004), so FLEURS cannot be tuned after the fact.
+- **The silver group CIs** (§4) were computed outside `summary.json`, by a read-only script, with my own gate count for silver accuracy `[ASSUMPTION]`. Their output folder sits in this agent's worktree (Provenance), which is git-ignored and is lost if the worktree is removed.
 
 ## 9. What was not done
 
-- FLEURS was not run, as the scope requires.
-- No setting, constant or code was changed. The analysis in §§4–8 beyond `summary.json` was computed read-only from the run files by `analyze_run.py`, which is kept with the results under `data/results/` (git-ignored).
+- **FLEURS was not run.** It runs next, with the fixed settings (§7), after the N1–N3 hardening round of `eval.resummarize` from qa Phase B (`docs/quality/reports/2026-11-26-evaluation-analyst-group-ci-build.md`) is merged. None of N1–N3 changes a TVSpeech figure: N1 (an `out` path inside the run folder is not refused) did not occur, since the re-summary was written under `data/results/`; N2 (settings read from `summary.json` only) does not bite, since `summary.json` and `run_manifest.json` agree on 0.02, 0.5, 1,000 and 20261121; N3 (`\d` matches non-ASCII digits) does not bite, since all 570 TVSpeech ids are ASCII.
+- **No audio was re-run, and no setting, constant or code was changed.** The group CIs come from the read-only re-summary; the analysis in §§4–8 beyond `summary.json` was computed read-only from the run files by `analyze_run.py` and `silver_group_ci.py` (git-ignored, see Provenance). Nothing under `data/runs/` was written.
