@@ -6,11 +6,12 @@
   - `docs/decisions/0001-scoring-method.md` (Gate 2, 2026-11-21)
   - `docs/decisions/0002-decoder-scorer-for-digit-leak.md` (2026-11-21; amends 0001 §7 and answers the Phase A questions in "Clarifications of 0001")
   - `docs/decisions/0004-tvspeech-calibration-and-group-ci.md` (v2, 2026-11-25; decision 3 and §3 amend 0001 §8: a second, group-level CI)
-- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); updated on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31); latest update on `qa-reviewer/phase-b-n1-n3-fix` (Phase B of the N1–N3 fix: RGRP-32 … 34 for `out` paths that are ancestors of run_dir or pass through it; then RGRP-35 … 37 and stricter RGRP-32/33 for the lead's answers on B1, PLAN-19 and PLAN-20)
+- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); updated on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31); latest update on `qa-reviewer/phase-b-n1-n3-fix` (Phase B of the N1–N3 fix: RGRP-32 … 34 for `out` paths that are ancestors of run_dir or pass through it; then RGRP-35 … 37 and stricter RGRP-32/33 for the lead's answers on B1, PLAN-19 and PLAN-20); latest update on `qa-reviewer/phase-b-fleurs-run` (Phase B of the FLEURS run report: PLAN-02 retired; check proposals PROP-08 and PROP-10 for PLAN-08 and PLAN-10, not built)
 - Status values:
   - `active`: written; it runs now and fails until the module is built.
   - `planned`: not written; a number or a rule is missing.
   - `retired`: no longer applies.
+  - `proposal`: a check qa proposes for a planned item; not written until research-lead answers the question it lists.
 
 ## How to run
 
@@ -662,11 +663,24 @@ How these tests were checked: a scratch reference implementation lived outside t
 ### Planned (not written)
 | ID | What | Spec | Why planned |
 |---|---|---|---|
-| PLAN-02 | the leak detector separates known spans (≤ 0.15 clean, ≥ 0.88 leaked; "20 นาที" is flagged) | §7, 0002 evidence | Needs the model and a labelled span list |
-| PLAN-08 | secondary variant table | §4 | Format not specified. The variant records are in `scores.jsonl`, but no table is built from them yet. |
-| PLAN-10 | run report: TVSpeech credit, licence version unknown, dropped ids, and the prior-check stop rule | §2, §8, ch. 6 | Report format not specified. The manifest part is RUN-04/RUND-08, and the stop rule is RUND-13 … 18. |
+| PLAN-08 | secondary variant table | §4 | Format not specified. The variant records are in `scores.jsonl`. The first table was built by hand, read-only, in the FLEURS run report (`docs/reports/2026-11-26-fleurs-run.md` §7) under the analyst's own `[ASSUMPTION]` rule; no code builds it. Check proposal: PROP-08 below. |
+| PLAN-10 | run report: TVSpeech credit, licence version unknown, dropped ids, and the prior-check stop rule | §2, §8, ch. 6 | Report format not specified. The manifest part is RUN-04/RUND-08, and the stop rule is RUND-13 … 18. All items were found present by hand in the FLEURS run report (qa report `2026-11-26-evaluation-analyst-fleurs-run.md`). Check proposal: PROP-10 below. |
+
+#### Check proposals for PLAN-08 and PLAN-10 (proposed, not built)
+Proposed in Phase B of the FLEURS run report (2026-11-26). Status `proposal`: not written, and not to be written until research-lead (and, where marked, the user) answers the question in the last column. Neither may be loosened to fit a report; a report that fails one is a finding for its author.
+
+| ID | Would check | Spec | Status and what it needs |
+|---|---|---|---|
+| PROP-10a (`data`) | every FLEURS run report under `docs/reports/` lists each of the dropped clip ids in `data/interim/manifests/fleurs_th_th.meta.json` (`dropped[*].clip_id`, 13 today) and no other id as dropped; the same ids equal `run_manifest.json` `dropped_clip_ids` of each run the report names | 0001 §2 (decision 4), §9 | proposal. Needs: a rule for how a report names its run ids (for example a fixed `FLEURS run id` row in the provenance table) so the test can find the run folder; skipped when `data/` is absent |
+| PROP-10b | every run report that uses TVSpeech (as the run or as the gate) credits it (`typhoon-ai/TVSpeech`, arXiv:2601.13044) and says the licence is "CC-BY" with the version unknown | 0001 §2 | proposal. Needs: the exact required phrases, or a short required block, fixed by research-lead. Free-text matching of prose is brittle, so qa proposes literal markers rather than paraphrase checks |
+| PROP-10c | every FLEURS run report states the 0002 change 6 stop rule and the gate result, and the result it states equals `fleurs_report_gate` in the named run's `summary.json` (`reportable`, `prior_check_flag`, `gap_points`, `settings_match`) | 0002 ch. 6; RUND-13 … 18 | proposal (`data` for the equality part). Needs: the marker rule of PROP-10a |
+| PROP-10d | every FLEURS run report carries the fixed caveats: "without ground truth" (0001 §2), the 0004 §3(c) sentence-id caveat, the training-overlap status for FLEURS ("not stated", asr-models.md §7.3 point 6), and no pooled TVSpeech + FLEURS figure | 0001 §2, §8; 0004 §3(c), §4 | proposal. Needs: the literal markers, as in PROP-10b. "No pooled figure" can only be checked as "no row or sentence labelled as both datasets", so qa proposes keeping that part a manual check |
+| PROP-10e (`data`) | the provenance hashes a report prints (prefix…suffix form) match the files in the run folders it names | 0001 §9 | proposal. Needs: the marker rule of PROP-10a. Today checked by hand |
+| PROP-08a | a public builder function for the variant table (proposed name `eval.metrics.variant_table(records, eps, eps_dec)`), tested on synthetic records: each variant against the main cardinal under the span's deciding scorer and its tie rule; sentence CE for `bpe_cross` spans; "best of three"; no CI; never changes `summarize` (variants are already ignored by `span_results_from_records`, see `tests/test_eval_run_io.py`) | 0001 §4; 0002 cl. 5, ch. 4, cl. 16 | proposal. Needs a spec decision first: the comparison rule is the analyst's `[ASSUMPTION]`; it does not say which main reading a digit-family variant (`digit_o`) is compared with, nor what happens when only a variant has a token crossing the span edge. Then a builder (evaluation-analyst) |
+| PROP-08b | once PROP-08a exists: a FLEURS run report's variant table equals `variant_table` on the named run (`data`) | 0001 §4 | proposal; depends on PROP-08a and the marker rule of PROP-10a |
 
 Retired from the planned list:
+- PLAN-02 (the leak detector separates known spans: ≤ 0.15 clean, ≥ 0.88 leaked): retired by the user on 2026-11-26, answer verbatim "Retire it (Recommended)". Superseded by 0004 decision 1: the leak threshold stays at 0.5, fixed, and is not re-checked against a labelled span list. 0004 Evidence and both run reports show that the posterior does not split into two groups (TVSpeech 253 of 470 spans, FLEURS 204 of 375 between 0.15 and 0.88). The fixed threshold is CON-10.
 - PLAN-01 (ε and ε_dec equal their calibrated values): closed by 0004 decision 2 (ε = 0.02, ε_dec = 0.5, fixed) and decision 1 (leak threshold 0.5). Now CON-10.
 - PLAN-19 (an `out` that is an existing folder): decided by research-lead on 2026-11-26 (`ValueError` before any computation, whatever `overwrite`). Now RGRP-35, with RGRP-32 and RGRP-33 made stricter.
 - PLAN-20 (an existing `<out>.tmp`, including a planted symlink): decided by research-lead on 2026-11-26 (`ValueError` when `os.path.lexists`, before any computation; exclusive create). Now RGRP-36 and RGRP-37.
