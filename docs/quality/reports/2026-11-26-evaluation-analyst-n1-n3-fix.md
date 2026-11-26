@@ -106,3 +106,78 @@ Mutation check of the pins: a mutant with no existence check fails RGRP-32 ×4. 
 1. B1: do you agree it is blocking? The run folder gains entries, but nothing in it is deleted, replaced or moved. If you accept it as a note instead, RGRP-34 must go back to `planned` before the qa branch is merged, or main will have 7 failing tests.
 2. PLAN-19: should an `out` that resolves to an existing folder be refused up front (and with `ValueError` or `IsADirectoryError`), so that nothing is computed or written beside it?
 3. PLAN-20: should the tmp write refuse to follow an existing `<out>.tmp` (exclusive create), and should that be part of this fix round or left for later?
+
+## Re-check: fix round 1 (1a7ea14)
+
+- Branch under review: `evaluation-analyst/n1-n3-fix` at 1a7ea14, one commit on dccb66e. Only `src/masked_asr_alignment/eval/resummarize.py` changed (+60 / −16). Nothing changed under `tests/`, `docs/` or `data/` since be1e70d. The commit message has no attribution lines. The builder's worktree `src/` is identical to 1a7ea14.
+- Lead answers applied (2026-11-26):
+  - B1 is blocking, and every filesystem step uses the resolved `out`.
+  - PLAN-19: an existing folder as `out` raises `ValueError` before any computation, whatever `overwrite` says.
+  - PLAN-20: an existing `<out>.tmp` (`os.path.lexists`) raises `ValueError` before any computation, and the tmp file is created with mode "x".
+- Tests on qa commit 06d5b91: RGRP-32 and RGRP-33 are now stricter, and RGRP-35 ×8, RGRP-36 ×12 and RGRP-37 ×2 are new. That makes 702 items.
+- Round: 2 for this branch. B1 from round 1 is fixed, and no earlier failure repeats.
+
+### Verdict: **pass with notes**
+
+There are no blocking findings. B1 is fixed, and PLAN-19 and PLAN-20 are built as the lead decided. Every item passes on the merged code, except the RUND-09 skip, which comes from the extract.
+
+### Test results
+
+| Where | Model off | Model on |
+|---|---|---|
+| Builder worktree, 1a7ea14, its own 665 items | 646 passed, 19 skipped | not run |
+| Merged extract (`git merge-tree` of 1a7ea14 and qa 06d5b91, tree 2139e28, no conflicts), 702 items | 682 passed, 20 skipped | 701 passed, 1 skipped |
+| Expected on a real merge (RUND-09 runs in a git checkout) | 683 passed, 19 skipped | 702 passed |
+
+For comparison, here is what the same 702 items give on earlier code, model off:
+
+| Code | Passed | Failed | Skipped | What fails |
+|---|---|---|---|---|
+| Base be1e70d | 594 | 89 | 19 | the 52 hardening items and all 37 path items |
+| dccb66e (merged extract) | 645 | 37 | 20 | all 37 path items |
+
+| Tests | Round 1 (dccb66e) | Round 2 (1a7ea14) |
+|---|---|---|
+| RGRP-24 … 31, GRP-12, RGRP-14 | pass | pass |
+| RGRP-32 (×4), RGRP-33 (×4), stricter | fail (`FileExistsError`, or `IsADirectoryError` after the computation) | pass |
+| RGRP-34 (×7), B1 | fail | pass |
+| RGRP-35 (×8), PLAN-19 | fail | pass |
+| RGRP-36 (×12), RGRP-37 (×2), PLAN-20 | fail | pass |
+
+### Review of the diff
+- **Check order** (`resummarize.py:174-181`):
+  1. containment (`_resolved_out`, which returns the resolved path);
+  2. existing folder → `ValueError`;
+  3. `os.path.lexists(<out_r>.tmp)` → `ValueError`;
+  4. `out_r.exists() and not overwrite` → `FileExistsError`;
+  5. then the settings and manifest checks, as before.
+
+  The containment check still comes first (RGRP-30). Nothing is computed or written before step 4.
+- **Writes** (`_write_atomic`, `:103-117`): `mkdir` of `out_r.parent`, `open(tmp, "x")`, then `tmp.replace(out_r)`. All use the resolved path. A failed `open` (an entry appeared after the pre-check) raises without touching anything (RGRP-37).
+- **Output document:** unchanged. A re-summary of the recorded TVSpeech run with 1a7ea14 matches the base be1e70d output in every key except the provenance pair `git_commit` and `git_dirty` (the extract is not a git checkout, so `"unknown"` / `null`). Group CI [0.754, 0.960] over 16 groups; clip CI unchanged.
+- **Run folder:** the four files of `data/runs/20261125-tvspeech-full-b69f3be/` and the TVSpeech manifest keep the same sha256 and mtime (2026-11-25 23:16:36) after every run in this re-check.
+- **N3 (docstring):** fixed. `resummarize.py:3-9` now lists what is read from both run files.
+
+### The two behaviours the builder flagged
+
+**(a) A symlink `out` to a file outside the run replaces the target, not the link.** This does not conflict with the lead decisions or with "nothing is written". It is the direct consequence of the lead's answer on B1 (every step uses the resolved `out`). The containment check runs on that same resolved path, so a link into the run folder is refused (RGRP-24 `out-via-symlink-to-run`). I checked it on 1a7ea14 with a scratch test:
+- with `overwrite=False`, an existing target gives `FileExistsError` and nothing changes;
+- with `overwrite=True`, the target gets the document and the link stays a link;
+- a dangling link makes its target's missing parent folders and the file, all outside the run folder;
+- the run folder is byte-identical in each case.
+
+The only thing written is the requested document, at the place `out` names. One limit is not covered by any decision: the containment check protects only the run being re-summarized. An `out` (link or not) naming a file in *another* run folder, with `overwrite=True`, replaces it. This was already true before this round, and nothing in this fix makes it worse. I record it as note N4.
+
+**(b) After a successful exclusive create, a failed write or rename removes the tmp file.** This does not conflict, and it supports "nothing is written". `unlink` runs only after `open(tmp, "x")` succeeded, so the entry is one this call created. A failed `open`, which is the planted-link case, is outside the `try` and removes nothing. `unlink` does not follow symlinks, so even an entry swapped in after creation would be removed as a link, never through it. Checked on 1a7ea14: a folder created at `out` during the computation makes the rename fail with `IsADirectoryError`, no `<out>.tmp` is left, and the folder and its contents are kept. No spec rule needs this, so it is not pinned by a test; see question 1 below.
+
+### Findings
+- **Blocking:** none. B1 (round 1) is fixed.
+- **N1 (round 1, stray `<ancestor>.tmp`):** closed by PLAN-19 (RGRP-32, RGRP-33, RGRP-35).
+- **N2 (round 1, planted `<out>.tmp` symlink):** closed by PLAN-20 (RGRP-36, RGRP-37).
+- **N3 (round 1, docstring):** fixed.
+- **N4 (new, non-blocking):** `resummarize.py:174`. The containment check covers only `run_dir`. With `overwrite=True`, an `out` that names a file in another run folder (for example `data/runs/<other run>/summary.json`, directly or through a symlink) replaces that file. This is unchanged from the base, and it is the user's explicit request. No decision covers it.
+- **N5 (new, cosmetic):** the folder refusal message (`:177`) and the tmp refusal message (`:180`) give the resolved paths but no spec reference, unlike the N1 message. This is cosmetic.
+
+### Open questions for research-lead
+1. Should (b), no `<out>.tmp` left after a failed write or rename, be pinned by a test? It holds on 1a7ea14, but no decision requires it.
+2. N4: should `resummarize` also refuse an `out` inside any folder under `data/runs/`, not only the run being re-summarized, or does `overwrite=True` stay the user's responsibility?
