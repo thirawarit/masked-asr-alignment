@@ -6,7 +6,8 @@
   - `docs/decisions/0001-scoring-method.md` (Gate 2, 2026-11-21)
   - `docs/decisions/0002-decoder-scorer-for-digit-leak.md` (2026-11-21; amends 0001 §7 and answers the Phase A questions in "Clarifications of 0001")
   - `docs/decisions/0004-tvspeech-calibration-and-group-ci.md` (v2, 2026-11-25; decision 3 and §3 amend 0001 §8: a second, group-level CI)
-- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); updated on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31); latest update on `qa-reviewer/phase-b-n1-n3-fix` (Phase B of the N1–N3 fix: RGRP-32 … 34 for `out` paths that are ancestors of run_dir or pass through it; then RGRP-35 … 37 and stricter RGRP-32/33 for the lead's answers on B1, PLAN-19 and PLAN-20); latest update on `qa-reviewer/phase-b-fleurs-run` (Phase B of the FLEURS run report: PLAN-02 retired; check proposals PROP-08 and PROP-10 for PLAN-08 and PLAN-10, not built)
+  - `docs/decisions/0005-gate-4-results-review.md` (2026-11-26; §3 amends 0001 §4 and §8: the variant comparison rule and the `variant_best` flag; §4: the report-format markers). Accepted by the user at Gate 4; the user's answers for these two parts, verbatim: "Accept, and add a flag (Recommended)" and "Manim animations, Docker image, Report-format checks". It was not yet committed when these tests were written; they follow the Accepted text in the main checkout.
+- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); updated on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31); latest update on `qa-reviewer/phase-b-n1-n3-fix` (Phase B of the N1–N3 fix: RGRP-32 … 34 for `out` paths that are ancestors of run_dir or pass through it; then RGRP-35 … 37 and stricter RGRP-32/33 for the lead's answers on B1, PLAN-19 and PLAN-20); latest update on `qa-reviewer/phase-b-fleurs-run` (Phase B of the FLEURS run report: PLAN-02 retired; check proposals PROP-08 and PROP-10 for PLAN-08 and PLAN-10, not built); latest update on `qa-reviewer/phase-a-0005` (Phase A for 0005 §3 and §4: VAR-01 … 21, RVAR-00 … 04, RPT-00 … 09; PROP-08a/b and PROP-10a–e became tests; PLAN-08 and PLAN-10 closed, PLAN-21 … 23 opened)
 - Status values:
   - `active`: written; it runs now and fails until the module is built.
   - `planned`: not written; a number or a rule is missing.
@@ -163,7 +164,7 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 703 items in 30 files.
+Counts are collected items, with each parametrized case counted. Total: 795 items in 33 files.
 - 261 before 0002.
 - 334 after round 1.
 - 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
@@ -180,7 +181,15 @@ Counts are collected items, with each parametrized case counted. Total: 703 item
 - 665 after the lead's answers to the hardening questions Q1–Q3 (2026-11-26): RGRP-30 ×2 (Q3: the containment check comes before the existence check) and RGRP-31 ×10 (Q2: a setting missing from summary.json). Q1 confirmed RGRP-28 as written. On 5c6ea1c (model off): 594 passed, 52 failed, 19 skipped. The 52 failures are the 40 above plus RGRP-30 ×2 (`FileExistsError` instead of `ValueError`) and RGRP-31 ×10 (`KeyError` for an absent eps, eps_dec, n_resamples or seed; `TypeError` for a null one; no error for leak_threshold, absent or null).
 - 678 after the Phase B review of the N1–N3 fix (dccb66e): RGRP-32 ×4, RGRP-33 ×2, RGRP-34 ×7 (`tests/test_eval_resummarize_paths.py`). On a merged extract of dccb66e and these tests (model off): 651 passed, 7 failed, 20 skipped (the extra skip is RUND-09, not a git checkout; a real merge gives 652 / 7 / 19); model on: 670 passed, 7 failed, 1 skipped. The 7 failures are RGRP-34 (blocking finding B1 of `docs/quality/reports/2026-11-26-evaluation-analyst-n1-n3-fix.md`); RGRP-32 and RGRP-33 pin behaviour that is safe today and must stay safe.
 - 702 after the lead's answers to the Phase B questions (2026-11-26: B1 blocking; PLAN-19 and PLAN-20 decided, in this round). RGRP-33 grows from 2 to 4 ancestors, and RGRP-32 and RGRP-33 now require `ValueError` before any computation with nothing written anywhere (stricter, not looser: they used to accept `ValueError` or `OSError`, and RGRP-33 pinned only the runs area). New: RGRP-35 ×8 (PLAN-19), RGRP-36 ×12 and RGRP-37 ×2 (PLAN-20). PLAN-19 and PLAN-20 move from the planned list to these items. Counts with model off: on the base be1e70d, 594 passed, 89 failed, 19 skipped (the 52 hardening items plus all 37 in `test_eval_resummarize_paths.py`). On a merged extract of dccb66e and these tests, 645 passed, 37 failed, 20 skipped (all 37 path items fail; the extra skip is RUND-09). With a scratch reference fix (`refimpl_round1.py`), 682 passed, 20 skipped. On the merged extract of 1a7ea14 (fix round 1) and these tests: 682 passed, 20 skipped (model off); 701 passed, 1 skipped (model on).
-- 703 now: +1, CON-10 (was PLAN-01: the fixed ε, ε_dec and leak threshold of 0004 decisions 1 and 2). It passes on be1e70d and on 1a7ea14.
+- 703 after CON-10 (+1, was PLAN-01: the fixed ε, ε_dec and leak threshold of 0004 decisions 1 and 2). It passes on be1e70d and on 1a7ea14.
+- 795 now: +92 for 0005 §3 and §4 (branch `qa-reviewer/phase-a-0005`): VAR-01 … 21 (57 items, `tests/test_eval_variants.py`, 2 `data`), RVAR-00 … 04 (9, `tests/test_eval_run_variants.py`), RPT-00 … 09 (26, `tests/test_report_format.py`, 7 `data`). On the base 68dcbe4 (model off): **687 passed, 89 failed, 19 skipped**. The 89 failures are exactly the new items that need the build or the report markers:
+  - 57 VAR items and RVAR-01 … 04 (8): `masked_asr_alignment.eval.variants` does not exist (`ModuleNotFoundError`), and summary.json has no `variant_best`;
+  - 24 RPT items: both run reports lack the 0005 §4 markers (`### Provenance` instead of `## Provenance`; no `Run id:` / `Commit:` / `Prior check:` line; no `## Dropped clips`; the caveats in other words). evaluation-analyst adds them after the merge (0005 §4).
+  - The 3 new passes are guards that must keep passing: RVAR-00 (the fake run's spans, as the expected table assumes), RPT-00 and RPT-00b (which files are run reports).
+- How these were checked (scratch files in the session scratchpad, on no branch):
+  - `refimpl_0005.py`, a reference for 0005 §3 loaded as a pytest plugin: all 769 items outside `test_report_format.py` pass or skip (750 passed, 19 skipped), including VAR-20 and VAR-21 on the recorded runs. It passes too under all three readings of the crossing rule that PLAN-21 leaves open (sentence CE if any of the three readings crosses; the rule-1 measure for both comparisons; pairwise), because no test has the disputed case.
+  - Five mutants of it are each caught: flag at exactly the threshold (VAR-09 ×4, VAR-10 ×2 fail), beating the paired main only (10 fail), sentence CE only for span-level `bpe_cross` (VAR-07, VAR-13 ×2), a share over main + latin spans (VAR-15 ×3, VAR-20, RVAR-02 ×2), and no flag in summary.json (RVAR-01 … 04).
+  - `check_reports.py` runs the RPT tests on scratch copies of both reports with the markers added: both pass; nine broken copies are each caught (a `Commit:` line before its `Run id:`, a wrong commit, a gap of 2.50, an extra and a missing dropped id, a bold caveat, a `Run id:` line with extra text, no gate run in the FLEURS report, a variant_best clip id without `.wav`, a missing caveat).
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -208,6 +217,9 @@ Counts are collected items, with each parametrized case counted. Total: 703 item
 | `test_eval_group_ci_lead_decisions.py` | eval.resummarize, eval.run (0004 dec. 3 lead decisions 1, 2, 4) | 9 | new (RGRP-19 … 23, Phase B) |
 | `test_eval_resummarize_hardening.py` | eval.resummarize, eval.run (lead decisions on qa notes N1–N3 and questions Q1–Q3) | 46 | new (RGRP-24 … 31, hardening round) |
 | `test_eval_resummarize_paths.py` | eval.resummarize, `out` paths outside run_dir that are its ancestors or pass through it (0004 consequences, step 4) | 37 | new (RGRP-32 … 37, Phase B of the N1–N3 fix and the lead's answers on B1, PLAN-19, PLAN-20) |
+| `test_eval_variants.py` | eval.variants (0005 §3) | 57 (2 `data`) | new (VAR-01 … 21) |
+| `test_eval_run_variants.py` | eval.run, summary.json `variant_best` (0005 §3.2), fake model | 9 | new (RVAR-00 … 04) |
+| `test_report_format.py` | docs/reports/*-run.md markers (0005 §4) | 26 (7 `data`) | new (RPT-00 … 09; PROP-10a–e, PROP-08b) |
 | `test_data_fixtures.py` | data.fixtures, data.manifest | 17 (2 `synthetic`) | new (FIX-01 … 12, MAN-W1/2, DATA-12) |
 | `test_constants.py` | constants | 10 | +2; +1 CON-09; +1 CON-10 (was PLAN-01) |
 | `test_data_loading.py` | data.* | 13 (2 `data`) | — |
@@ -660,26 +672,114 @@ The lead then answered the Phase B questions (2026-11-26): B1 is blocking ("noth
 
 How these tests were checked: a scratch reference implementation lived outside the worktree, in the session scratchpad (`refimpl.py`), and was loaded as a pytest plugin. With it, all 601 items pass or skip (582 passed, 19 skipped), including GRP-10/11 and RGRP-14 on the real data. It is not on any branch.
 
+### 0005 §3: the variant comparison rule and the `variant_best` flag
+**Proposed interface** (0005 §3.3: qa proposes the names, evaluation-analyst builds them). Inputs are score records as in `scores.jsonl` (`run_io.read_score_records`), because `SpanResult` holds only the main pair. Each record's own `bpe_cross` says whether that candidate has a token crossing the span edge; `scorer` is the span's deciding scorer.
+
+| Module | Name | Signature / contract |
+|---|---|---|
+| `eval.variants` (new) | `paired_main` | `(reading) -> "cardinal" \| "digit"`. `"cardinal"` for a name starting `cardinal_` (`cardinal_mong`, `cardinal_jud`, `cardinal_nalika`, `cardinal_o`, `cardinal_nueng`); `"digit"` for `digit_o`. `ValueError` for `"digit"`, `"cardinal"` or any other name (rule 1). |
+| | `VariantComparison` | frozen dataclass: `dataset, clip_id, span_id, format, reading, main_reading, scorer, measure, margin, outcome, latin_adjacent`. `measure` is `"span_score"` (CTC), `"dec_span_ce"` or `"dec_sentence_ce"` (decoder). `margin` is how much better the variant is than its paired main under `measure`: CTC `variant − main` span score; decoder `main − variant` CE. `outcome` is `"tie"` when \|margin\| < ε (CTC) or ε_dec (decoder), else `"variant"` (margin > 0) or `"main"`. |
+| | `compare_variants` | `(records, eps, eps_dec) -> list[VariantComparison]`, one per variant record (`main` False). Rule 1: the deciding scorer's measure; the decoder uses the sentence CE when the variant or its paired main reading crosses. No CI. |
+| | `variant_best_spans` | `(records, eps, eps_dec) -> list[(clip_id, span_id)]`: every flagged span, `latin_adjacent` ones included, each once. Rule 2: at least one variant beats the better of the two main readings by **more than** ε / ε_dec (exactly the threshold is not enough). |
+| | `summarize_variant_best` | `(records, eps, eps_dec) -> dict[str, dict]`. The rows of `metrics.summarize` (each format present, in its order, plus `"overall"`). Per row: `n_main, n_variant_best, variant_best_share, variant_best_spans, n_latin_adjacent, n_variant_best_latin_adjacent, variant_best_share_latin_adjacent, variant_best_latin_adjacent_spans`. `n_main` and `n_latin_adjacent` equal `summarize`'s `n_main` and `n_latin_adjacent_scored`. Each share is count / its own denominator, `None` when that is 0. Span lists hold `[clip_id, span_id]`. No CI keys. |
+| | refusals | `compare_variants` and `summarize_variant_best` raise `ValueError` for records of more than one dataset, and for a variant whose span lacks its main digit and main cardinal record. |
+| | `__all__` | the five names above |
+| `eval.run` | `summary.json` | adds a top-level `variant_best`: `summarize_variant_best` over the run's own records, with the run's eps and eps_dec; `None` when nothing was scored. `summary` and `group_ci` are unchanged and hold no variant key (0005 §3.2: the flag changes no main figure or CI). |
+| | `RunOutcome` | adds `variant_best: dict \| None = None`, equal to summary.json's. |
+
+Not decided by these tests (PLAN-21, PLAN-22): the measure when only the main reading a variant is *not* paired with crosses; the rule-1 outcome when the margin equals the threshold; a variant with no decoder score on a decoder-decided span.
+
+#### eval.variants (`tests/test_eval_variants.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| VAR-01 (×6) | `paired_main`: the five cardinal-family names → `"cardinal"`; `digit_o` → `"digit"` | 0005 §3.1 | active |
+| VAR-02 (×3) | `paired_main` refuses `"digit"`, `"cardinal"` and an unknown name | §3.1 | active |
+| VAR-03 | a cardinal-family variant is compared with the main cardinal only: +0.2 over the cardinal is `"variant"` though the digit is better still; better than the digit but −0.2 against the cardinal is `"main"`; neither span is flagged | §3.1 | active |
+| VAR-04 (×2) | `digit_o` is compared with the main digit, CTC (+0.25) and decoder (+5); not flagged, because the main cardinal is better | §3.1 | active |
+| VAR-05 | CTC: the span score with ε; ±0.01 is a tie, +0.3 a variant win; the decoder values, the per-character score and the CTC sentence loss point the other way and are not used | §3.1; 0001 §6; 0002 cl. 5 | active |
+| VAR-06 | decoder: the summed span CE with ε_dec, on a span shaped like test/14078229348975221602.wav s0 (−0.02 tie, +8.98 variant, −1.02 main); CTC, mean per token and sentence CE are not used | §3.1; 0002 ch. 2, 5 | active |
+| VAR-07 (×5) | the sentence CE when the variant, its paired main, both, or both main readings cross; the span CE with no crossing | §3.1; 0002 ch. 4, cl. 16 | active |
+| VAR-09 (×10) | CTC flag: exactly ε above the better main reading is not flagged (ε = 0.25, and the real EPS with 0.0 − (−0.02) == 0.02 exactly); below is not; above is; with the digit or the cardinal as the better reading | §3.2 | active |
+| VAR-10 (×6) | decoder flag: 10.0 − 9.5 == 0.5 == ε_dec exactly is not flagged; 9.6 is not; 9.49 is; either main reading better | §3.2 | active |
+| VAR-11 (×4) | beating only one main reading, however far, is not enough (CTC and decoder; paired main only, other main only) | §3.2 | active |
+| VAR-12 | one variant that beats both is enough; the span is listed once; a span whose variants don't, or with no variant, is not flagged | §3.2 | active |
+| VAR-13 (×4) | the flag uses the sentence CE when the variant crosses or both main readings cross: a span CE that would flag does not, and a sentence CE that flags does | §3.1–3.2 | active |
+| VAR-14 | computing the flag leaves the records unchanged; `summarize` and `group_cis` are the same with and without the variant records, before and after; no main-summary key mentions variants | §3.2 | active |
+| VAR-15 (×5 + 1) | hand-computed toy table: count and share per format and overall, `latin_adjacent` counted separately, `None` shares for empty denominators, every flagged span listed (latin ones too) | §3.2 | active |
+| VAR-16 | the rows are `summarize`'s rows in its order; `n_main` and `n_latin_adjacent` equal its `n_main` and `n_latin_adjacent_scored` | §3.2; 0001 §8 | active |
+| VAR-17 | refuses mixed datasets and a variant without its main pair | 0001 §8 | active |
+| VAR-18 | public names; `VariantComparison` is a frozen dataclass with the proposed fields | §3.3 | active |
+| VAR-19 | no CI key in any row or comparison | §3.1 | active |
+| VAR-20 (`data`) | the recorded FLEURS run `20261126-fleurs-full-10b351a`, read-only: **1 main span** (test/14078229348975221602.wav s0, `cardinal_jud`, 10.22 − 2.00 = 8.22) and **2 `latin_adjacent` spans** (test/12537282641170654080.wav s0, `cardinal_jud`, 9.57 − 0.55 = 9.02; test/2139244420629869820.wav s0, `cardinal_mong`, 6.64 − 1.09 = 5.55) are flagged, all time. Rows: main 6 / 15 / 104 / 227 (352), flagged 0 / 1 / 0 / 0 (1); latin 0 / 6 / 5 / 12 (23), flagged 0 / 2 / 0 / 0 (2). The 36 comparisons are all decoder, all against the cardinal, and reproduce the report §7 "beats the main cardinal (ties)" column: main `cardinal_mong` 0 (1 tie), `cardinal_jud` 1 (0); latin 1 (0) and 1 (0). The run folder is byte-identical afterwards. | §3; FLEURS report §7 | active |
+| VAR-21 (`data`) | the TVSpeech gate run `20261126-tvspeech-full-10b351a`: 0 flagged (main 463, latin 7); the 2 `cardinal_nalika` comparisons (1 decoder, 1 CTC) both `"main"` | §3; FLEURS report §7 | active |
+
+The expected FLEURS count comes from the report §7 tables: the "Best of three" column gives 1 main span (`cardinal_jud`) and 2 `latin_adjacent` spans (`cardinal_mong` 1, `cardinal_jud` 1), and the rows "with a variant win or tie" name them with their span CEs. None of the three is `bpe_cross`, so the span CE decides, under every reading of the crossing rule. So yes: the 1 main span and the 2 `latin_adjacent` spans qualify under 0005 §3.2. On the 9 `bpe_cross` FLEURS time spans only the main cardinal crosses, so rule 1 gives the sentence CE there as the §7 table did, and the disputed case of PLAN-21 does not occur in the recorded runs.
+
+#### eval.run (`tests/test_eval_run_variants.py`, fake model)
+The fake's decoder CE is the length of the span reading, so on a "leak" clip the shortest reading wins: "08:30 น." gives cardinal_mong 16 against cardinal 19 and digit 25 (flagged); "02-123-4567" gives digit_o 28 against digit 31 and cardinal 48 (flagged); "06.30 น." after a Latin word gives a flagged `latin_adjacent` span. CTC-decided clips never flag (uniform emissions).
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RVAR-00 | guard: the fake run's spans, formats, scorers and variants are what the expected table assumes; no crossing | — | active (passes now) |
+| RVAR-01 | summary.json `variant_best` equals `summarize_variant_best` over the run's `scores.jsonl` with its eps and eps_dec; `RunOutcome.variant_best` is the same | §3.2 | active |
+| RVAR-02 (×5) | the hand-computed rows: time main 2 / flagged 1, latin 1 / 1; phone 1 / 1; date and plain 1 / 0; overall 5 / 2 (0.4), latin 1 / 1 | §3.2 | active |
+| RVAR-03 | with flagged spans, summary.json `summary` is still the reported `summarize` output and `group_ci` still `group_cis`; neither holds a variant key | §3.2 | active |
+| RVAR-04 | a run with no scored span records `variant_best: null` and `RunOutcome.variant_best is None` | §3.2 | active |
+
+### 0005 §4: report-format checks (`tests/test_report_format.py`)
+**Which files:** `docs/reports/*-run.md`, minus any name holding `listening-list` (the 0005 §1 listening list is not a run report). The file name names the dataset, `tvspeech` or `fleurs`.
+
+**How markers are read** (qa's reading of the literal markers; a report that fails one is a finding for its author, and the tests are not loosened to fit):
+- A line marker may start with a list bullet (`- ` or `* `). `Run id:` and `Commit:` hold only the value, optionally in backticks. `Commit:` is 7–40 lowercase hex.
+- In `## Provenance`, each `Run id:` line is followed by its own `Commit:` line before the next `Run id:`.
+- A run id names its dataset: it holds `tvspeech` or `fleurs`, as every run id so far does.
+- Sections run from the exact heading line to the next `#` or `##` heading.
+- Caveat sentences are matched word for word after whitespace is collapsed; markdown emphasis inside one breaks the match.
+- Where the caveats apply: the never-pooled sentence in every report; the TVSpeech credit and the decoder-alone upper bound in every report that uses TVSpeech data (its own run, or the gate run a FLEURS report names); the three FLEURS sentences in FLEURS reports.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RPT-00 | both existing run reports are found; each file name names one dataset | 0005 §4 | active (passes now) |
+| RPT-00b | self-check of the selection: a listening list is excluded by name, even one named `*-run.md`; other files are ignored | 0005 §1, §4 | active (passes now) |
+| RPT-01 (×2) | a `## Provenance` section with a `Run id:` line and its `Commit:` line for each run; no run named twice | §4; was PROP-10a/10e (marker rule) | active (fails now: `### Provenance`, no lines) |
+| RPT-02 (×2) | every run id names its dataset; a TVSpeech report names a TVSpeech run; a FLEURS report names a FLEURS run and its TVSpeech gate run | §4; 0002 ch. 6 | active (fails now) |
+| RPT-03 (×2) | a `## Dropped clips` section that lists clip ids or says "none" | §4; was PROP-10a | active (fails now) |
+| RPT-04 (×2) | a line starting `Prior check:` that gives "<gap> points" | §4; was PROP-10c | active (fails now) |
+| RPT-05 (×9) | the exact caveat sentences: TVSpeech report 3 (credit, never pooled, upper bound), FLEURS report 6 (credit, never pooled, without ground truth, sentence-id grouping, trained on FLEURS, upper bound) | §4; was PROP-10b, 10d | active (fails now) |
+| RPT-06 (×2, `data`) | each named run folder exists under `data/runs/` with a run of its dataset; the `Commit:` value is a prefix of the `git_commit` in summary.json and run_manifest.json | §4; 0001 §9; was PROP-10e (commit part) | active (fails now: no markers) |
+| RPT-07 (×2, `data`) | the ids in `## Dropped clips` are exactly the union of the named runs' `dropped_clip_ids` (FLEURS 13, TVSpeech 0); "none" when that is empty | §4; 0001 §2, §9; was PROP-10a | active (fails now) |
+| RPT-08 (×2, `data`) | the gap on every `Prior check:` line equals, to its printed decimals, `prior_check.gap_points` of each named TVSpeech run and `fleurs_report_gate.gap_points` of each named FLEURS run | §4; 0002 ch. 6; was PROP-10c | active (fails now) |
+| RPT-09 (`data`) | the FLEURS report contains the full clip id of every span `variant_best_spans` flags in its named FLEURS run (today the three of VAR-20) | 0005 §3.2; was PROP-08b | active (fails now: no `Run id:` line and no `eval.variants`) |
+
+Not covered (PLAN-23): the settings in Provenance (eps, eps_dec, leak threshold, resamples, seed) and the verdict on the `Prior check:` line have no literal form in 0005 §4, and neither do the provenance file hashes (the hash part of PROP-10e). "No pooled figure" stays a manual check, as PROP-10d proposed; the never-pooled sentence is RPT-05.
+
 ### Planned (not written)
 | ID | What | Spec | Why planned |
 |---|---|---|---|
-| PLAN-08 | secondary variant table | §4 | Format not specified. The variant records are in `scores.jsonl`. The first table was built by hand, read-only, in the FLEURS run report (`docs/reports/2026-11-26-fleurs-run.md` §7) under the analyst's own `[ASSUMPTION]` rule; no code builds it. Check proposal: PROP-08 below. |
-| PLAN-10 | run report: TVSpeech credit, licence version unknown, dropped ids, and the prior-check stop rule | §2, §8, ch. 6 | Report format not specified. The manifest part is RUN-04/RUND-08, and the stop rule is RUND-13 … 18. All items were found present by hand in the FLEURS run report (qa report `2026-11-26-evaluation-analyst-fleurs-run.md`). Check proposal: PROP-10 below. |
+| PLAN-21 | the measure for a variant when only the main reading it is **not** paired with has a crossing token (e.g. a cardinal-family variant on a span where only the main digit crosses), both for its rule-1 comparison and for the flag | 0005 §3.1–3.2; 0002 cl. 16 | The rule says "the variant or the main reading it is compared with". Three readings fit: (a) the sentence CE if any of the three readings crosses (all three judged with one measure, as cl. 16 does for the main pair); (b) the measure of the variant and its paired main, used for both comparisons; (c) pairwise, each comparison by its own two readings. The FLEURS §7 table, whose rule 0005 adopts, used the span-level `bpe_cross` flag, i.e. (a) for rule 1. No test has this case, and it does not occur in the recorded runs (only the main cardinal crosses there). Needs a ruling from research-lead. |
+| PLAN-22 | the rule-1 outcome when the margin equals the threshold exactly; and a variant with no decoder score (`variant_decoder_too_long`) on a decoder-decided span | 0005 §3.1; 0002 ch. 5 | The main tie rule (\|x\| < ε is a tie) makes exactly ε a win, while 0005 §3.2 ("by more than") and the FLEURS §7 rule ("> ε") make it no win. VAR-09/10 test the flag at the threshold only. For a variant with empty decoder fields, skip it (not compared, not flagged) and count it? No record has one today. Needs a ruling. |
+| PLAN-23 | the settings in `## Provenance` (eps, eps_dec, leak threshold, resamples, seed), the verdict on the `Prior check:` line, and the provenance file hashes (the hash part of PROP-10e) | 0005 §4; 0001 §9 | 0005 §4 lists them but gives no literal form, so a test would have to match prose. qa proposes literal lines, one per run, after its `Commit:` line: `Settings: eps=0.02, eps_dec=0.5, leak_threshold=0.5, n_resamples=1000, seed=20261121`, checked against summary.json; a verdict of exactly `passed`, `flagged` or `undefined` after the gap, checked against `flag`; and `sha256 <file>: <64 hex>` lines, checked against the run folder. Needs research-lead's choice (and evaluation-analyst's agreement, since the reports change). |
 
-#### Check proposals for PLAN-08 and PLAN-10 (proposed, not built)
-Proposed in Phase B of the FLEURS run report (2026-11-26). Status `proposal`: not written, and not to be written until research-lead (and, where marked, the user) answers the question in the last column. Neither may be loosened to fit a report; a report that fails one is a finding for its author.
+PLAN-08 (secondary variant table) and PLAN-10 (run report items) are closed by 0005 §3 and §4; see "Retired" below.
 
-| ID | Would check | Spec | Status and what it needs |
+#### Check proposals for PLAN-08 and PLAN-10 (became tests)
+Proposed in Phase B of the FLEURS run report (2026-11-26). 0005 §3 and §4 answered the questions they listed, and qa turned them into tests on `qa-reviewer/phase-a-0005`. Status `retired` here means "replaced by the tests named", not "dropped".
+
+| ID | Would check | Spec | Status |
 |---|---|---|---|
-| PROP-10a (`data`) | every FLEURS run report under `docs/reports/` lists each of the dropped clip ids in `data/interim/manifests/fleurs_th_th.meta.json` (`dropped[*].clip_id`, 13 today) and no other id as dropped; the same ids equal `run_manifest.json` `dropped_clip_ids` of each run the report names | 0001 §2 (decision 4), §9 | proposal. Needs: a rule for how a report names its run ids (for example a fixed `FLEURS run id` row in the provenance table) so the test can find the run folder; skipped when `data/` is absent |
-| PROP-10b | every run report that uses TVSpeech (as the run or as the gate) credits it (`typhoon-ai/TVSpeech`, arXiv:2601.13044) and says the licence is "CC-BY" with the version unknown | 0001 §2 | proposal. Needs: the exact required phrases, or a short required block, fixed by research-lead. Free-text matching of prose is brittle, so qa proposes literal markers rather than paraphrase checks |
-| PROP-10c | every FLEURS run report states the 0002 change 6 stop rule and the gate result, and the result it states equals `fleurs_report_gate` in the named run's `summary.json` (`reportable`, `prior_check_flag`, `gap_points`, `settings_match`) | 0002 ch. 6; RUND-13 … 18 | proposal (`data` for the equality part). Needs: the marker rule of PROP-10a |
-| PROP-10d | every FLEURS run report carries the fixed caveats: "without ground truth" (0001 §2), the 0004 §3(c) sentence-id caveat, the training-overlap status for FLEURS ("not stated", asr-models.md §7.3 point 6), and no pooled TVSpeech + FLEURS figure | 0001 §2, §8; 0004 §3(c), §4 | proposal. Needs: the literal markers, as in PROP-10b. "No pooled figure" can only be checked as "no row or sentence labelled as both datasets", so qa proposes keeping that part a manual check |
-| PROP-10e (`data`) | the provenance hashes a report prints (prefix…suffix form) match the files in the run folders it names | 0001 §9 | proposal. Needs: the marker rule of PROP-10a. Today checked by hand |
-| PROP-08a | a public builder function for the variant table (proposed name `eval.metrics.variant_table(records, eps, eps_dec)`), tested on synthetic records: each variant against the main cardinal under the span's deciding scorer and its tie rule; sentence CE for `bpe_cross` spans; "best of three"; no CI; never changes `summarize` (variants are already ignored by `span_results_from_records`, see `tests/test_eval_run_io.py`) | 0001 §4; 0002 cl. 5, ch. 4, cl. 16 | proposal. Needs a spec decision first: the comparison rule is the analyst's `[ASSUMPTION]`; it does not say which main reading a digit-family variant (`digit_o`) is compared with, nor what happens when only a variant has a token crossing the span edge. Then a builder (evaluation-analyst) |
-| PROP-08b | once PROP-08a exists: a FLEURS run report's variant table equals `variant_table` on the named run (`data`) | 0001 §4 | proposal; depends on PROP-08a and the marker rule of PROP-10a |
+| PROP-10a (`data`) | every FLEURS run report lists each dropped clip id and no other id as dropped; the same ids as `run_manifest.json` `dropped_clip_ids` of each run it names | 0001 §2 (decision 4), §9 | retired: now RPT-01 (the `Run id:` / `Commit:` marker rule it needed, 0005 §4), RPT-03 and RPT-07 (for every run report, not only FLEURS; the ids are checked against the named runs' `dropped_clip_ids`, which RUND-08 and MAN-03 tie to the meta file) |
+| PROP-10b | every run report that uses TVSpeech credits it and says the licence version is unknown | 0001 §2 | retired: now RPT-05, with 0005 §4's exact sentence "TVSpeech (typhoon-ai/TVSpeech) is licensed CC-BY; the licence version is not stated." in both reports (the FLEURS report uses the TVSpeech gate run). The arXiv citation is not part of the literal marker and is not tested. |
+| PROP-10c | every FLEURS run report states the stop rule and the gate result, equal to the named run's `fleurs_report_gate` | 0002 ch. 6; RUND-13 … 18 | retired: now RPT-04 and RPT-08 (the `Prior check:` line and its gap against `prior_check.gap_points` and `fleurs_report_gate.gap_points`), for every run report. The verdict wording is PLAN-23. |
+| PROP-10d | every FLEURS run report carries the fixed caveats | 0001 §2, §8; 0004 §3(c), §4 | retired: now RPT-05 (the four 0005 §4 sentences for FLEURS reports, never-pooled for every report). "No pooled figure" stays a manual check, as proposed. |
+| PROP-10e (`data`) | the provenance hashes a report prints match the files in the run folders it names | 0001 §9 | retired in part: the commit part is RPT-06; the hash part is PLAN-23 (0005 §4 gives no literal form for hashes) |
+| PROP-08a | a public builder function for the variant comparison, tested on synthetic records | 0001 §4; 0002 cl. 5, ch. 4, cl. 16 | retired: now VAR-01 … 19 (`eval.variants`, rule of 0005 §3.1: `digit_o` against the main digit, the either-reading crossing rule) and RVAR-00 … 04 (summary.json). The proposed name `eval.metrics.variant_table` became the module `eval.variants`, because the flag needs records, not `SpanResult` rows. |
+| PROP-08b (`data`) | a FLEURS run report's variant table equals the function on the named run | 0001 §4 | retired: now VAR-20 (the recorded FLEURS run, read-only) and RPT-09 (the report lists every flagged clip id, 0005 §3.2). The rest of the §7 table has no literal form and is not compared. |
+
+VAR-08 is not used: the check that the deciding scorer comes from the span's `scorer` field is part of VAR-05 and VAR-06.
 
 Retired from the planned list:
+- PLAN-08 (secondary variant table): closed by 0005 §3 (the user: "Accept, and add a flag (Recommended)"). Now VAR-01 … 21 and RVAR-00 … 04; open edges in PLAN-21 and PLAN-22.
+- PLAN-10 (run report: TVSpeech credit, licence version, dropped ids, prior-check stop rule): closed by 0005 §4 (the user chose "Report-format checks"). Now RPT-00 … 09; open parts in PLAN-23.
 - PLAN-02 (the leak detector separates known spans: ≤ 0.15 clean, ≥ 0.88 leaked): retired by the user on 2026-11-26, answer verbatim "Retire it (Recommended)". Superseded by 0004 decision 1: the leak threshold stays at 0.5, fixed, and is not re-checked against a labelled span list. 0004 Evidence and both run reports show that the posterior does not split into two groups (TVSpeech 253 of 470 spans, FLEURS 204 of 375 between 0.15 and 0.88). The fixed threshold is CON-10.
 - PLAN-01 (ε and ε_dec equal their calibrated values): closed by 0004 decision 2 (ε = 0.02, ε_dec = 0.5, fixed) and decision 1 (leak threshold 0.5). Now CON-10.
 - PLAN-19 (an `out` that is an existing folder): decided by research-lead on 2026-11-26 (`ValueError` before any computation, whatever `overwrite`). Now RGRP-35, with RGRP-32 and RGRP-33 made stricter.
@@ -737,3 +837,11 @@ The questions as asked are kept below for the record.
 3. **Re-summarize interface.** Proposed: `eval.resummarize.resummarize(run_dir, manifest, out, *, overwrite=False)` and a CLI. It takes the settings from the run's summary.json, writes only to `out`, and refuses a manifest whose sha256 differs from the one in run_manifest.json (RGRP-11). Is that refusal wanted? It makes the TVSpeech re-report fail if the manifest has been rebuilt since run b69f3be. Today the hash matches.
 4. **Edge cases of the key.** (a) The `tts_kanya` fixture (E2E-01) and any other dataset have no 0004 key: `grouping_key` → `None` and no group CI (GRP-06, 07). (b) A FLEURS clip without `fleurs_sentence_id` raises (GRP-05). (c) A TVSpeech id not matching `^(.+)_(\d+)_(\d+)$` is split anyway. The tests require nothing here because the fake ids in `test_eval_run.py` don't match. Should it be refused (PLAN-18)? Please confirm or change (a) to (c).
 5. **Group order, and reproducing the 0004 figure.** The tests take groups in order of first appearance (CBOOT-07). That makes singleton groups reproduce the clip bootstrap exactly, and it reproduces the evidence CI [0.754, 0.960] (RGRP-14); sorted keys give [0.752, 0.959]. Should the build be held to the exact published figure?
+
+## 0005 Phase A questions (open, for research-lead)
+Branch `qa-reviewer/phase-a-0005`. The tests avoid each undecided case, so any answer only adds tests.
+1. **Crossing in the main reading a variant is not paired with (PLAN-21).** When only that main reading has a crossing token, which measure decides the variant's rule-1 comparison and the flag: (a) the sentence CE whenever any of the three readings crosses, (b) the measure of the variant and its paired main, for both comparisons, or (c) pairwise? qa suggests (a): it is what the FLEURS §7 table did, and it judges all three readings with one measure, as cl. 16 does for the main pair.
+2. **Exactly at the threshold, and missing decoder scores (PLAN-22).** Is a rule-1 comparison whose margin equals ε (or ε_dec) a variant win, as the main tie rule implies, or not, as "by more than" in 0005 §3.2 implies? And should a variant with no decoder score on a decoder-decided span be skipped and counted?
+3. **Share denominator.** The tests take the `variant_best` share over all main spans of the row (`n_main`, as `summarize` counts them), and the `latin_adjacent` share over all scored `latin_adjacent` spans. The other choice would be spans that have at least one variant (for FLEURS time, 12 instead of 15). Please confirm `n_main`.
+4. **Which caveats a FLEURS report carries.** The tests require the TVSpeech credit and the decoder-alone upper-bound sentence in the FLEURS report too, because it uses the TVSpeech gate run and reports its prior check. Please confirm, or limit those two sentences to TVSpeech reports.
+5. **Literal forms for settings, verdict and hashes (PLAN-23).** Accept qa's proposed `Settings:` line, the `passed` / `flagged` / `undefined` verdict words, and `sha256 <file>: <hex>` lines, or name other forms? Until then those parts of 0005 §4 are not tested.
