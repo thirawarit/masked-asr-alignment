@@ -16,17 +16,19 @@ beats the better of the two main readings by more than ε (CTC) or ε_dec
 It is reported per format and overall as a count and a share, with
 `latin_adjacent` spans counted separately, and every flagged span is listed.
 
-Cases this file does not decide (open questions to research-lead, catalog
-PLAN-21 and PLAN-22):
-- the measure when only the main reading the variant is NOT compared with has a
-  crossing token. No test here has that case: every crossing case has the
-  variant crossing, its paired main crossing, or both mains crossing, where all
-  readings of the rule agree;
-- the rule-1 outcome when the margin equals the threshold exactly (the tie rule
-  |x| < ε says "not a tie"; rule 2 says "by more than"). Only the flag is tested
-  at the threshold;
-- a variant with no decoder score (`variant_decoder_too_long`) on a
-  decoder-decided span.
+Lead decisions after Phase A (0005 §6, were PLAN-21 and PLAN-22), VAR-22 … 25:
+- §6.1: if ANY of the three readings (the variant, the main cardinal, the main
+  digit) has a token crossing the span edge, every comparison for that variant
+  uses the sentence CE (0002 cl. 16). This includes the case where only the main
+  reading the variant is not paired with crosses. CTC-decided spans always use
+  the span score;
+- §6.2: a margin exactly equal to ε or ε_dec is a tie, not a variant win; a
+  variant with no decoder score on a decoder-decided span is skipped (no
+  comparison, cannot flag) and counted per row as `n_variants_skipped_no_decoder`
+  (qa's proposed name). On a CTC-decided span such a variant is compared by CTC
+  as usual and is not counted;
+- §6.3: shares over n_main and over the latin_adjacent count, as below.
+A margin of exactly -ε is not tested (§6.2 speaks of a variant win only).
 
 Proposed interface (docs/quality/catalog.md, "0005 §3"; evaluation-analyst builds it):
     masked_asr_alignment.eval.variants
@@ -38,18 +40,21 @@ Proposed interface (docs/quality/catalog.md, "0005 §3"; evaluation-analyst buil
             measure ("span_score" | "dec_span_ce" | "dec_sentence_ce"),
             margin (how much better the variant is than its paired main under
             `measure`: CTC variant - main span score; decoder main CE - variant CE),
-            outcome ("variant" | "main" | "tie"; tie when |margin| < ε or ε_dec),
+            outcome ("variant" | "main" | "tie"; tie when |margin| < ε or ε_dec,
+            and when margin == ε or ε_dec exactly, 0005 §6.2),
             latin_adjacent
         compare_variants(records, eps, eps_dec) -> list[VariantComparison]
             one per variant record (main False), from score records as written
-            to scores.jsonl (`run_io.read_score_records`)
+            to scores.jsonl (`run_io.read_score_records`), except variants with
+            no decoder score on decoder-decided spans (skipped, §6.2)
         variant_best_spans(records, eps, eps_dec) -> list[tuple[clip_id, span_id]]
             every flagged span, latin_adjacent ones included, each once
         summarize_variant_best(records, eps, eps_dec) -> dict[str, dict]
             the rows of `metrics.summarize` (each format present, plus
             "overall"); per row: n_main, n_variant_best, variant_best_share,
             variant_best_spans, n_latin_adjacent, n_variant_best_latin_adjacent,
-            variant_best_share_latin_adjacent, variant_best_latin_adjacent_spans.
+            variant_best_share_latin_adjacent, variant_best_latin_adjacent_spans,
+            n_variants_skipped_no_decoder (variant records skipped, §6.2).
             Shares are count / n_main (or / n_latin_adjacent); None when the
             denominator is 0. Span lists hold [clip_id, span_id]. No CI.
         compare_variants and summarize_variant_best raise ValueError for records
@@ -103,8 +108,9 @@ def _rec(dataset, clip, sid, fmt, reading, main, scorer, latin, v):
         "sum_logprob": ss * 10, "n_frames": 10, "n_blank": 2, "n_chars": 6,
         "span_score": ss, "per_char": ss * 10 / 6, "sentence_loss": 50.0,
         # decoder (0002 change 2)
-        "scorer": scorer, "dec_span_ce": ce, "dec_n_tokens": 4,
-        "dec_mean_ce": ce / 4, "dec_sentence_ce": sent, "dec_prior_subtracted": 0.0,
+        "scorer": scorer, "dec_span_ce": ce, "dec_n_tokens": None if ce is None else 4,
+        "dec_mean_ce": None if ce is None else ce / 4, "dec_sentence_ce": sent,
+        "dec_prior_subtracted": None if ce is None else 0.0,
         "bpe_cross": cross,
         # span fields the driver writes
         "digit_leak": scorer == DEC, "digit_leak_p": 0.9 if scorer == DEC else 0.1,
@@ -531,6 +537,113 @@ def test_public_names():
     assert want <= {f.name for f in dataclasses.fields(v.VariantComparison)}
 
 
+# ---- lead decisions after Phase A (0005 §6) ------------------------------------------------------
+@pytest.mark.parametrize("family", ["cardinal_jud", "digit_o"])
+@pytest.mark.parametrize("which", ["span-ce-would-win", "sentence-ce-wins"])
+def test_only_the_other_main_crossing_moves_every_comparison_to_the_sentence_ce(family, which):
+    # VAR-22 (0005 §6.1, was PLAN-21). Decoder-decided. Only the main reading the variant
+    # is NOT paired with crosses (the main digit for cardinal_jud, the main cardinal for
+    # digit_o); the variant and its paired main do not. Every comparison for the variant
+    # then uses the sentence CE.
+    # Paired main: span CE 10, sentence CE 30. Other main: span CE 20, sentence CE 40.
+    # span-ce-would-win: variant span CE 2, sentence CE 35 -> rule 1: "main", 30 - 35 = -5;
+    #   not flagged (the span CE would have given +8 and a flag).
+    # sentence-ce-wins: variant span CE 15, sentence CE 20 -> rule 1: "variant", +10;
+    #   flagged (30 - 20 = 10 and 40 - 20 = 20 > 0.5; the span CE would have given -5).
+    c = _consts()
+    paired = V(ce=10.0, sent=30.0)
+    other = V(ce=20.0, sent=40.0, cross=True)
+    v = V(ce=2.0, sent=35.0) if which == "span-ce-would-win" else V(ce=15.0, sent=20.0)
+    if family == "cardinal_jud":
+        recs = span("t1", scorer=DEC, digit=other, cardinal=paired, variants={family: v})
+    else:
+        recs = span("t1", fmt="phone", scorer=DEC, digit=paired, cardinal=other, variants={family: v})
+    (comp,) = var().compare_variants(recs, c.EPS, c.EPS_DEC)
+    assert comp.measure == "dec_sentence_ce"
+    if which == "span-ce-would-win":
+        assert (comp.outcome, comp.margin) == ("main", pytest.approx(-5.0))
+        assert _flagged(recs, c.EPS, c.EPS_DEC) == set()
+    else:
+        assert (comp.outcome, comp.margin) == ("variant", pytest.approx(10.0))
+        assert _flagged(recs, c.EPS, c.EPS_DEC) == {("t1", "s0")}
+
+
+def test_a_ctc_decided_span_uses_the_span_score_whatever_crosses():
+    # VAR-23 (0005 §3.1: CTC uses the mean per frame over W; §6.1 concerns the decoder).
+    # CTC-decided; the main digit and the variant both have crossing tokens. CTC: digit
+    # -1.0, cardinal -0.6, cardinal_mong -0.3 -> "variant" +0.3 and flagged. The sentence
+    # CE (variant 90 against 20 and 30) would say otherwise and is not used.
+    c = _consts()
+    recs = span("c1", digit=V(ss=-1.0, sent=30.0, cross=True), cardinal=V(ss=-0.6, sent=20.0),
+                variants={"cardinal_mong": V(ss=-0.3, ce=80.0, sent=90.0, cross=True)})
+    (comp,) = var().compare_variants(recs, c.EPS, c.EPS_DEC)
+    assert (comp.scorer, comp.measure, comp.outcome) == (CTC, "span_score", "variant")
+    assert comp.margin == pytest.approx(0.3)
+    assert _flagged(recs, c.EPS, c.EPS_DEC) == {("c1", "s0")}
+
+
+@pytest.mark.parametrize(
+    "scorer, eps, main, variant, outcome",
+    [
+        (CTC, 0.25, -1.0, -0.75, "tie"),       # margin == ε exactly (binary-exact)
+        (CTC, 0.02, -0.02, 0.0, "tie"),        # margin == EPS exactly
+        (DEC, None, 10.0, 9.5, "tie"),         # margin == ε_dec = 0.5 exactly
+        (CTC, 0.25, -1.0, -0.7, "variant"),    # controls: more than the threshold
+        (CTC, 0.02, -0.5, -0.47, "variant"),
+        (DEC, None, 10.0, 9.49, "variant"),
+    ],
+    ids=["ctc-exactly-eps-dyadic", "ctc-exactly-EPS", "dec-exactly-eps_dec", "ctc-above", "ctc-above-EPS",
+         "dec-above"],
+)
+def test_a_margin_exactly_at_the_threshold_is_a_tie(scorer, eps, main, variant, outcome):
+    # VAR-24 (0005 §6.2, was PLAN-22): in the rule-1 comparison a margin equal to ε or
+    # ε_dec is a tie, not a variant win ("by more than"); more than it is a variant win.
+    # The variant (cardinal_jud) is compared with the main cardinal `main`; the main
+    # digit is far worse, so only the paired comparison matters.
+    c = _consts()
+    if scorer == CTC:
+        recs = span("c1", digit=V(ss=main - 5.0), cardinal=V(ss=main), variants={"cardinal_jud": V(ss=variant)})
+        e, e_dec = eps, c.EPS_DEC
+    else:
+        recs = span("c1", scorer=DEC, digit=V(ce=main + 20.0), cardinal=V(ce=main),
+                    variants={"cardinal_jud": V(ce=variant)})
+        e, e_dec = c.EPS, c.EPS_DEC
+    (comp,) = var().compare_variants(recs, e, e_dec)
+    assert comp.outcome == outcome
+    assert _flagged(recs, e, e_dec) == (set() if outcome == "tie" else {("c1", "s0")})
+
+
+def test_a_variant_without_a_decoder_score_is_skipped_and_counted_on_decoder_spans():
+    # VAR-25 (0005 §6.2, was PLAN-22). A variant over the decoder limit keeps its CTC
+    # values and has no decoder score (RUND-10).
+    # s0 time, decoder: cardinal_mong has no decoder score (and the best CTC score, which
+    #    is not used); cardinal_jud has span CE 2 < 10, 12 -> flagged by cardinal_jud.
+    # s2 time, decoder: only a cardinal_mong without a decoder score -> nothing compared,
+    #    not flagged.
+    # s1 plain, CTC: cardinal_nueng has no decoder score but is compared by CTC (-0.2 >
+    #    -0.5 and -1.0 by more than 0.02) -> flagged; not counted as skipped.
+    # Skipped: time 2, plain 0, overall 2.
+    c = _consts()
+    nodec = dict(ce=None, sent=None)
+    recs = (span("c1", scorer=DEC, digit=V(ce=12.0), cardinal=V(ce=10.0),
+                 variants={"cardinal_mong": V(ss=0.0, **nodec), "cardinal_jud": V(ss=-9.0, ce=2.0)})
+            + span("c1", sid="s2", scorer=DEC, digit=V(ce=12.0), cardinal=V(ce=10.0),
+                   variants={"cardinal_mong": V(ss=0.0, **nodec)})
+            + span("c1", sid="s1", fmt="plain", digit=V(ss=-1.0), cardinal=V(ss=-0.5),
+                   variants={"cardinal_nueng": V(ss=-0.2, **nodec)}))
+    comps = var().compare_variants(recs, c.EPS, c.EPS_DEC)
+    assert {(x.span_id, x.reading) for x in comps} == {("s0", "cardinal_jud"), ("s1", "cardinal_nueng")}
+    s1 = next(x for x in comps if x.span_id == "s1")
+    assert (s1.scorer, s1.measure, s1.outcome) == (CTC, "span_score", "variant")
+    assert _flagged(recs, c.EPS, c.EPS_DEC) == {("c1", "s0"), ("c1", "s1")}
+    rows = var().summarize_variant_best(recs, c.EPS, c.EPS_DEC)
+    assert {k: r["n_variants_skipped_no_decoder"] for k, r in rows.items()} == {"time": 2, "plain": 0, "overall": 2}
+    assert rows["overall"]["n_variant_best"] == 2
+    # and a table with no such variant counts 0 in every row
+    toy = var().summarize_variant_best(_toy_counts(), c.EPS, c.EPS_DEC)
+    assert all(r["n_variants_skipped_no_decoder"] == 0 for r in toy.values())
+
+
 # ---- the recorded runs (data) ----------------------------------------------------------------------
 FLEURS_RUN = "20261126-fleurs-full-10b351a"
 TV_GATE_RUN = "20261126-tvspeech-full-10b351a"
@@ -592,6 +705,8 @@ def test_recorded_fleurs_run_has_one_main_and_two_latin_adjacent_variant_best_sp
     assert _pairs(rows["time"]["variant_best_spans"]) == main_flag
     assert _pairs(rows["overall"]["variant_best_latin_adjacent_spans"]) == latin_flag
     assert _flagged(recs, eps, eps_dec) == main_flag | latin_flag
+    # 0 variants over the decoder limit in this run (report §2), so none is skipped (§6.2)
+    assert all(r["n_variants_skipped_no_decoder"] == 0 for r in rows.values())
 
     comps = var().compare_variants(recs, eps, eps_dec)
     assert len(comps) == 36 and {c.scorer for c in comps} == {DEC}
@@ -622,6 +737,7 @@ def test_recorded_tvspeech_gate_run_has_no_variant_best_span(data_path):
     assert (o["n_main"], o["n_variant_best"], o["n_latin_adjacent"], o["n_variant_best_latin_adjacent"]) == (
         463, 0, 7, 0)
     assert o["variant_best_share"] == 0.0
+    assert o["n_variants_skipped_no_decoder"] == 0
     comps = var().compare_variants(recs, doc["eps"], doc["eps_dec"])
     assert sorted(c.scorer for c in comps) == [CTC, DEC]
     assert {(c.reading, c.main_reading, c.outcome) for c in comps} == {("cardinal_nalika", "cardinal", "main")}

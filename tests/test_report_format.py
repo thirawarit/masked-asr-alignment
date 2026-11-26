@@ -1,19 +1,20 @@
 """Report-format checks for the run reports (0005 §4; PLAN-10, PROP-10a-e; PROP-08b).
 
 0005 §4: every run report under docs/reports/ contains these literal markers.
-- A `## Provenance` section. For each run used, a line `Run id: <run-id>` and a
-  line `Commit: <git commit>` (and the settings; their form is not literal yet,
-  catalog PLAN-23).
+- A `## Provenance` section. For each run used, a line `Run id: <run-id>`, a
+  line `Commit: <git commit>` and, per 0005 §6.5 (were PLAN-23), a line
+  `Settings: eps=…, eps_dec=…, leak_threshold=…, n_resamples=…, seed=…`; file
+  hashes as `sha256 <file>: <hex>` lines.
 - A `## Dropped clips` section listing every dropped clip id; "none" if none.
 - A line that starts with `Prior check:` and gives the gap in points and the
-  verdict (the verdict's wording is not literal yet, PLAN-23).
+  verdict, one of `passed`, `flagged` or `undefined` (§6.5).
 - These exact caveat sentences, where they apply (CAVEATS below).
 
 Which files: `docs/reports/*-run.md`, except any name holding "listening-list"
 (the listening list of 0005 §1 is not a run report). The file name names the
 report's dataset: "tvspeech" or "fleurs", exactly one.
 
-Where the caveats apply (qa reading of "where they apply"; open question 4):
+Where the caveats apply (qa reading of "where they apply", confirmed by 0005 §6.4):
 - every report: the never-pooled sentence;
 - a report that uses TVSpeech data, as its own run or as the gate run of a FLEURS
   report (0002 change 6): the TVSpeech credit and the decoder-alone upper bound;
@@ -29,6 +30,16 @@ its dataset: it holds "tvspeech" or "fleurs" (the run ids so far:
 after collapsing whitespace (a line break inside a sentence is allowed;
 markdown emphasis inside it is not).
 
+The §6.5 lines, read the same way:
+- `Settings:` holds exactly `eps=<n>, eps_dec=<n>, leak_threshold=<n>,
+  n_resamples=<int>, seed=<int>` in that order (optionally in backticks), once
+  in each run's block (its `Run id:` line up to the next one);
+- `sha256 <file>: <64 lowercase hex>` lines sit in a run's block; `<file>` is
+  relative to that run's folder, or absolute. Each run's block has at least one,
+  and no elided (prefix…suffix) hash remains in `## Provenance` (qa reading:
+  §6.5 sets the form of the hashes a report prints);
+- the verdict is exactly one of the three words on each `Prior check:` line.
+
 These tests fail on both current reports: they have `### Provenance`, no
 `Run id:` / `Commit:` / `Prior check:` lines, no `## Dropped clips` section, and
 the caveats in other words. evaluation-analyst adds the markers after the merge
@@ -39,6 +50,7 @@ The `data` tests read the named run folders under data/runs/ read-only.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -72,6 +84,17 @@ PRIOR_LINE = re.compile(_BULLET + r"Prior check:(.*)$")
 VALUE = re.compile(r"^\s*`?([^`\s]+)`?\s*$")
 SHA = re.compile(r"^[0-9a-f]{7,40}$")
 GAP = re.compile(r"(-?\d+(?:\.\d+)?)\s*points\b")
+# 0005 §6.5 (were PLAN-23)
+SETTINGS_LINE = re.compile(_BULLET + r"Settings:(.*)$")
+_NUM = r"(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)"
+SETTINGS_VALUE = re.compile(
+    r"^\s*`?eps=" + _NUM + r", eps_dec=" + _NUM + r", leak_threshold=" + _NUM
+    + r", n_resamples=(\d+), seed=(\d+)`?\s*$")
+SHA_LINE_START = re.compile(_BULLET + r"`?sha256\b")
+SHA_LINE = re.compile(_BULLET + r"`?sha256 `?([^`:\s][^`:]*?)`?: `?([0-9a-f]{64})`?\s*$")
+VERDICT = re.compile(r"\b(passed|flagged|undefined)\b")
+ELIDED_HASH = re.compile(r"[0-9a-f]{6,}(?:…|\.\.\.)[0-9a-f]{3,}")
+VERDICT_OF_FLAG = {False: "passed", True: "flagged", None: "undefined"}
 FLEURS_ID = re.compile(r"(?<![\w/])((?:test|dev|train)/\d+\.wav)")
 TVSPEECH_ID = re.compile(r"(?<![\w-])([A-Za-z0-9_-]{11}_\d+_\d+)(?![\w-])")
 
@@ -130,6 +153,51 @@ def provenance_runs(text: str) -> list[tuple[str, str]]:
     for rid, commit in runs:
         assert commit is not None, f"run {rid}: no `Commit:` line after its `Run id:` line"
     return [(rid, commit) for rid, commit in runs]
+
+
+def run_blocks(text: str) -> list[dict]:
+    """The Provenance section split at its `Run id:` lines (0005 §6.5 markers).
+
+    Each block: run_id, settings (the `Settings:` lines' values) and sha (the
+    `sha256` lines, raw). Lines of these two kinds before the first `Run id:` are
+    returned in a block with run_id None.
+    """
+    sec = section(text, "## Provenance")
+    assert sec is not None, "no `## Provenance` section"
+    blocks = [{"run_id": None, "settings": [], "sha": []}]
+    for line in sec:
+        m = RUN_ID_LINE.match(line)
+        if m:
+            v = VALUE.match(m.group(1))
+            blocks.append({"run_id": v.group(1) if v else m.group(1).strip(), "settings": [], "sha": []})
+            continue
+        m = SETTINGS_LINE.match(line)
+        if m:
+            blocks[-1]["settings"].append(m.group(1))
+            continue
+        if SHA_LINE_START.match(line):
+            blocks[-1]["sha"].append(line)
+    return blocks
+
+
+def parse_settings(value: str) -> dict:
+    m = SETTINGS_VALUE.match(value)
+    assert m, f"`Settings:` must read `eps=…, eps_dec=…, leak_threshold=…, n_resamples=…, seed=…`: {value!r}"
+    eps, eps_dec, leak, n_res, seed = m.groups()
+    return {"eps": float(eps), "eps_dec": float(eps_dec), "leak_threshold": float(leak),
+            "n_resamples": int(n_res), "seed": int(seed)}
+
+
+def parse_sha(line: str) -> tuple[str, str]:
+    m = SHA_LINE.match(line)
+    assert m, f"hash line must read `sha256 <file>: <64 lowercase hex>`: {line!r}"
+    return m.group(1), m.group(2)
+
+
+def verdict(line: str) -> str:
+    words = set(VERDICT.findall(line))
+    assert len(words) == 1, f"`Prior check:` line needs exactly one of passed / flagged / undefined: {line!r}"
+    return words.pop()
 
 
 def prior_lines(text: str) -> list[str]:
@@ -316,3 +384,104 @@ def test_fleurs_report_lists_every_variant_best_clip(path, data_path):
         flagged = mod("eval.variants").variant_best_spans(recs, doc["eps"], doc["eps_dec"])
         for clip_id, span_id in flagged:
             assert clip_id in text, (run.name, clip_id, span_id)
+
+
+# ---- settings, verdict and hash lines (0005 §6.5, were PLAN-23) -------------------------------
+@pytest.mark.parametrize("path", REPORTS, ids=lambda p: p.name)
+def test_each_run_has_one_settings_line(path):
+    # RPT-10 (0005 §4, §6.5): in `## Provenance`, every run's block (its `Run id:` line up to
+    # the next one) holds exactly one `Settings: eps=…, eps_dec=…, leak_threshold=…,
+    # n_resamples=…, seed=…` line, in that order; none stands before the first run
+    blocks = run_blocks(_read(path))
+    assert not blocks[0]["settings"], "`Settings:` line before any `Run id:` line"
+    assert len(blocks) > 1, "no `Run id:` line in the Provenance section"
+    for b in blocks[1:]:
+        assert len(b["settings"]) == 1, f"run {b['run_id']}: {len(b['settings'])} `Settings:` lines"
+        parse_settings(b["settings"][0])
+
+
+@pytest.mark.parametrize("path", REPORTS, ids=lambda p: p.name)
+def test_prior_check_line_gives_one_verdict_word(path):
+    # RPT-12 (0005 §4, §6.5): every `Prior check:` line holds exactly one of the verdict
+    # words passed, flagged, undefined (as whole words, lowercase)
+    lines = prior_lines(_read(path))
+    assert lines, "no line starts with `Prior check:`"
+    for line in lines:
+        verdict(line)
+
+
+@pytest.mark.parametrize("path", REPORTS, ids=lambda p: p.name)
+def test_provenance_hashes_are_sha256_lines(path):
+    # RPT-14 (0005 §6.5; PROP-10e): every hash in `## Provenance` is a full
+    # `sha256 <file>: <64 hex>` line inside a run's block; no elided (prefix…suffix) hash
+    # remains there; each run's block has at least one such line (qa reading: the run
+    # files' hashes are what 0001 §9 provenance and PROP-10e are about)
+    text = _read(path)
+    blocks = run_blocks(text)
+    assert not blocks[0]["sha"], "`sha256` line before any `Run id:` line"
+    assert len(blocks) > 1, "no `Run id:` line in the Provenance section"
+    for b in blocks[1:]:
+        assert b["sha"], f"run {b['run_id']}: no `sha256 <file>: <hex>` line"
+        for line in b["sha"]:
+            parse_sha(line)
+    elided = [ln for ln in section(text, "## Provenance") if ELIDED_HASH.search(ln)]
+    assert not elided, f"elided hashes in Provenance: {elided[:2]}"
+
+
+def _run_dir_of(block: dict, root: Path) -> Path:
+    run = root / block["run_id"]
+    assert (run / "summary.json").is_file(), f"{run} has no summary.json"
+    return run
+
+
+@pytest.mark.data
+@pytest.mark.parametrize("path", REPORTS, ids=lambda p: p.name)
+def test_settings_equal_the_recorded_settings(path, data_path):
+    # RPT-11 (0005 §4, §6.5; 0001 §9): each run's `Settings:` values equal its summary.json
+    # eps, eps_dec, leak_threshold, n_resamples and seed
+    root = _runs_root(data_path)
+    blocks = run_blocks(_read(path))[1:]
+    assert blocks, "no `Run id:` line in the Provenance section"
+    for b in blocks:
+        assert len(b["settings"]) == 1, b["run_id"]
+        got = parse_settings(b["settings"][0])
+        doc = _summary(_run_dir_of(b, root))
+        assert got == {k: doc[k] for k in ("eps", "eps_dec", "leak_threshold", "n_resamples", "seed")}, b["run_id"]
+
+
+@pytest.mark.data
+@pytest.mark.parametrize("path", REPORTS, ids=lambda p: p.name)
+def test_prior_check_verdict_equals_the_recorded_flag(path, data_path):
+    # RPT-13 (0002 change 6; 0005 §6.5): the verdict word on every `Prior check:` line
+    # matches each named run's flag: TVSpeech `prior_check.flag`, FLEURS
+    # `fleurs_report_gate.prior_check_flag` (False -> passed, True -> flagged, None -> undefined)
+    want = set()
+    for rid, _, run in _named_runs(path, data_path):
+        doc = _summary(run)
+        if run_dataset_of(rid) == TVSPEECH:
+            flag = doc["prior_check"]["flag"]
+        else:
+            flag = doc["fleurs_report_gate"]["prior_check_flag"]
+        want.add(VERDICT_OF_FLAG[flag])
+    assert len(want) == 1, f"the named runs disagree on the prior check: {want}"
+    lines = prior_lines(_read(path))
+    assert lines, "no line starts with `Prior check:`"
+    for line in lines:
+        assert verdict(line) == next(iter(want)), line
+
+
+@pytest.mark.data
+@pytest.mark.parametrize("path", REPORTS, ids=lambda p: p.name)
+def test_provenance_hashes_match_the_run_files(path, data_path):
+    # RPT-15 (0001 §9; 0005 §6.5; PROP-10e, hash part): each `sha256 <file>: <hex>` line
+    # names a file (relative to its run's folder, or absolute) that exists and has that sha256
+    root = _runs_root(data_path)
+    blocks = run_blocks(_read(path))[1:]
+    assert blocks and all(b["sha"] for b in blocks), "a run has no `sha256` line"
+    for b in blocks:
+        run = _run_dir_of(b, root)
+        for line in b["sha"]:
+            name, hexd = parse_sha(line)
+            f = Path(name) if Path(name).is_absolute() else run / name
+            assert f.is_file(), (b["run_id"], name)
+            assert hashlib.sha256(f.read_bytes()).hexdigest() == hexd, (b["run_id"], name)

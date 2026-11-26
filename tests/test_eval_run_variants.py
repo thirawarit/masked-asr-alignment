@@ -130,6 +130,30 @@ def test_the_flag_leaves_the_main_table_and_the_group_cis_as_they_were(fake):
             assert not [k for k in row if "variant" in k], section
 
 
+def test_variants_over_the_decoder_limit_are_skipped_and_counted_on_decoder_spans(fake):
+    # RVAR-05 (0005 §6.2; RUND-10 setup): with "โ" = 40 tokens and a 44-token limit, only
+    # the โมง variant of "10:00 น." is over the limit and has no decoder score. On the
+    # leak clip (decoder-decided) it is skipped and counted; on the clean clip
+    # (CTC-decided) it is compared by CTC and not counted. The driver's
+    # n_variant_decoder_too_long is 2, variant_best's skip count 1 (time and overall)
+    fake.heavy = {"โ": 40}
+    fake.max_tokens = 4 + 40
+    man = fake.manifest("fleurs_th_th", "fleurs_th_th", {
+        "p_leak_t10": "เวลา 10:00 น.", "p_t10": "เวลา 10:00 น.", "p_room": TEXTS["f_room"]})
+    out = fake.run(man, "out_long")
+    assert out.exclusions["n_variant_decoder_too_long"] == 2
+    scorers = {r.clip_id: r.scorer for r in out.results}
+    assert scorers == {"p_leak_t10": "decoder", "p_t10": "ctc", "p_room": "ctc"}
+    vb = _doc(out)["variant_best"]
+    assert vb["time"]["n_variants_skipped_no_decoder"] == 1
+    assert vb["overall"]["n_variants_skipped_no_decoder"] == 1
+    assert vb["plain"]["n_variants_skipped_no_decoder"] == 0
+    recs = mod("eval.run_io").read_score_records(out.files["scores"])
+    comps = mod("eval.variants").compare_variants(recs, _doc(out)["eps"], _doc(out)["eps_dec"])
+    mong = [(x.clip_id, x.scorer) for x in comps if x.reading == "cardinal_mong"]
+    assert mong == [("p_t10", "ctc")]
+
+
 def test_a_run_with_no_scored_span_records_no_variant_best(fake):
     # RVAR-04 (0005 §3.2; as group_ci): no scored span -> "variant_best" is None
     man = fake.manifest("fleurs_th_th", "fleurs_th_th", {"f_none": "ไม่มีตัวเลข"})
