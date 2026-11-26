@@ -8,15 +8,17 @@ user chose to fix them before the FLEURS run ("Fix before FLEURS"):
   resolving symlinks and relative parts (`..`, a relative path against the
   working directory). It raises ValueError and writes nothing: no `out`, no
   `out.tmp`, no new folder, and `run_dir` is unchanged (0004 consequences,
-  step 4: "changes nothing in run_dir"). RGRP-24; controls RGRP-25.
+  step 4: "changes nothing in run_dir"). RGRP-24; controls RGRP-25. The
+  containment check comes first: ValueError also with overwrite=False on an
+  existing `out`, never FileExistsError (lead decision on qa Q3). RGRP-30.
 - N2: `resummarize` refuses a run whose summary.json and run_manifest.json
   disagree on eps, eps_dec, n_resamples, seed or leak_threshold (run_manifest.json
   records the seed as `bootstrap_seed`). ValueError, nothing written. RGRP-27
   (RGRP-26 checks that a run records all five in both files).
-  A value missing from run_manifest.json (key absent or null) cannot be
-  cross-checked, so it is refused too, as lead decision 2 refuses a run with no
-  recorded manifest sha256 (qa's reading of "prefer consistency with deviation 2";
-  raised with research-lead for confirmation). RGRP-28.
+  A value missing from run_manifest.json (key absent or null) is refused too,
+  as lead decision 2 refuses a run with no recorded manifest sha256 (confirmed by
+  the lead on qa Q1). RGRP-28. A value missing from summary.json (absent or null)
+  is refused with ValueError, never KeyError (lead decision on qa Q2). RGRP-31.
 - N3: the TVSpeech id offsets are ASCII digits only. The unit cases are in GRP-12
   (tests/test_eval_groups.py); RGRP-29 checks that the run driver stops on such
   an id, as RGRP-16 does for other malformed ids.
@@ -162,6 +164,25 @@ def test_resummarize_refuses_an_out_path_in_the_run_folder(fake, monkeypatch, ca
 
 
 @pytest.mark.parametrize(
+    "out_rel",
+    ["", "summary.json"],
+    ids=["run-dir-itself", "existing-summary.json"],
+)
+def test_the_run_folder_check_comes_before_the_existence_check(fake, out_rel):
+    # RGRP-30 (lead decision on qa question Q3): the containment check comes first, so an
+    # `out` that exists and is equal to or inside run_dir raises ValueError also with
+    # overwrite=False, never FileExistsError; nothing is written
+    man, out = _tv(fake)
+    run_dir = out.out_dir
+    target = run_dir / out_rel if out_rel else run_dir
+    assert target.exists()
+    before = _snapshot(fake.tmp)
+    with pytest.raises(ValueError):
+        rs().resummarize(run_dir, man, target, overwrite=False)
+    assert _snapshot(fake.tmp) == before
+
+
+@pytest.mark.parametrize(
     "rel",
     ["out_tv-resum/resum.json", "out_tv2.json"],
     ids=["sibling-folder-sharing-the-prefix", "sibling-file-sharing-the-prefix"],
@@ -246,6 +267,20 @@ def test_resummarize_refuses_a_setting_missing_from_run_manifest(fake, s_key, m_
     path = out.files["manifest"]
     doc = _read(path)
     edit(doc, m_key)
+    _write(path, doc)
+    _assert_refused_and_nothing_written(fake, man, out.out_dir)
+
+
+@pytest.mark.parametrize("edit", [_drop, _null], ids=["key-absent", "null"])
+@pytest.mark.parametrize(("s_key", "m_key", "change"), SETTINGS, ids=SETTING_IDS)
+def test_resummarize_refuses_a_setting_missing_from_summary_json(fake, s_key, m_key, change, edit):
+    # RGRP-31 (lead decision on qa question Q2; mirrors RGRP-28): a setting that
+    # summary.json does not record (key absent or null) -> ValueError, never KeyError or
+    # TypeError; nothing written, the run folder unchanged
+    man, out = _tv(fake)
+    path = out.files["summary"]
+    doc = _read(path)
+    edit(doc, s_key)
     _write(path, doc)
     _assert_refused_and_nothing_written(fake, man, out.out_dir)
 
