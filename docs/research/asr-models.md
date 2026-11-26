@@ -1,9 +1,12 @@
 # ASR Model Scouting: Thai number-span scoring with forced alignment
 
-- Version: v1
-- Date: 2026-11-20
-- Author: asr-model-scout (Stage 1a, SCOUTING)
+- Version: v2
+- Date: 2026-11-20 (v1); updated 2026-11-25 (v2)
+- Author: asr-model-scout (Stage 1a, SCOUTING; §7 added in Stage 5, EXPERIMENT)
 - Status: proposal for Gate 1. Nothing was downloaded or run. Every fact below comes from the linked model card, repository file, or paper as read on 2026-11-20. Unconfirmed items are marked `[UNVERIFIED]`. Inferences are marked `[ASSUMPTION]`.
+- Changes:
+  - v2 (2026-11-25): added §7, "Training-overlap check (0004 decision 4)". Sections 1-6 are unchanged.
+  - v1 (2026-11-20): first version.
 
 ## 1. What the model has to do
 
@@ -152,3 +155,70 @@ Skip the encoder repo's `adapter/` LoRA folder (contextual biasing; not needed; 
 3. Approve loading B from the unmerged bot safetensors PR (`refs/pr/1`), or is pickle `pytorch_model.bin` acceptable under a weights-only loader?
 4. Should the Gate 1 smoke test include the second aligner (B) for agreement checking, adding 1.26 GB, or A only?
 5. How much RAM does the Mac have (for `external_files/hardware.md`)? A needs ~4 GB peak, C/E ~5–6 GB.
+
+## 7. Training-overlap check (0004 decision 4)
+
+- Date: 2026-11-25. Added in v2.
+- Author: asr-model-scout (Stage 5, EXPERIMENT), for decision 4 of `docs/decisions/0004-tvspeech-calibration-and-group-ci.md`.
+- Question: was the TVSpeech **test** split (`typhoon-ai/TVSpeech` @ `b5cca17`) part of the training or validation data of `typhoon-ai/typhoon-whisper-medium` @ `945a87c` (encoder and decoder) or `typhoon-ai/typhoon-whisper-medium-ctc` @ `da0a5a6` (CTC head)? Is there overlap through shared sources, such as the same YouTube channels or videos?
+- Method: read-only. I read the model and dataset cards at the pinned revisions, the dataset commit history, the Typhoon ASR Real-time paper (arXiv:2601.13044v1), the GigaSpeech2 card, paper and GitHub README, and the `typhoon-whisper-large-v3` card. I read TVSpeech clip ids and paths through the Hub dataset-viewer API (`datasets-server` `first-rows` / `rows`). That API returns metadata only; no audio was fetched. I found no Typhoon blog post about these models or TVSpeech; `opentyphoon.ai/blog` rendered no post list. Nothing was downloaded or run, and no login was used.
+- Labels used in this section:
+  - **V**: verified, with the URL and a quote. Quotes are exact fragments.
+  - **NS**: not stated in any source I read.
+  - `[ASSUMPTION]`: my inference.
+
+### 7.1 Verdict: unknown (not confirmed, not ruled out)
+
+- **Same clips in training: claimed absent by the model authors, but they publish no method.** The encoder-decoder card has a "Benchmark overlap" limitation that ends with "TVSpeech is 100 % clean." (V, row 8). It is the only direct statement in any source. It is self-reported, and the card does not say what was compared (transcripts, audio, ids) or against which data. It covers the encoder and decoder. The CTC head card says nothing about TVSpeech (NS, row 12).
+- **Shared sources (same channel or same videos): unknown.**
+  - Every TVSpeech clip I could read sits in a folder named `thaipublica-cc` (V, row 4). That points to one Creative Commons YouTube news channel `[ASSUMPTION]`.
+  - Over 95 % of the encoder's training data is GigaSpeech2-th (V, row 5). GigaSpeech2 was built by crawling Creative Commons YouTube channels, and its categories include "News" (V, row 14).
+  - No source I read lists GigaSpeech2's channels or videos, or says that TVSpeech videos or channels were excluded from training (NS, rows 14, 16, 17).
+  - The remaining training data, "Internal Curated Media", is "sourced from publicly available content" with no channel list (V/NS, row 7).
+  - So the same channel, or even the same videos, may be in training. Nothing I read confirms or excludes this.
+- **Validation:** no source names a validation or dev set for either model, and none says TVSpeech was used for checkpoint selection or tuning (NS, rows 10, 11).
+
+### 7.2 Evidence
+
+| # | Claim | Status | Source and quote |
+|---|---|---|---|
+| 1 | TVSpeech is test-only, 570 utterances, meant for evaluation | V | [TVSpeech README @ b5cca17](https://huggingface.co/datasets/typhoon-ai/TVSpeech/raw/b5cca17/README.md): "Test-only dataset"; "Contains only 570 samples intended for evaluation, not for training"; "The dataset contains a single `test` split" |
+| 2 | The public repo never published a train or validation split | V | [commits](https://huggingface.co/datasets/typhoon-ai/TVSpeech/commits/main): `ca85217` "initial commit" ([tree](https://huggingface.co/datasets/typhoon-ai/TVSpeech/tree/ca85217): only `.gitattributes`). [`04463f0`](https://huggingface.co/datasets/typhoon-ai/TVSpeech/commit/04463f0) "Restructure dataset to have only 'test' split for benchmark purposes" adds only `README.md` and `data/test-00000-of-00001.parquet`. `b5cca17` "Update README.md" is the latest commit. "Restructure" may refer to an earlier private layout with more splits `[ASSUMPTION]`; nothing public shows one |
+| 3 | TVSpeech comes from CC-BY public-media YouTube channels; the channels are not named | V / NS | [Typhoon paper §4.1.2](https://arxiv.org/html/2601.13044v1): "curated from diverse public media channels on YouTube under the Creative Commons Attribution (CC-BY) license". The card says the same ("curated from diverse public media channels on YouTube"). Channel names: NS |
+| 4 | All readable TVSpeech clips sit in one `thaipublica-cc` folder; 18 distinct video ids seen | V (partial) | [datasets-server rows](https://datasets-server.huggingface.co/rows?dataset=typhoon-ai/TVSpeech&config=default&split=test&offset=0&length=100), e.g. path "/data/workspace/…/datasets/thaipublica-cc/5c6hg2Vn43M_24416_53728.wav". I read 541 of 570 rows (pages were truncated) and every one has this folder. Video ids seen: 5c6hg2Vn43M, NR0mnK1gqf0, 4OjNzVsrxBI, NpKmGZ0nZWg, NDR985mXdBY, uD0Ty4bi6Wc, 3M_kJC8zJZg, pE1Dza6ezMU, 7L7yCgjYAR4, 8XnJYCa-h_A, _uoazRjhG_I, oA-wn9qgZgI, CXgxgukBasE, ljiUBQvxF_g, 4ckwvRKN2F8, fBBH87Lb8OI, h6-si4q7gA4, 5nc1cE0oRQM. Reading the folder name as "ThaiPublica's CC-licensed YouTube channel" is `[ASSUMPTION]`. 0004 counts 16 videos for the 463 main spans; the two counts measure different things (spans vs clips) and are consistent `[ASSUMPTION]` |
+| 5 | Encoder-decoder: about 10,846 h of Thai, over 95 % GigaSpeech2-th | V | [typhoon-whisper-medium README @ 945a87c](https://huggingface.co/typhoon-ai/typhoon-whisper-medium/raw/945a87c38a2a6390e43dbca1d09c060fd4c00bc2/README.md): "Full fine-tune of [`openai/whisper-medium`]… on ~10,846 hours of Thai speech"; "**Domain**: >95 % of the training corpus is GigaSpeech2-th (Thai YouTube)." |
+| 6 | The other < 5 % of the medium's data | NS on the card; V for the paper's mixture | The card names no other source; it points to "the [Typhoon ASR Real-time technical report](https://arxiv.org/abs/2601.13044)". Paper §2.3, Table 2 (data for the paper's own model): Gigaspeech2 10,329.5 h, Internal Curated Media 631.0 h, Common Voice 17.0 35.4 h, Internal TTS (Orpheus) 3.2 h. Table 2 sums to about 10,999 h, not 10,846 h, so the medium's mix is probably not exactly Table 2 `[ASSUMPTION]`. The paper never describes a general-Thai Typhoon Whisper Medium (§5.1 has only "Typhoon-Whisper-Medium-Isan") |
+| 7 | Source of "Internal Curated Media" | V / NS | Paper §2.3: "Internal Curated Media dataset–sourced from publicly available content but processed internally." Whether it is YouTube, or includes ThaiPublica: NS |
+| 8 | The model authors state TVSpeech has no overlap with training data | V (method NS) | Same README, section "Limitations", bullet "Benchmark overlap": "3.0 % of gs2_bench utterances share boilerplate transcripts (sponsor taglines, programme intros) with training data." … "No audio clip is reused — id overlap is 0 — and this affects every system trained on GigaSpeech2-th equally, but read the in-domain number with it in mind. TVSpeech is 100 % clean." What "clean" covers (transcript match, audio, ids, channel) and how it was checked: NS. The transcript and id checks described there do not test for the same channel or the same video `[ASSUMPTION]` |
+| 9 | The card treats TVSpeech as out-of-domain | V | Same README, results table: "[TVSpeech](…) (570 utts, out-of-domain robustness) \| **7.50**". The paper does not use the word: §4.1.2 calls it a "Robustness Track" for "“in-the-wild” conditions" |
+| 10 | A validation or dev set used to train the encoder-decoder | NS | The card has no training-details section (headings: Results, Usage, Contextual biasing, Limitations). Paper §3.2 describes "a single epoch" for its own model, with no validation split |
+| 11 | TVSpeech used for checkpoint selection or tuning of either model | NS | No statement in either card or the paper |
+| 12 | CTC head training data | V / NS | [typhoon-whisper-medium-ctc README @ da0a5a6](https://huggingface.co/typhoon-ai/typhoon-whisper-medium-ctc/raw/da0a5a6988bc2f5fad6435632efba487e79e986c/README.md): "Trained on 1,000 h of GigaSpeech2-th." Which subset, any dev set, and any TVSpeech use: NS. TVSpeech and YouTube are not mentioned anywhere on the card. It evaluates on gigaspeech2-typhoon, thai-aligner-bench-dev and C-COST interviews |
+| 13 | The CTC head inherits whatever the encoder saw | V (architecture) + `[ASSUMPTION]` | Same README: "Frozen Whisper encoder (50 Hz) → 29M Transformer head". Any overlap in the encoder's 10,846 h therefore also reaches the CTC scores. That the head's 1,000 h is a subset of the encoder's GigaSpeech2-th is `[ASSUMPTION]` |
+| 14 | GigaSpeech2: CC-licensed YouTube, crawled by channel, includes news | V | [GigaSpeech2 paper §3.1](https://arxiv.org/html/2406.11546): "videos from YouTube channels based on two key considerations"; "prioritizing mainstream and popular channels…"; "News" is among the listed formats. Ethics statement: "All collected audio is sourced from materials released under a Creative Commons license." Channel or video lists released: NS. The [HF card](https://huggingface.co/datasets/speechcolab/gigaspeech2) lists only `segment_id` and `text` fields, and access is gated |
+| 15 | GigaSpeech2's own splits are channel-disjoint | V (not relevant to TVSpeech) | GigaSpeech2 paper §3.1: "partition the data by allocating different YouTube channels to each subset". TVSpeech is not a GigaSpeech2 split, so this does not keep TVSpeech channels out of GigaSpeech2 train |
+| 16 | ThaiPublica named in GigaSpeech2 | NS | Not in the paper text, the card or the [GitHub README](https://github.com/SpeechColab/GigaSpeech2) |
+| 17 | Typhoon paper deduplicated or decontaminated training data against TVSpeech | NS | The paper describes no deduplication or exclusion of benchmark audio. The only "held-out" set it mentions is the Isan test set (§5.1) |
+| 18 | The same organisation built TVSpeech and the models, and number conventions are shared | V | The TVSpeech card cites "Typhoon ASR Real-time: FastConformer-Transducer for Thai Automatic Speech Recognition" (arXiv:2601.13044). Both models are `typhoon-ai` repos, and the medium card points to the same report. Paper §2.2 (read for v1, §3.A above): training transcripts use context-dependent number verbalization |
+| 19 | Sibling model card (`typhoon-whisper-large-v3`) | V (evaluation use only) | [card](https://huggingface.co/typhoon-ai/typhoon-whisper-large-v3) lists "TVSpeech (Noisy/In-the-wild)" as an evaluation set and the training data as Gigaspeech2 plus "Proprietary datasets curated by Typhoon Team, SCB 10X." Training use of TVSpeech: NS |
+
+### 7.3 What this means for the decoder's 462/462 on TVSpeech
+
+1. **Seeing the exact clips** is the inflation that 0004's caveat names. The authors say it did not happen (row 8), but their check cannot be reproduced from public sources. Treat it as likely absent but unverified.
+2. **Same-channel or same-video exposure** is possible and cannot be measured from public documents (rows 4, 14, 16). If ThaiPublica videos are in GigaSpeech2-th train, the decoder has heard the same speakers and the same recurring phrasing. TVSpeech's digit-read labels are mostly Buddhist-era years and law numbers (0003). Inflation of unknown size is possible `[ASSUMPTION]`.
+3. **Shared conventions inflate the score even with zero overlap** `[ASSUMPTION]`. TVSpeech's transcripts and the training transcripts come from the same team with the same number-verbalization rules (row 18). The decoder is a conditional language model trained on 10,846 h of such text (§3.D.3), so its prior already prefers the reading those rules produce. TVSpeech's silver labels follow the same rules, so agreeing with them is partly agreeing with the training normalizer. This is not the same as hearing the speaker.
+4. **The CTC versus decoder gap fits point 3 better than points 1 and 2** `[ASSUMPTION]`.
+   - The CTC head runs on the same frozen encoder (row 13), so acoustic memorization from overlapping audio would help both scorers.
+   - Yet CTC alone scores 441/462 and the decoder 462/462 (0004 Evidence).
+   - A gap concentrated in the decoder points more to its language-model prior than to acoustic overlap. This does not rule overlap out.
+5. **Suggested caveat for the TVSpeech report** (wording for research-lead):
+   - The model authors state TVSpeech is free of training overlap, but publish no method.
+   - Same-channel overlap with GigaSpeech2-th cannot be excluded.
+   - The decoder was trained on transcripts with the same number conventions as TVSpeech's labels.
+   - So read 462/462 as an upper bound, not as an estimate of the decoder's accuracy on other data.
+6. **FLEURS:** the paper's Table 2 does not list FLEURS as training data (V, row 6). Whether the medium model's own mix includes it is NS. `typhoon-whisper-large-v3` lists "Google Fleurs (Thai)" as an evaluation set. FLEURS has no silver labels here (0000), so it cannot settle the question by itself.
+
+### 7.4 Open questions (most important first)
+1. Should someone check the 18 TVSpeech video ids (row 4) against GigaSpeech2-th train metadata? This needs a Hub login and acceptance of GigaSpeech2's gated terms, plus a metadata download. That is outside this role and needs the user's approval. It is also NS whether GigaSpeech2 segment ids contain YouTube video ids at all.
+2. Should the Typhoon authors be asked, for example in a Hub discussion, what "TVSpeech is 100 % clean" was checked against and whether it covers the CTC head's 1,000 h? A public post needs the user's approval.
+3. Should the TVSpeech report replace 0004's caveat with the wording in 7.3 point 5? Should decoder-only accuracy on TVSpeech be reported as an upper bound rather than as evidence for 0002 change 1?
