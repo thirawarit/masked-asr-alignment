@@ -64,6 +64,17 @@ def test_eps_dec_is_a_positive_number():
     assert eps_dec > 0.0
 
 
+def test_tie_and_leak_thresholds_are_the_fixed_0004_values():
+    # CON-10 (was PLAN-01; 0004 decision 2: "ε = 0.02 nats per frame and ε_dec = 0.5 nats
+    # per span are now fixed ... not changed after any FLEURS run", user answer "Fix as
+    # is (Recommended)"; 0004 decision 1: "Leak threshold stays at 0.5 for FLEURS", user
+    # answer "Keep 0.5 (Recommended)"). Exact values, not ranges: any change is a spec change
+    c = k()
+    assert isinstance(c.EPS, float) and c.EPS == 0.02
+    assert isinstance(c.EPS_DEC, float) and c.EPS_DEC == 0.5
+    assert isinstance(c.LEAK_THRESHOLD, float) and c.LEAK_THRESHOLD == 0.5
+
+
 def test_prior_gap_points():
     # CON-08 (0002 change 6): "more than 10 points below"
     assert k().PRIOR_GAP_POINTS == pytest.approx(10.0)
