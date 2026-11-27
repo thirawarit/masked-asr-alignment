@@ -63,7 +63,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 
 - **FLEURS:** the WAV files under `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/`, as the manifest's `audio_path` gives them.
 - **TVSpeech:** the manifest points to one parquet file, `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/raw/tvspeech/data/test-00000-of-00001.parquet`, with a row index per clip. An audio player cannot open a parquet row, so the helper also wrote a playable WAV of each whole TVSpeech clip.
-- **Excerpts and helper (git-ignored).** The helper `listening_list.py` (sha256 `aaa1134f…33bf`) writes the item text below and, with `--extract`, one 16 kHz PCM WAV excerpt per item (W with 1 s each side), plus the whole-clip WAVs for TVSpeech. They are in `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/`. That folder is in evaluation-analyst's worktree, not in the main checkout, because this agent could not write to the main checkout. It is lost if the worktree is removed, but the original audio paths above stay valid. To keep the helper, copy the folder to the main checkout's `data/results/`. The script reads only the main checkout's paths, so it works from there, and it can regenerate everything with `uv run --frozen python <path>/listening_list.py --extract <dir>`. It refuses to write under `data/runs/`.
+- **Excerpts and helper (git-ignored).** The helper `listening_list.py` (sha256 `aaa1134f…33bf`) writes the item text below and, with `--extract`, one 16 kHz PCM WAV excerpt per item (W with 1 s each side), plus the whole-clip WAVs for TVSpeech. They are in `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/`. That folder is in evaluation-analyst's worktree, not in the main checkout, because this agent could not write to the main checkout. It is lost if the worktree is removed, but the original audio paths above stay valid. To keep the helper, copy the folder to the main checkout's `data/results/`. The script reads only the main checkout's paths, so it works from there, and it can regenerate everything with `uv run --frozen python <path>/listening_list.py --extract <dir>`. It refuses to write under `data/runs/`.
 
 ## Checks behind the selection
 
@@ -79,7 +79,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Dataset, clip, span: fleurs_th_th, `test/3472137306956782480.wav`, s0 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/test/3472137306956782480.wav`.
 - Span time: **5.46 s to 8.02 s** from the start of the clip (W = frames [273, 401), 128 frames × 20 ms; clip length 20.70 s).
-- Excerpt 4.46 s to 9.02 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/01_test_3472137306956782480_s0_span.wav`.
+- Excerpt 4.46 s to 9.02 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/01_test_3472137306956782480_s0_span.wav`.
 - FLEURS sentence id: test/1712.
 - Transcript: สุนทรพนเป็นพื้นที่เขตรักษาพันธุ์สัตว์ป่ามาตั้งแต่ปี 1966 โดยคาดว่าในปัจจุบัน พื้นที่แห่งนี้มีเสือโคร่งเบงกอลอยู่ราว ๆ 400 ตัว และมีกวางดาวอยู่ประมาณ 30,000 ตัว
 - Span in the transcript: ปี 1966 (value 1966).
@@ -99,7 +99,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Dataset, clip, span: fleurs_th_th, `test/14380183912220461756.wav`, s1 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/test/14380183912220461756.wav`.
 - Span time: **2.44 s to 4.06 s** from the start of the clip (W = frames [122, 203), 81 frames × 20 ms; clip length 12.60 s).
-- Excerpt 1.44 s to 5.06 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/02_test_14380183912220461756_s1_span.wav`.
+- Excerpt 1.44 s to 5.06 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/02_test_14380183912220461756_s1_span.wav`.
 - FLEURS sentence id: test/1705.
 - Transcript: เมื่อวันที่ 15 สิงหาคม 1940 ฝ่ายสัมพันธมิตรเข้ารุกรานภาคใต้ของฝรั่งเศส การรุกรานครั้งนี้มีชื่อว่า "ปฏิบัติการดรากูน"
 - Span in the transcript: 1940 (value 1940).
@@ -119,7 +119,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Dataset, clip, span: fleurs_th_th, `test/2934829104495491554.wav`, s1 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/test/2934829104495491554.wav`.
 - Span time: **4.86 s to 6.36 s** from the start of the clip (W = frames [243, 318), 75 frames × 20 ms; clip length 14.58 s).
-- Excerpt 3.86 s to 7.36 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/03_test_2934829104495491554_s1_span.wav`.
+- Excerpt 3.86 s to 7.36 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/03_test_2934829104495491554_s1_span.wav`.
 - FLEURS sentence id: test/1705.
 - Transcript: เมื่อวันที่ 15 สิงหาคม 1940 ฝ่ายสัมพันธมิตรเข้ารุกรานภาคใต้ของฝรั่งเศส การรุกรานครั้งนี้มีชื่อว่า "ปฏิบัติการดรากูน"
 - Span in the transcript: 1940 (value 1940).
@@ -139,7 +139,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Dataset, clip, span: fleurs_th_th, `test/7958544032156726211.wav`, s0 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/test/7958544032156726211.wav`.
 - Span time: **4.44 s to 7.08 s** from the start of the clip (W = frames [222, 354), 132 frames × 20 ms; clip length 12.54 s).
-- Excerpt 3.44 s to 8.08 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/04_test_7958544032156726211_s0_span.wav`.
+- Excerpt 3.44 s to 8.08 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/04_test_7958544032156726211_s0_span.wav`.
 - FLEURS sentence id: test/1986.
 - Transcript: การมี “ ทีมล่องหน” ที่แท้จริง (ลาร์สัน และ ลาฟาสโต, 1989, หน้า 109) ยังเป็นองค์ประกอบเฉพาะของทีมเสมือนอีกด้วย
 - Span in the transcript: 1989 (value 1989).
@@ -159,7 +159,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Dataset, clip, span: fleurs_th_th, `test/10238045899288506400.wav`, s0 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/test/10238045899288506400.wav`.
 - Span time: **1.42 s to 3.32 s** from the start of the clip (W = frames [71, 166), 95 frames × 20 ms; clip length 8.88 s).
-- Excerpt 0.42 s to 4.32 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/05_test_10238045899288506400_s0_span.wav`.
+- Excerpt 0.42 s to 4.32 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/05_test_10238045899288506400_s0_span.wav`.
 - FLEURS sentence id: test/1988.
 - Transcript: ในทศวรรษที่ 1920 พลเมืองและประเทศส่วนใหญ่ต้องการความสงบและการเป็นเอกเทศ
 - Span in the transcript: 1920 (value 1920).
@@ -179,7 +179,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Dataset, clip, span: fleurs_th_th, `test/14078229348975221602.wav`, s0 (format time).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/test/14078229348975221602.wav`.
 - Span time: **5.10 s to 8.22 s** from the start of the clip (W = frames [255, 411), 156 frames × 20 ms; clip length 12.24 s).
-- Excerpt 4.10 s to 9.22 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/06_test_14078229348975221602_s0_span.wav`.
+- Excerpt 4.10 s to 9.22 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/06_test_14078229348975221602_s0_span.wav`.
 - FLEURS sentence id: test/1854.
 - Transcript: มีการนำยานพาหนะดังกล่าวออกจากที่เกิดเหตุในเวลาประมาณ 12.00 น. เวลามาตรฐานกรีนิช ในวันเดียวกันนั้น
 - Span in the transcript: 12.00 นาฬิกา (value 12.00). The transcript writes "12.00 น."; the span text is the scored, normalised form. Two variants are listed below, and the question for this item is which of the four readings was spoken.
@@ -202,7 +202,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Dataset, clip, span: fleurs_th_th, `test/11957172548473900093.wav`, s0 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/test/11957172548473900093.wav`.
 - Span time: **7.74 s to 12.58 s** from the start of the clip (W = frames [387, 629), 242 frames × 20 ms; clip length 17.04 s).
-- Excerpt 6.74 s to 13.58 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/07_test_11957172548473900093_s0_span.wav`.
+- Excerpt 6.74 s to 13.58 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/07_test_11957172548473900093_s0_span.wav`.
 - FLEURS sentence id: test/1749.
 - Transcript: ที่นี่ถูกปกครองโดยชาวฝรั่งเศสจาก "เขตวีชี" ซึ่งเป็นชาวฝรั่งเศสที่สร้างสันติภาพกับชาวเยอรมันในปี 1940 และทำงานร่วมกับผู้รุกรานแทนที่จะต่อสู้กับพวกเขา
 - Span in the transcript: ปี 1940 (value 1940).
@@ -222,7 +222,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Dataset, clip, span: fleurs_th_th, `test/16928976584164368169.wav`, s0 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/test/16928976584164368169.wav`.
 - Span time: **9.32 s to 12.10 s** from the start of the clip (W = frames [466, 605), 139 frames × 20 ms; clip length 16.80 s).
-- Excerpt 8.32 s to 13.10 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/08_test_16928976584164368169_s0_span.wav`.
+- Excerpt 8.32 s to 13.10 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/08_test_16928976584164368169_s0_span.wav`.
 - FLEURS sentence id: test/1749.
 - Transcript: ที่นี่ถูกปกครองโดยชาวฝรั่งเศสจาก "เขตวีชี" ซึ่งเป็นชาวฝรั่งเศสที่สร้างสันติภาพกับชาวเยอรมันในปี 1940 และทำงานร่วมกับผู้รุกรานแทนที่จะต่อสู้กับพวกเขา
 - Span in the transcript: ปี 1940 (value 1940).
@@ -242,7 +242,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Dataset, clip, span: fleurs_th_th, `test/18006633090076958133.wav`, s0 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/test/18006633090076958133.wav`.
 - Span time: **0.98 s to 2.80 s** from the start of the clip (W = frames [49, 140), 91 frames × 20 ms; clip length 11.04 s).
-- Excerpt 0.00 s to 3.80 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/09_test_18006633090076958133_s0_span.wav`.
+- Excerpt 0.00 s to 3.80 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/09_test_18006633090076958133_s0_span.wav`.
 - FLEURS sentence id: test/1928.
 - Transcript: ในปี 1976 สามสิบเปอร์เซ็นต์ของมาชูปิกชูได้รับการฟื้นฟูซ่อมแซม และการบูรณะยังคงดำเนินอยู่จนถึงวันนี้
 - Span in the transcript: ปี 1976 (value 1976).
@@ -262,7 +262,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Dataset, clip, span: fleurs_th_th, `test/11961264386618792363.wav`, s0 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/test/11961264386618792363.wav`.
 - Span time: **2.56 s to 4.54 s** from the start of the clip (W = frames [128, 227), 99 frames × 20 ms; clip length 11.16 s).
-- Excerpt 1.56 s to 5.54 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/10_test_11961264386618792363_s0_span.wav`.
+- Excerpt 1.56 s to 5.54 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/10_test_11961264386618792363_s0_span.wav`.
 - FLEURS sentence id: test/1721.
 - Transcript: หลังจากการสร้างเขื่อนในปี 1963 ช่วยยับยั้งไม่ให้เกิดน้ำท่วมตามฤดูกาลที่ทำให้ตะกอนกระจายไปทั่วแม่น้ำ
 - Span in the transcript: ปี 1963 (value 1963).
@@ -282,7 +282,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Dataset, clip, span: fleurs_th_th, `test/14013190948028316425.wav`, s0 (format plain).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/test/14013190948028316425.wav`.
 - Span time: **3.24 s to 4.82 s** from the start of the clip (W = frames [162, 241), 79 frames × 20 ms; clip length 10.38 s).
-- Excerpt 2.24 s to 5.82 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/11_test_14013190948028316425_s0_span.wav`.
+- Excerpt 2.24 s to 5.82 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/11_test_14013190948028316425_s0_span.wav`.
 - FLEURS sentence id: test/1805.
 - Transcript: รถโดยสาร Scotturb สาย 403 ซึ่งเดินทางไป Sintra เป็นประจำ จอดที่ Cabo da Roca
 - Span in the transcript: 403 (value 403).
@@ -302,7 +302,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Dataset, clip, span: fleurs_th_th, `test/4897025022696049964.wav`, s0 (format plain).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/test/4897025022696049964.wav`.
 - Span time: **2.16 s to 3.30 s** from the start of the clip (W = frames [108, 165), 57 frames × 20 ms; clip length 8.88 s).
-- Excerpt 1.16 s to 4.30 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/12_test_4897025022696049964_s0_span.wav`.
+- Excerpt 1.16 s to 4.30 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/12_test_4897025022696049964_s0_span.wav`.
 - FLEURS sentence id: test/1805.
 - Transcript: รถโดยสาร Scotturb สาย 403 ซึ่งเดินทางไป Sintra เป็นประจำ จอดที่ Cabo da Roca
 - Span in the transcript: 403 (value 403).
@@ -322,7 +322,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Dataset, clip, span: fleurs_th_th, `dev/6627820026240552118.wav`, s0 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/dev/6627820026240552118.wav`.
 - Span time: **4.60 s to 6.34 s** from the start of the clip (W = frames [230, 317), 87 frames × 20 ms; clip length 10.50 s).
-- Excerpt 3.60 s to 7.34 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/13_dev_6627820026240552118_s0_span.wav`.
+- Excerpt 3.60 s to 7.34 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/13_dev_6627820026240552118_s0_span.wav`.
 - FLEURS sentence id: dev/1593.
 - Transcript: ในที่สุดล้อเหล็กก็มาแทนที่ล้อไม้ และในปี 1767 ก็มีการใช้รางเหล็กล้วนเป็นครั้งแรก
 - Span in the transcript: ปี 1767 (value 1767).
@@ -341,9 +341,9 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Why listed: the combined scorer picks digit and the silver label is cardinal (TVSpeech report §4 and §6.1 B).
 - Dataset, clip, span: tvspeech, `NpKmGZ0nZWg_780384_806464`, s2 (format plain).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/raw/tvspeech/data/test-00000-of-00001.parquet`, row 274 (the clip is embedded in the parquet file).
-- Playable copy of the whole clip: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/14_NpKmGZ0nZWg_780384_806464_s2_clip.wav`.
+- Playable copy of the whole clip: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/14_NpKmGZ0nZWg_780384_806464_s2_clip.wav`.
 - Span time: **23.18 s to 23.96 s** from the start of the clip (W = frames [1159, 1198), 39 frames × 20 ms; clip length 26.08 s).
-- Excerpt 22.18 s to 24.96 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/14_NpKmGZ0nZWg_780384_806464_s2_span.wav`.
+- Excerpt 22.18 s to 24.96 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/14_NpKmGZ0nZWg_780384_806464_s2_span.wav`.
 - Transcript: ตอนเนี้ยจากทางด้านตอนบนเนี่ยเราในคลองรังสิตประยูรศักดิ์ ไปชนประตูน้ำจุฬาลงกรณ์ ไปถึงรังสิตประยูรศักดิ์ คลองเจ็ดนะครับ แนวพวกนี้จะมีความสูงอยู่ที่ระดับสามจุดเก้าห้าเมตร ม.รทก. นะครับ แล้วก็ต่อเนื่องจนถึงเขตของในกรุงเทพฯ ชั้นในของกรุงเทพมหานครทั้งฝั่งตะวันออกและฝั่งตะวันตกเนี่ย มีความยาวของแนว king dyke ยาวทั้งหมดเจ็ดสิบเจ็ดกิโลเมตร
 - Span in the transcript: เจ็ดสิบเจ็ด (value 77).
 - Silver label (the TVSpeech transcript's reading): **cardinal**.
@@ -362,9 +362,9 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Why listed: the combined scorer picks digit and the silver label is cardinal (TVSpeech report §4 and §6.1 B).
 - Dataset, clip, span: tvspeech, `NDR985mXdBY_2189552_2219168`, s3 (format plain).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/raw/tvspeech/data/test-00000-of-00001.parquet`, row 393 (the clip is embedded in the parquet file).
-- Playable copy of the whole clip: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/15_NDR985mXdBY_2189552_2219168_s3_clip.wav`.
+- Playable copy of the whole clip: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/15_NDR985mXdBY_2189552_2219168_s3_clip.wav`.
 - Span time: **9.50 s to 11.74 s** from the start of the clip (W = frames [475, 587), 112 frames × 20 ms; clip length 29.62 s).
-- Excerpt 8.50 s to 12.74 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/15_NDR985mXdBY_2189552_2219168_s3_span.wav`.
+- Excerpt 8.50 s to 12.74 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/15_NDR985mXdBY_2189552_2219168_s3_span.wav`.
 - Transcript: แล้วศาลจำนวนมากก็ไม่ได้ถาม พูดตรงตรงแล้วมันมีตัวเลขเจ็ดพันแปดร้อยคนได้ไง เจ็ดพันแปดร้อยคนนะครับ แล้วขอโทษนะ โทษที เจ็ดพันสองร้อยยี่สิบสี่คน แล้วผมถามจริงเถอะ เจ็ดพันสองร้อยยี่สิบสี่คนแปลว่ามีแค่ปีละเจ็ดพันคน สองร้อยคนใช่มั้ย ไม่ใช่ บางทีก็โดน สิบวัน ยี่สิบวัน เดือนนึง ก็แปลว่าเข้าออกเข้าออกเนี่ย หลายหมื่นคนนะครับ เราไม่ทราบตัวเลขที่แท้จริงด้วยซ้ำไป เพราะไม่มีตัวเลขจากกรมราชทัณฑ์ว่า ตัวเลขของคนที่แต่ละปีที่โดนขังแทนค่าปรับเนี่ยมีกี่หมื่นคน มหาศาลครับ เพราะเจ็ดพันสองร้อยคนคือ
 - Span in the transcript: เจ็ดพันสองร้อยยี่สิบสี่ (value 7224). The number occurs twice in this clip. s3 is the **second** occurrence (…ยี่สิบสี่คนแปลว่ามีแค่ปีละ…). The first, s2, is at 6.56–7.82 s and is not on this list.
 - Silver label (the TVSpeech transcript's reading): **cardinal**.
@@ -383,9 +383,9 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Why listed: the combined scorer picks digit and the silver label is cardinal (TVSpeech report §4 and §6.1 B).
 - Dataset, clip, span: tvspeech, `pE1Dza6ezMU_1010912_1033376`, s1 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/raw/tvspeech/data/test-00000-of-00001.parquet`, row 461 (the clip is embedded in the parquet file).
-- Playable copy of the whole clip: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/16_pE1Dza6ezMU_1010912_1033376_s1_clip.wav`.
+- Playable copy of the whole clip: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/16_pE1Dza6ezMU_1010912_1033376_s1_clip.wav`.
 - Span time: **4.44 s to 5.94 s** from the start of the clip (W = frames [222, 297), 75 frames × 20 ms; clip length 22.46 s).
-- Excerpt 3.44 s to 6.94 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/16_pE1Dza6ezMU_1010912_1033376_s1_span.wav`.
+- Excerpt 3.44 s to 6.94 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/16_pE1Dza6ezMU_1010912_1033376_s1_span.wav`.
 - Transcript: ผมเองเนี่ยนะครับ เคย เคยพูดคำหนึ่งไว้เมื่อในปีสองพันห้าร้อยห้าสิบห้าว่า เราพลัดหลงเข้าไปดงละคร ทุกอย่างมันคือการแสดงทั้งสิ้นนะ นะครับ ไม่ว่าซีกนายกฯ ทักษิณ ซีกพลเอกประยุทธ์ ซีกสาม ป. ทุกอย่างก็เพื่อการละครทั้งสิ้น แต่เราไม่รู้เราพลัดหลงไป
 - Span in the transcript: ปีสองพันห้าร้อยห้าสิบห้า (value 2555).
 - Silver label (the TVSpeech transcript's reading): **cardinal**.
@@ -404,9 +404,9 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Why listed: the combined scorer picks digit and the silver label is cardinal (TVSpeech report §4 and §6.1 B).
 - Dataset, clip, span: tvspeech, `pE1Dza6ezMU_1644640_1672256`, s0 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/raw/tvspeech/data/test-00000-of-00001.parquet`, row 474 (the clip is embedded in the parquet file).
-- Playable copy of the whole clip: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/17_pE1Dza6ezMU_1644640_1672256_s0_clip.wav`.
+- Playable copy of the whole clip: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/17_pE1Dza6ezMU_1644640_1672256_s0_clip.wav`.
 - Span time: **7.76 s to 10.62 s** from the start of the clip (W = frames [388, 531), 143 frames × 20 ms; clip length 27.62 s).
-- Excerpt 6.76 s to 11.62 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/17_pE1Dza6ezMU_1644640_1672256_s0_span.wav`.
+- Excerpt 6.76 s to 11.62 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/17_pE1Dza6ezMU_1644640_1672256_s0_span.wav`.
 - Transcript: และก็นำพาไปสู่จุดเปลี่ยนแปลง หลังจากนั้นเนี่ยนะครับ หลังจากเหตุการณ์พฤษภาสองพันห้าร้อยสามสิบห้า ซึ่งเป็นความเป็นจุดเสี่ยงมาก เพราะว่าใครก็รู้ว่า โอกาสจะถูกปราบปรามเนี่ยเกินเก้าสิบเก้าเปอร์เซ็นต์ ไม่ถึงหนึ่งเปอร์เซ็นต์ที่จะไม่ถูกปราบ เพราะว่าเมื่อฆ่าที่ราชดำเนินได้
 - Span in the transcript: พฤษภาสองพันห้าร้อยสามสิบห้า (value 2535).
 - Silver label (the TVSpeech transcript's reading): **cardinal**.
@@ -425,9 +425,9 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Why listed: the combined scorer picks digit and the silver label is cardinal (TVSpeech report §4 and §6.1 B).
 - Dataset, clip, span: tvspeech, `pE1Dza6ezMU_1786976_1814048`, s0 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/raw/tvspeech/data/test-00000-of-00001.parquet`, row 476 (the clip is embedded in the parquet file).
-- Playable copy of the whole clip: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/18_pE1Dza6ezMU_1786976_1814048_s0_clip.wav`.
+- Playable copy of the whole clip: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/18_pE1Dza6ezMU_1786976_1814048_s0_clip.wav`.
 - Span time: **18.32 s to 20.84 s** from the start of the clip (W = frames [916, 1042), 126 frames × 20 ms; clip length 27.07 s).
-- Excerpt 17.32 s to 21.84 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/18_pE1Dza6ezMU_1786976_1814048_s0_span.wav`.
+- Excerpt 17.32 s to 21.84 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/18_pE1Dza6ezMU_1786976_1814048_s0_span.wav`.
 - Transcript: ที่เราคิดว่ายาก เช่น แก้ไขรัฐธรรมนูญที่มาของนายกรัฐมนตรี ประธานรัฐสภามาจากประธานสภาผู้แทนราษฎร ใช้เวลาไม่ถึงครึ่งวันอะ คือหลังจากพลเอกสุจินดาลาออก รัฐธรรมนูญก็แก้ภายในพริบตา จนกระทั่งปีสองพันห้าร้อยสามสิบเจ็ด ผม อุสมาน ลูกหยีเนี่ย ธีรวัฒน์ บุญอยู่ ไปทำงานเป็นพนักงานดอกหญ้า สำนักงานใหญ่กันแล้ว
 - Span in the transcript: ปีสองพันห้าร้อยสามสิบเจ็ด (value 2537).
 - Silver label (the TVSpeech transcript's reading): **cardinal**.
@@ -446,9 +446,9 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Why listed: the combined scorer picks digit and the silver label is cardinal (TVSpeech report §4 and §6.1 B).
 - Dataset, clip, span: tvspeech, `pE1Dza6ezMU_1837744_1864160`, s1 (format date).
 - Audio: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/raw/tvspeech/data/test-00000-of-00001.parquet`, row 478 (the clip is embedded in the parquet file).
-- Playable copy of the whole clip: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/19_pE1Dza6ezMU_1837744_1864160_s1_clip.wav`.
+- Playable copy of the whole clip: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/19_pE1Dza6ezMU_1837744_1864160_s1_clip.wav`.
 - Span time: **9.32 s to 11.42 s** from the start of the clip (W = frames [466, 571), 105 frames × 20 ms; clip length 26.42 s).
-- Excerpt 8.32 s to 12.42 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-ab9c1cb4ebbafaa8f/data/results/listening-list/audio/19_pE1Dza6ezMU_1837744_1864160_s1_span.wav`.
+- Excerpt 8.32 s to 12.42 s (W with 1.0 s each side): `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/audio/19_pE1Dza6ezMU_1837744_1864160_s1_span.wav`.
 - Transcript: แต่ว่ามันเป็นจุดสตาร์ตนะครับ มาสำเร็จเอาตอนรัฐธรรมนูญสี่ศูนย์ แต่โดยการจุดประกายอันเป็นผลพวงจากเหตุการณ์พฤษภาสองพันห้าร้อยสามสิบห้า แล้ววันนั้นชี้ให้เห็นว่าประชาชนนี่กำหนดทุกอย่างได้จริงจริง นะครับ ไม่ว่าจัดการกับเรื่องแม่ทัพนายกอง นะครับ หรือว่าจัดการจนกระทั่งได้รัฐธรรมนูญ อาจจะใช้ระยะเวลาก็ตาม
 - Span in the transcript: พฤษภาสองพันห้าร้อยสามสิบห้า (value 2535).
 - Silver label (the TVSpeech transcript's reading): **cardinal**.
