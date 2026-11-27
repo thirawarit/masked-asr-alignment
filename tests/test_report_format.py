@@ -485,3 +485,55 @@ def test_provenance_hashes_match_the_run_files(path, data_path):
             f = Path(name) if Path(name).is_absolute() else run / name
             assert f.is_file(), (b["run_id"], name)
             assert hashlib.sha256(f.read_bytes()).hexdigest() == hexd, (b["run_id"], name)
+
+
+# ---- every printed hash, anywhere in the report (Phase B of the 0005 build) -------------------
+FULL_HASH = re.compile(r"(?<![0-9a-f])([0-9a-f]{64})(?![0-9a-f])")
+SHORT_HASH = re.compile(r"(?<![0-9a-f])([0-9a-f]{8})(?:…|\.\.\.)([0-9a-f]{4})(?![0-9a-f])")
+HASHED_DIRS = ("runs", "results")  # small git-ignored outputs, hashed in full
+MANIFEST_DIR = ("interim", "manifests")
+MAX_HASHED_BYTES = 64 * 1024 * 1024
+
+
+def _known_hashes(data_path: Path) -> set[str]:
+    """sha256 of every file under data/runs/, data/results/ and data/interim/manifests/
+    (each under 64 MB), plus every 64-hex value recorded in a run's run_manifest.json
+    (the model weights' sha256, copied there from the local download records)."""
+    known: set[str] = set()
+    roots = [data_path / d for d in HASHED_DIRS] + [data_path.joinpath(*MANIFEST_DIR)]
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for f in sorted(root.rglob("*")):
+            if f.is_file() and f.stat().st_size <= MAX_HASHED_BYTES:
+                known.add(hashlib.sha256(f.read_bytes()).hexdigest())
+    runs = data_path / "runs"
+    if runs.is_dir():
+        for man in sorted(runs.glob("*/run_manifest.json")):
+            known |= set(FULL_HASH.findall(man.read_text(encoding="utf-8")))
+    return known
+
+
+@pytest.mark.data
+@pytest.mark.parametrize("path", REPORTS, ids=lambda p: p.name)
+def test_every_printed_hash_matches_a_local_file(path, data_path):
+    # RPT-16 (0001 §9; PROP-10e): every sha256 a run report prints, in any section, is the
+    # hash of a file under the data root's runs/, results/ or interim/manifests/, or a
+    # sha256 recorded in a run_manifest.json; an elided hash (8 hex…4 hex) matches the
+    # prefix and suffix of one such hash. Added in qa Phase B of the 0005 build: FLEURS
+    # report v1 and v2 printed `compare_vs_b69f3be.json` as `a0b60d9a…5715`, while the
+    # file's hash ends in 1715; no test read hashes outside the Provenance run blocks.
+    # This checks that a printed hash belongs to some local file, not to the file named
+    # next to it (RPT-15 does that for the run blocks).
+    _runs_root(data_path)
+    known = _known_hashes(data_path)
+    text = _read(path)
+    bad = []
+    for n, line in enumerate(text.splitlines(), 1):
+        for h in FULL_HASH.findall(line):
+            if h not in known:
+                bad.append((n, h))
+        for pre, suf in SHORT_HASH.findall(line):
+            if not any(k.startswith(pre) and k.endswith(suf) for k in known):
+                bad.append((n, f"{pre}…{suf}"))
+    assert not bad, f"{path.name}: printed hashes that match no local file: {bad[:5]}"
