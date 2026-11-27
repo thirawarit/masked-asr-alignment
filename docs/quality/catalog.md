@@ -7,7 +7,7 @@
   - `docs/decisions/0002-decoder-scorer-for-digit-leak.md` (2026-11-21; amends 0001 §7 and answers the Phase A questions in "Clarifications of 0001")
   - `docs/decisions/0004-tvspeech-calibration-and-group-ci.md` (v2, 2026-11-25; decision 3 and §3 amend 0001 §8: a second, group-level CI)
   - `docs/decisions/0005-gate-4-results-review.md` (2026-11-26; §3 amends 0001 §4 and §8: the variant comparison rule and the `variant_best` flag; §4: the report-format markers). Accepted by the user at Gate 4; the user's answers for these two parts, verbatim: "Accept, and add a flag (Recommended)" and "Manim animations, Docker image, Report-format checks". It was not yet committed when these tests were written; they follow the Accepted text in the main checkout. Its §6 (lead decisions after qa Phase A @ 8ff33aa) closes PLAN-21 … 23 and the five Phase A questions.
-- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); updated on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31); latest update on `qa-reviewer/phase-b-n1-n3-fix` (Phase B of the N1–N3 fix: RGRP-32 … 34 for `out` paths that are ancestors of run_dir or pass through it; then RGRP-35 … 37 and stricter RGRP-32/33 for the lead's answers on B1, PLAN-19 and PLAN-20); latest update on `qa-reviewer/phase-b-fleurs-run` (Phase B of the FLEURS run report: PLAN-02 retired; check proposals PROP-08 and PROP-10 for PLAN-08 and PLAN-10, not built); latest update on `qa-reviewer/phase-a-0005` (Phase A for 0005 §3 and §4: VAR-01 … 21, RVAR-00 … 04, RPT-00 … 09; PROP-08a/b and PROP-10a–e became tests; PLAN-08 and PLAN-10 closed, PLAN-21 … 23 opened; then, for the lead decisions of 0005 §6, VAR-22 … 25, RVAR-05 and RPT-10 … 15, closing PLAN-21 … 23)
+- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); updated on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31); latest update on `qa-reviewer/phase-b-n1-n3-fix` (Phase B of the N1–N3 fix: RGRP-32 … 34 for `out` paths that are ancestors of run_dir or pass through it; then RGRP-35 … 37 and stricter RGRP-32/33 for the lead's answers on B1, PLAN-19 and PLAN-20); latest update on `qa-reviewer/phase-b-fleurs-run` (Phase B of the FLEURS run report: PLAN-02 retired; check proposals PROP-08 and PROP-10 for PLAN-08 and PLAN-10, not built); latest update on `qa-reviewer/phase-a-0005` (Phase A for 0005 §3 and §4: VAR-01 … 21, RVAR-00 … 04, RPT-00 … 09; PROP-08a/b and PROP-10a–e became tests; PLAN-08 and PLAN-10 closed, PLAN-21 … 23 opened; then, for the lead decisions of 0005 §6, VAR-22 … 25, RVAR-05 and RPT-10 … 15, closing PLAN-21 … 23); latest update on `qa-reviewer/phase-b-side-tasks-2` (Phase B of the 0005 §5 side tasks: DOCK-01 … 07, committed from the staged copy of the first run's review)
 - Status values:
   - `active`: written; it runs now and fails until the module is built.
   - `planned`: not written; a number or a rule is missing.
@@ -164,7 +164,7 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 820 items in 33 files.
+Counts are collected items, with each parametrized case counted. Total: 885 items in 34 files.
 - 261 before 0002.
 - 334 after round 1.
 - 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
@@ -190,13 +190,15 @@ Counts are collected items, with each parametrized case counted. Total: 820 item
   - `refimpl_0005.py`, a reference for 0005 §3 loaded as a pytest plugin: all 769 items outside `test_report_format.py` pass or skip (750 passed, 19 skipped), including VAR-20 and VAR-21 on the recorded runs. It passed too under all three readings of the crossing rule that PLAN-21 then left open, because no test had the disputed case (since §6.1, VAR-22 has it, and only reading (a) passes).
   - Five mutants of it are each caught: flag at exactly the threshold (VAR-09 ×4, VAR-10 ×2 fail), beating the paired main only (10 fail), sentence CE only for span-level `bpe_cross` (VAR-07, VAR-13 ×2), a share over main + latin spans (VAR-15 ×3, VAR-20, RVAR-02 ×2), and no flag in summary.json (RVAR-01 … 04).
   - `check_reports.py` runs the RPT tests on scratch copies of both reports with the markers added: both pass; nine broken copies are each caught (a `Commit:` line before its `Run id:`, a wrong commit, a gap of 2.50, an extra and a missing dropped id, a bold caveat, a `Run id:` line with extra text, no gate run in the FLEURS report, a variant_best clip id without `.wav`, a missing caveat).
-- 820 now: +25 for the lead decisions of 0005 §6 (PLAN-21 … 23): VAR-22 ×4, VAR-23, VAR-24 ×6, VAR-25 (12 items), RVAR-05 (1), RPT-10 … 15 (12, 6 of them `data`). VAR-20 and VAR-21 also assert a skip count of 0 (stricter). On the base 68dcbe4 (model off): **687 passed, 114 failed, 19 skipped**. The 114 failures are the 89 above plus all 25 new items:
+- 820 after the lead decisions of 0005 §6: +25 (PLAN-21 … 23): VAR-22 ×4, VAR-23, VAR-24 ×6, VAR-25 (12 items), RVAR-05 (1), RPT-10 … 15 (12, 6 of them `data`). VAR-20 and VAR-21 also assert a skip count of 0 (stricter). On the base 68dcbe4 (model off): **687 passed, 114 failed, 19 skipped**. The 114 failures are the 89 above plus all 25 new items:
   - VAR-22 … 25 and RVAR-05 (13): `eval.variants` does not exist, and summary.json has no `variant_best`;
   - RPT-10 … 15 (12): the reports have no `## Provenance` section and no `Prior check:` line, so no `Settings:`, verdict or `sha256` line can be found.
 - How these were checked (scratch, session scratchpad, on no branch):
   - `refimpl_0005.py`, updated to §6: all 782 items outside `test_report_format.py` pass or skip (763 passed, 19 skipped).
   - Five mutants, each reversing one §6 ruling, are each caught: the paired-main reading of the crossing rule (VAR-22 ×4), the pairwise reading (VAR-22 ×4), exactly the threshold as a variant win (VAR-24 ×3), no skipping of variants without a decoder score (VAR-25, RVAR-05), and counting such variants on CTC-decided spans too (VAR-25, RVAR-05).
   - `check_reports.py`: both marked-up copies, now with `Settings:`, verdict and `sha256` lines, pass every RPT item. All 18 broken copies are caught, 9 of them new: two verdict words, a wrong verdict, the settings in another order, a wrong seed, no `Settings:` line, a wrong hash, a 60-character hash, an elided hash left in Provenance, no `sha256` lines.
+- 885 now: +65 for the Phase B review of the 0005 §5 side tasks (branch `qa-reviewer/phase-b-side-tasks-2`, committed from the staged copy of the first run's review): DOCK-01 ×35, DOCK-02 ×10, DOCK-03 (3 items), DOCK-04 (14 items: 3 single, ×10 for the download patterns, 1 for secrets), DOCK-05, DOCK-06, DOCK-07 (`tests/test_docker_static.py`). On the base 292a002 (model off, no `Dockerfile`, `.dockerignore` or `animations/`): **687 passed, 114 failed, 84 skipped**. The 114 failures are the same items as at 820; all 65 DOCK items skip.
+  - Results on the builders' trees, from the first run (`docs/quality/reports/2026-11-26-side-tasks-manim-docker.md` §4): on `devops-builder/docker` 64 passed, 1 skipped (DOCK-07); with the animator's `animations/` added, DOCK-07 fails (B1); with `label_constructor=Text` on a scratch copy, it passes. A scratch mutant (no `data/` or `**/.env` rule, `COPY . /app`, `USER root`) fails 6 items, as intended.
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -227,6 +229,7 @@ Counts are collected items, with each parametrized case counted. Total: 820 item
 | `test_eval_variants.py` | eval.variants (0005 §3, §6) | 69 (2 `data`) | new (VAR-01 … 25) |
 | `test_eval_run_variants.py` | eval.run, summary.json `variant_best` (0005 §3.2, §6.2), fake model | 10 | new (RVAR-00 … 05) |
 | `test_report_format.py` | docs/reports/*-run.md markers (0005 §4, §6.5) | 38 (13 `data`) | new (RPT-00 … 15; PROP-10a–e, PROP-08b) |
+| `test_docker_static.py` | `Dockerfile`, `.dockerignore`, `animations/` (0005 §5, static; no Docker daemon) | 65 (all skip without the `Dockerfile` and `.dockerignore`) | new (DOCK-01 … 07, Phase B of the side tasks) |
 | `test_data_fixtures.py` | data.fixtures, data.manifest | 17 (2 `synthetic`) | new (FIX-01 … 12, MAN-W1/2, DATA-12) |
 | `test_constants.py` | constants | 10 | +2; +1 CON-09; +1 CON-10 (was PLAN-01) |
 | `test_data_loading.py` | data.* | 13 (2 `data`) | — |
@@ -780,6 +783,21 @@ The fake's decoder CE is the length of the span reading, so on a "leak" clip the
 | RPT-15 (×2, `data`) | each named file exists and has that sha256 | §6.5; 0001 §9; was PROP-10e | active (fails now) |
 
 "No pooled figure" stays a manual check, as PROP-10d proposed; the never-pooled sentence is RPT-05.
+
+### 0005 §5: Docker image, static checks (`tests/test_docker_static.py`)
+No Docker daemon needed. DOCK-01 … 06 skip when the tree has no `Dockerfile`/`.dockerignore`. DOCK-07 skips unless the tree has both the `Dockerfile` and `animations/`. The `.dockerignore` matcher in the test follows Docker's rules for the patterns in use: `*`, `?`, `[...]`, `**`, `!`, root anchoring, and a match on a parent excluding everything below it.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| DOCK-01 | `.dockerignore` keeps out of the build context: data (raw, interim, runs), model weights and their HF metadata, rendered media and extracted animation JSON, `.env*` at any depth, credential and key files, token stores (`.netrc`, `.pypirc`, `.git-credentials`, `.cache/huggingface/token`, `hf_token*`, `.ssh/`, `.aws/`), `config.y*ml`, `.claude/` with every worktree, `.git`, `.venv/`, `logs/`, `user_files/`, `external_files/` | 0005 §5 ("weights and data mounted rather than baked in", ".dockerignore keeps credentials and data out") | active |
+| DOCK-02 | `.dockerignore` keeps `pyproject.toml`, `uv.lock`, `.python-version`, `README.md`, `src/` (incl. `src/masked_asr_alignment/data/`) and `tests/` | 0005 §5 | active |
+| DOCK-03 | no `ADD`; every `COPY` and `RUN --mount=type=bind` from the context uses only the allowlist `pyproject.toml`, `uv.lock`, `.python-version`, `README.md`, `src`, `tests` | 0005 §5 | active |
+| DOCK-04 | final stage: `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `MASKED_ASR_MODELS_DIR` and `MASKED_ASR_DATA_DIR` set; last `USER` is not root; every `uv sync` has `--frozen`, no pip / `uv add`; no curl, wget, HF download, `from_pretrained`, `trust_remote_code` or git clone in RUN/CMD/ENTRYPOINT; no ARG/ENV name that looks like a secret | 0005 §5; CLAUDE limits (offline, no `trust_remote_code`) | active |
+| DOCK-05 | every `python:` base image tag (ARG defaults resolved) starts with `.python-version` | 0005 §5 ("Python 3.13") | active |
+| DOCK-06 | final stage installs `libcairo2`, a pango runtime, `ffmpeg`, `fontconfig` and a font package that covers Thai | 0005 §5 ("with the Manim system libraries") | active |
+| DOCK-07 | either no file in `animations/` uses a LaTeX-backed mobject (MathTex, Tex, DecimalNumber/Integer without `mob_class`, NumberLine/Axes with `include_numbers=True` and no `label_constructor`, …), or the final stage installs LaTeX | 0005 §5 (the image renders the animations); Phase B of the side tasks, B1 | active (fails on the two branches combined at 02afab3 + 5a20a2f; passes under either fix of B1) |
+
+Lead decision on B1 (recorded with the report): fix (a), `label_constructor=Text` in `animations/comparison.py`, so DOCK-07 is expected to pass with no LaTeX in the image. The test still accepts fix (b) and is unchanged. No DOCK item checks `docs/build/docker.md`; the doc's content (N4, N7) is a manual check in the report.
 
 ### Planned (not written)
 None at present. PLAN-21 … 23 were decided in 0005 §6 and became tests (see "Retired" below). Their text as planned, for the record:
