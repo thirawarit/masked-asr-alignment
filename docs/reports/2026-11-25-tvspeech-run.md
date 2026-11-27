@@ -35,7 +35,7 @@ This report names two runs.
 - sha256 summary.json: 9376c610a0e8082d9390152b09f0583f15ed9945179edacf452e9ad9ab22bce6
 - sha256 run_manifest.json: 6197ad7056c0843a2b1a20a0495bdde43e1b44d7d224109c297473b715dd9116
 - How it compares with the original run (FLEURS report §5, `compare_vs_b69f3be.json`):
-  - `summary.json` differs only in provenance (`git_commit`, `git_dirty`, `timing`) and in the new `grouping_key` / `group_ci` sections. Its `group_ci` equals the re-summary below in every value.
+  - `summary.json` differs only in provenance (`git_commit` and `timing`; `git_dirty` is false in both) and in the new `grouping_key` / `group_ci` sections. Its `group_ci` equals the re-summary below in every value.
   - `run_manifest.json` differs only in `git_commit`, `created_unix` and `constants.MIN_GROUPS_FOR_CI`.
 
 ### Derived files (git-ignored, read-only on the run folders)
