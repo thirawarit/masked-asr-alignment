@@ -1,45 +1,69 @@
 # FLEURS full run, 2026-11-26 (Draft)
 
-- Status: **Draft** (v2, 2026-11-26), for qa and Gate 4. v2 is fix round 1 after qa Phase B (`docs/quality/reports/2026-11-26-evaluation-analyst-fleurs-run.md`, fail on B1, wording only). It changes wording, labels and printed hashes only; **no number changed**.
+- Status: **Draft** (v3, 2026-11-27). It becomes final only after the user's listening notes (0005 §1).
+  - v3 adds the 0005 §4 and §6.5 report markers: the `## Provenance` run blocks with full hashes, `## Dropped clips` (the list moved there from §1), the `Prior check:` line (§5) and the exact caveat sentences (`## Caveats`). It records the 0005 §3 variant rule as adopted and adds the `variant_best` counts (§7). **No figure changed.**
+  - v2 (2026-11-26) was fix round 1 after qa Phase B (`docs/quality/reports/2026-11-26-evaluation-analyst-fleurs-run.md`, fail on B1, wording only). It changed wording, labels and printed hashes only; no number changed.
 - Author: evaluation-analyst
 - Scope: Stage 5 step 2.
   - A TVSpeech gate run at the current commit (§5). It reproduces the recorded TVSpeech run bit for bit.
   - A **full FLEURS run** (1,447 kept clips) with the fixed settings.
-- Spec: 0001 (Accepted), as amended by 0002 (Accepted; decisions A–G), clarified by 0003 (Accepted) and amended by 0004 (Accepted; decisions 1–4, §3, §4, §5).
+- Spec: 0001 (Accepted), as amended by 0002 (Accepted; decisions A–G), clarified by 0003 (Accepted), amended by 0004 (Accepted; decisions 1–4, §3, §4, §5) and by 0005 (Accepted; §3, §4, §6).
 - **FLEURS has no labels.** Its transcripts use Arabic digits, so the true reading is unknown. Every FLEURS result here is reported **without ground truth** (0001 §2). This report has no silver accuracy; §4 explains what replaces it.
 - **TVSpeech and FLEURS are never pooled** (0001 §8). TVSpeech figures appear only in §5 (the gate) and in the secondary variant table (§7), each in its own row.
 - Labels: `[INTERPRETATION]` marks a reading beyond the numbers; `[ASSUMPTION]` marks anything inferred.
 
-### Provenance
+## Provenance
+
+This report names three runs. All three folders are git-ignored and were only read for this report.
+- the FLEURS run;
+- the TVSpeech gate run, whose prior check gates the FLEURS results (0002 change 6; §5);
+- the recorded TVSpeech run, which the gate run reproduces (§5). It was compared, not changed: its four files have the same sha256 before and after this work.
+
+The FLEURS run and the gate run share commit 10b351a, the base of branch `evaluation-analyst/fleurs-run`. No commit was made on that branch before both runs finished.
+
+### FLEURS run
+- Run id: `20261126-fleurs-full-10b351a`
+- Commit: `10b351abee7eee3e0fc2e2276fe7f3284a9bca56`
+- Settings: eps=0.02, eps_dec=0.5, leak_threshold=0.5, n_resamples=1000, seed=20261121
+- Folder: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261126-fleurs-full-10b351a/` (`git_dirty: false`)
+- sha256 scores.jsonl: 6527f21b45c8002df3d4de1c5f49d321437c37d1c1d146837537a0c39e06f989
+- sha256 summary.json: d8fd51553b22cd1900952301a1afcf76addebf0f9bed735e104c8edad258bce3
+- sha256 run_manifest.json: a75c4b9d8f0e2f779de1262a0fe9dcd26f6b7b4e04b0d9502a270b29f2506e5a
+- sha256 exclusions.jsonl: 30a5637e566e8c7af9c151c3204db6a5c35edfb0d74f546f2c2dec1fbbc83103
+
+### TVSpeech gate run (§5)
+- Run id: `20261126-tvspeech-full-10b351a`
+- Commit: `10b351abee7eee3e0fc2e2276fe7f3284a9bca56`
+- Settings: eps=0.02, eps_dec=0.5, leak_threshold=0.5, n_resamples=1000, seed=20261121
+- Folder: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261126-tvspeech-full-10b351a/` (`git_dirty: false`)
+- sha256 scores.jsonl: 28412ff1bb756a48359d18e6cb700e5b493c3a98c107ce7a67bbff740705175b
+- sha256 summary.json: 9376c610a0e8082d9390152b09f0583f15ed9945179edacf452e9ad9ab22bce6
+- sha256 run_manifest.json: 6197ad7056c0843a2b1a20a0495bdde43e1b44d7d224109c297473b715dd9116
+- sha256 exclusions.jsonl: 724c5e5619dcf7bf8fcfda2b0fa5d1551be74da846cf2de608ba79bc3405ec82
+- Its `scores.jsonl` and `exclusions.jsonl` are byte-identical to the recorded run's below.
+
+### Recorded TVSpeech run (compared in §5, not changed)
+- Run id: `20261125-tvspeech-full-b69f3be`
+- Commit: `b69f3be692a65be53de070b046a0ca24ea0ad694`
+- Settings: eps=0.02, eps_dec=0.5, leak_threshold=0.5, n_resamples=1000, seed=20261121
+- Folder: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261125-tvspeech-full-b69f3be/` (`git_dirty: false`)
+- sha256 scores.jsonl: 28412ff1bb756a48359d18e6cb700e5b493c3a98c107ce7a67bbff740705175b
+- sha256 summary.json: c3e3f98607d133019a2ed0fd0aaf737a92b9baf6490850d92ce435e8ac2261be
+- sha256 run_manifest.json: d05d0a2a9a7d6482c99325821baf03e6a2afe4b0727f32bda1a6cfb8c8a28bcd
+- sha256 exclusions.jsonl: 724c5e5619dcf7bf8fcfda2b0fa5d1551be74da846cf2de608ba79bc3405ec82
+
+### Derived files and manifests (git-ignored; all scripts are read-only on the run folders)
 
 | Item | Value |
 |---|---|
-| FLEURS run id | `20261126-fleurs-full-10b351a` |
-| TVSpeech gate run id | `20261126-tvspeech-full-10b351a` |
-| Run commit (both runs) | `10b351abee7eee3e0fc2e2276fe7f3284a9bca56` (`git_dirty: false` in both), the base of branch `evaluation-analyst/fleurs-run`; no commit was made on the branch before both runs finished |
-| FLEURS run files (git-ignored) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261126-fleurs-full-10b351a/`; sha256: `scores.jsonl` `6527f21b…f989`, `summary.json` `d8fd5155…bce3`, `run_manifest.json` `a75c4b9d…6e5a`, `exclusions.jsonl` `30a5637e…3103` |
-| TVSpeech gate run files (git-ignored) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261126-tvspeech-full-10b351a/`; sha256: `scores.jsonl` `28412ff1…175b` (equal to the recorded run), `summary.json` `9376c610…bce6`, `run_manifest.json` `6197ad70…6116`, `exclusions.jsonl` `724c5e56…ec82` (equal to the recorded run) |
-| Recorded TVSpeech run (compared, not changed) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261125-tvspeech-full-b69f3be/` at commit b69f3be. Its four files have the same sha256 before and after this work: `scores.jsonl` `28412ff1…175b`, `summary.json` `c3e3f986…61be`, `run_manifest.json` `d05d0a2a…8bcd`, `exclusions.jsonl` `724c5e56…ec82`. |
-| Derived results (git-ignored) | FLEURS: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/20261126-fleurs-full-10b351a/`: `analysis.json` (sha256 `1b805e74…b4e7`) from `analyze_fleurs.py` (`8063a801…9e96`); `extra.json` (`16b2208c…15a0`) from `extra_fleurs.py` (`a59293b4…25b0`); `fleurs-run.log`. TVSpeech: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/20261126-tvspeech-full-10b351a/`: `compare_vs_b69f3be.json` (`a0b60d9a…5715`) from `compare_runs.py` (`648a9e63…96e7`); `analysis.json` (`b2706af8…69ee`); `tvspeech-run.log`. All scripts are read-only on the run folders. |
+| FLEURS derived results | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/20261126-fleurs-full-10b351a/`, holding three items. `analysis.json` (sha256 `1b805e74c7e54219e550f2c60c5b498d3c397c7634852de985c442f5ae1bb4e7`) comes from `analyze_fleurs.py` (`8063a8011b2c555dc4e19aabf325d3a5622c70e0a17c822a87cb0070f4599e96`). `extra.json` (`16b2208cba4a2b05f9e99591ff2b522a5eda8a10819089fc13c990dd0ec715a0`) comes from `extra_fleurs.py` (`a59293b4f4d0f5304322291cbeb22b516fcaf4b83f8769320717c7ac30e225b0`). The third is `fleurs-run.log`. |
+| TVSpeech derived results | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/20261126-tvspeech-full-10b351a/`, holding three items. `compare_vs_b69f3be.json` (`a0b60d9a61d10698e8e23bb8827946b5b9d415b2d9c40fd98218da05be871715`) comes from `compare_runs.py` (`648a9e635caf3f2ab0bf2782091d852ad78201a165d391364ffcf47e75d896e7`). Then `analysis.json` (`b2706af8c4a543325cbb9c6deeee1687252da8b5596a65bd974b95ca63cf69ee`) and `tvspeech-run.log`. v2 printed the `compare_vs_b69f3be.json` hash shortened, with a wrong last four characters (`…5715`). The file was last written at 18:14 on 2026-11-26, before the v2 report, so the shortened value was a copying error. The full value above is the file's. |
 | Manifests | FLEURS `data/interim/manifests/fleurs_th_th.jsonl`, sha256 `bd40b83712c927cd43f3b3e80111e5af0047f8967c68c482abd6d514a4c4b9d3` (as recorded in `run_manifest.json`); TVSpeech `data/interim/manifests/tvspeech.jsonl`, sha256 `49fedfd8ee26e21f81feb51e5d84279c472b374019e41ff81204eceefa2228cd` (unchanged since the recorded run) |
+| `variant_best` counts (§7, v3) | computed read-only with `masked_asr_alignment.eval.variants.summarize_variant_best` (branch `evaluation-analyst/variants-and-report-format`) from the FLEURS and gate-run `scores.jsonl`, with each run's eps and eps_dec. The recorded `summary.json` files predate 0005 and have no `variant_best` section. Nothing under `data/runs/` was written. |
 
-## 1. Setup
+## Dropped clips
 
-| Item | Value |
-|---|---|
-| Commands | TVSpeech: `uv run --frozen python -m masked_asr_alignment.eval.run --manifest <main>/data/interim/manifests/tvspeech.jsonl --out <main>/data/runs/20261126-tvspeech-full-10b351a`. FLEURS: `… --manifest <main>/data/interim/manifests/fleurs_th_th.jsonl --out <main>/data/runs/20261126-fleurs-full-10b351a --prior-check-summary <main>/data/runs/20261126-tvspeech-full-10b351a/summary.json`. Both ran with `MASKED_ASR_DATA_DIR=<main>/data`, `MASKED_ASR_MODELS_DIR=<main>/models`, `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`, from the clean worktree at 10b351a, under `/usr/bin/time -l`. |
-| Model A | `typhoon-ai/typhoon-whisper-medium` @ `945a87c38a2a6390e43dbca1d09c060fd4c00bc2` (model.safetensors sha256 `8c67f6fa…d95c`); `typhoon-ai/typhoon-whisper-medium-ctc` @ `da0a5a6988bc2f5fad6435632efba487e79e986c` (head.safetensors sha256 `54abecd9…7c12`). The sha256 values are copied from the local download records, not recomputed. fp32 on MPS. |
-| FLEURS data | `google/fleurs` th_th test + dev @ `70bb2e84b976b7e960aa89f1c648e09c59f894dd`, licence CC-BY-4.0. 1,460 source clips; **1,447 kept** (test 1,011, dev 436); **13 dropped** as longer than 30 s (0001 decision 4; list below). All 1,447 were selected (`n_selected` = `n_manifest`). |
-| TVSpeech data (gate run, §5) | `typhoon-ai/TVSpeech` test @ `b5cca17eb2933e96badabb96531545ed1f1bc318`, 570 clips, all selected. **Credit:** TVSpeech, by the Typhoon team (`typhoon-ai`), described in "Typhoon ASR Real-time: FastConformer-Transducer for Thai Automatic Speech Recognition" (arXiv:2601.13044). **Licence: "CC-BY", version unknown**: the Hub card gives no version (0001 §2). Non-commercial research use is unaffected. |
-| Settings (**fixed**, 0004 decisions 1 and 2) | ε = **0.02** nats/frame; ε_dec = **0.5** nats/span; leak threshold **0.5**; prior-gap limit 10 points. Both runs recorded these values in `summary.json` and `run_manifest.json`. They were not changed after the FLEURS run. |
-| CIs | 95 % percentile bootstrap, 1,000 resamples, seed **20261121**. **Clip CI** (main, 0001 §8) resamples clips. **Group CI** (second, 0004 decision 3) is a cluster bootstrap over `fleurs_sentence_id` (0004 §3) with the same resamples and seed. A group CI is **undefined when its row has fewer than 10 groups** (0004 §5.1). The count that gates it is the number of groups holding the spans the statistic uses (0004 §5.2): `n_groups` for win rates, `n_groups_ctc` for mean Δ, `n_groups_decoder` for mean ΔDEC. The group count is always shown. |
-| Runtime, FLEURS | Driver clock (`time.perf_counter`, `summary.json` `timing`): **340.3 s**, of which model load 3.8 s. 264 aligned clips: mean 1.27 s, median 0.79 s, max 10.44 s per clip. **Wall time for the command was 5,889 s** (`/usr/bin/time`; start 18:15:12, files written 19:53:21). The process used only 27.3 s of CPU (22.3 user, 5.0 sys), so the extra ~5,550 s was not computation. Probably the machine slept during the run `[ASSUMPTION]`: on macOS, `perf_counter` does not advance during sleep, while wall time does. The log has no warnings apart from the one vocabulary skip. |
-| Runtime, TVSpeech gate run | 267.0 s wall; driver 265.1 s, of which model load 12.4 s; 198 aligned clips, mean 1.27 s, median 1.03 s, max 6.18 s per clip |
-| Peak memory | Maximum resident set size: FLEURS 0.81 GB, TVSpeech 1.66 GB (`/usr/bin/time -l`). This counts CPU-side memory only. **MPS (GPU) allocations were not measured.** |
-| Clip errors | 0 in both runs. Both exited with code 0. |
-| Tests | `uv run --frozen pytest` at 10b351a in this worktree: **684 passed, 19 skipped** (model gate off), as expected for the 703-item suite |
-
-**The 13 dropped FLEURS clips (> 30 s, 0001 decision 4):**
+13 FLEURS clips were dropped as longer than 30 s (0001 decision 4). The ids come from `fleurs_th_th.meta.json`, and the FLEURS run manifest's `dropped_clip_ids` lists the same 13. Neither TVSpeech run dropped a clip.
 
 | Clip id | Duration (s) |
 |---|---|
@@ -57,7 +81,31 @@
 | dev/11014863724103936460.wav | 35.40 |
 | dev/7895131638469338603.wav | 31.02 |
 
-The ids come from `fleurs_th_th.meta.json`; the run manifest's `dropped_clip_ids` lists the same 13.
+## Caveats
+
+These are the fixed sentences of 0005 §4. This report also carries the two TVSpeech sentences, because it relies on the TVSpeech gate run (0005 §6.4). §8 gives the details.
+- TVSpeech (typhoon-ai/TVSpeech) is licensed CC-BY; the licence version is not stated.
+- TVSpeech and FLEURS results are never pooled.
+- FLEURS results are reported without ground truth.
+- Sentence-id grouping does not cover shared speakers or articles.
+- Whether the model was trained on FLEURS is not stated.
+- Decoder-alone silver accuracy is an upper bound, because training overlap with TVSpeech cannot be ruled out.
+
+## 1. Setup
+
+| Item | Value |
+|---|---|
+| Commands | TVSpeech: `uv run --frozen python -m masked_asr_alignment.eval.run --manifest <main>/data/interim/manifests/tvspeech.jsonl --out <main>/data/runs/20261126-tvspeech-full-10b351a`. FLEURS: `… --manifest <main>/data/interim/manifests/fleurs_th_th.jsonl --out <main>/data/runs/20261126-fleurs-full-10b351a --prior-check-summary <main>/data/runs/20261126-tvspeech-full-10b351a/summary.json`. Both ran with `MASKED_ASR_DATA_DIR=<main>/data`, `MASKED_ASR_MODELS_DIR=<main>/models`, `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`, from the clean worktree at 10b351a, under `/usr/bin/time -l`. |
+| Model A | `typhoon-ai/typhoon-whisper-medium` @ `945a87c38a2a6390e43dbca1d09c060fd4c00bc2` (model.safetensors sha256 `8c67f6fa…d95c`); `typhoon-ai/typhoon-whisper-medium-ctc` @ `da0a5a6988bc2f5fad6435632efba487e79e986c` (head.safetensors sha256 `54abecd9…7c12`). The sha256 values are copied from the local download records, not recomputed. fp32 on MPS. |
+| FLEURS data | `google/fleurs` th_th test + dev @ `70bb2e84b976b7e960aa89f1c648e09c59f894dd`, licence CC-BY-4.0. 1,460 source clips; **1,447 kept** (test 1,011, dev 436); **13 dropped** as longer than 30 s (0001 decision 4; listed in Dropped clips). All 1,447 were selected (`n_selected` = `n_manifest`). |
+| TVSpeech data (gate run, §5) | `typhoon-ai/TVSpeech` test @ `b5cca17eb2933e96badabb96531545ed1f1bc318`, 570 clips, all selected. **Credit:** TVSpeech, by the Typhoon team (`typhoon-ai`), described in "Typhoon ASR Real-time: FastConformer-Transducer for Thai Automatic Speech Recognition" (arXiv:2601.13044). **Licence: "CC-BY", version unknown**: the Hub card gives no version (0001 §2). Non-commercial research use is unaffected. |
+| Settings (**fixed**, 0004 decisions 1 and 2) | ε = **0.02** nats/frame; ε_dec = **0.5** nats/span; leak threshold **0.5**; prior-gap limit 10 points. Both runs recorded these values in `summary.json` and `run_manifest.json`. They were not changed after the FLEURS run. |
+| CIs | 95 % percentile bootstrap, 1,000 resamples, seed **20261121**. **Clip CI** (main, 0001 §8) resamples clips. **Group CI** (second, 0004 decision 3) is a cluster bootstrap over `fleurs_sentence_id` (0004 §3) with the same resamples and seed. A group CI is **undefined when its row has fewer than 10 groups** (0004 §5.1). The count that gates it is the number of groups holding the spans the statistic uses (0004 §5.2): `n_groups` for win rates, `n_groups_ctc` for mean Δ, `n_groups_decoder` for mean ΔDEC. The group count is always shown. |
+| Runtime, FLEURS | Driver clock (`time.perf_counter`, `summary.json` `timing`): **340.3 s**, of which model load 3.8 s. 264 aligned clips: mean 1.27 s, median 0.79 s, max 10.44 s per clip. **Wall time for the command was 5,889 s** (`/usr/bin/time`; start 18:15:12, files written 19:53:21). The process used only 27.3 s of CPU (22.3 user, 5.0 sys), so the extra ~5,550 s was not computation. Probably the machine slept during the run `[ASSUMPTION]`: on macOS, `perf_counter` does not advance during sleep, while wall time does. The log has no warnings apart from the one vocabulary skip. |
+| Runtime, TVSpeech gate run | 267.0 s wall; driver 265.1 s, of which model load 12.4 s; 198 aligned clips, mean 1.27 s, median 1.03 s, max 6.18 s per clip |
+| Peak memory | Maximum resident set size: FLEURS 0.81 GB, TVSpeech 1.66 GB (`/usr/bin/time -l`). This counts CPU-side memory only. **MPS (GPU) allocations were not measured.** |
+| Clip errors | 0 in both runs. Both exited with code 0. |
+| Tests | `uv run --frozen pytest` at 10b351a in this worktree: **684 passed, 19 skipped** (model gate off), as expected for the 703-item suite |
 
 ## 2. Spans, exclusions and flags
 
@@ -220,6 +268,8 @@ The CTC-alone date rate is low because CTC picks digit on 35 of the 57 decoder-d
 
 The same result as at b69f3be: `stop: false`, and the driver exited with code 0.
 
+Prior check: gap 0.00 points (TVSpeech, overall decoder accuracy digit-spoken minus cardinal-spoken; limit 10), passed, in both TVSpeech runs named in Provenance and in the FLEURS run's `fleurs_report_gate` (`gap_points: 0.0`, `prior_check_flag: false`).
+
 **FLEURS gate verdict: reportable.** `fleurs_report_gate` in the FLEURS `summary.json`:
 - `reportable: true`, reason "prior check passed";
 - `prior_check_flag: false`, `gap_points: 0.0`;
@@ -364,14 +414,18 @@ In all 13, both sentence losses agree with the span winner, except the time span
 
 ## 7. Secondary variant table (PLAN-08; 0001 §4)
 
-The variant scores **are recorded** in `scores.jsonl`: one record per variant, with every raw value, scored on the main pair's window W (0002 cl. 5). This table is built from them, read-only, and is kept **out of the main win rate**. 0001 §4 and the catalog give no format for it (PLAN-08), so the comparison rules below are mine `[ASSUMPTION]`. They stay open for the user at Gate 4:
+The variant scores **are recorded** in `scores.jsonl`: one record per variant, with every raw value, scored on the main pair's window W (0002 cl. 5). This table is built from them, read-only, and is kept **out of the main win rate**. In v2 the comparison rules below were mine `[ASSUMPTION]`, because 0001 §4 gave no format (PLAN-08). At Gate 4 the user accepted them ("Accept, and add a flag (Recommended)"), and they are now 0005 §3.1, with the lead's clarifications in 0005 §6.1–6.2. v3 therefore drops the label. The rules:
 - Each cardinal-family variant (`cardinal_mong`, `cardinal_nalika`, `cardinal_jud`, `cardinal_o`, `cardinal_nueng`) is compared with the main **cardinal** reading of its span. Every variant in these two runs is cardinal-family.
-- The digit-family variant `digit_o` (phone, 0 read โอ) would be compared with the main **digit** reading `[ASSUMPTION]`. No such record exists yet.
-- "Beats" uses the span's deciding scorer and the same tie rule as the main comparison:
+- The digit-family variant `digit_o` (phone, 0 read โอ) is compared with the main **digit** reading. No such record exists yet.
+- "Beats" uses the span's deciding scorer and its tie threshold:
   - CTC: variant span score minus main span score > ε;
   - decoder: main CE minus variant CE > ε_dec. The sentence CE is used for `bpe_cross` spans (0002 change 4).
-- A token crossing the span edge in **either** the variant or the main reading it is compared with sends that comparison to the sentence CE `[ASSUMPTION]`. This extends 0002 cl. 16 to variants. No case occurs today: in all 38 variant records, no variant crosses on a span whose main pair does not.
-- "Best of three" means the variant beats both main readings under the deciding scorer.
+  - A margin exactly equal to ε or ε_dec is a tie, not a variant win (0005 §6.2).
+- The crossing rule (0005 §6.1; 0002 cl. 16): if **any** of the three readings (the variant, the main cardinal, the main digit) has a token crossing the span edge, every comparison for that variant uses the sentence CE.
+  - v2 stated the rule for the variant and the main reading it is compared with. The two readings give the same result here.
+  - FLEURS: 18 variant records sit on a span where the main cardinal (their paired reading) crosses, and 12 of them cross themselves. No main digit crosses on a span with a variant. TVSpeech: nothing crosses on either variant's span. So no case has only the unpaired main reading crossing, and §6.1 changes no count in this section.
+- "Best of three" means the variant beats both main readings under the deciding scorer. 0005 §3.2 calls such a span `variant_best` (counts below).
+- A variant with no decoder score on a decoder-decided span is skipped and counted (0005 §6.2). Neither run has one: 0 variants were over the token limit (§2).
 - There are no CIs: the counts are too small, and the spec asks for none.
 
 | Dataset | Format / variant | Example (variant vs main cardinal) | Spans (clips) | Deciding scorer | Variant beats the main cardinal (ties) | Best of three | CTC: variant − cardinal span score, mean (median), nats/frame | Decoder: cardinal − variant CE, mean (median), nats (summed span CE, or the sentence CE on `bpe_cross` spans: 9 of the 12 FLEURS main time spans) |
@@ -406,12 +460,38 @@ On most FLEURS clock times, the generated main cardinal (… นาฬิกา 
 - test/12537282641170654080.wav s0 (`cardinal_jud`): the decoder's span CE and mean per token, and the CTC sentence loss, prefer the variant. The decoder sentence CE and the CTC span score prefer the main cardinal.
 - Their Latin neighbour is removed from the alignment target (0002 cl. 3). That is why such spans are kept out of the main rate, so they do not support the main-rate claim above.
 
+**`variant_best` flag (0005 §3.2; added in v3).** A span is flagged when at least one variant beats the better of the two main readings by more than the deciding scorer's threshold, under the rule above. Computed read-only from the recorded `scores.jsonl` (Provenance).
+- The flag changes no main figure or CI. The flagged main span still counts as a digit win in §3.
+- Shares are over the main spans, and the `latin_adjacent` share over the `latin_adjacent` spans (0005 §6.3).
+- These are the "Best of three" spans of the table above.
+
+FLEURS run `20261126-fleurs-full-10b351a`:
+
+| Format | Main spans | `variant_best` (share) | `latin_adjacent` spans | `variant_best` among them (share) | Variants skipped, no decoder score |
+|---|---|---|---|---|---|
+| price | 6 | 0 (0.000) | 0 | — | 0 |
+| time | 15 | 1 (0.067) | 6 | 2 (0.333) | 0 |
+| phone | 0 | no data | 0 | — | — |
+| date | 104 | 0 (0.000) | 5 | 0 (0.000) | 0 |
+| plain | 227 | 0 (0.000) | 12 | 0 (0.000) | 0 |
+| **overall** | 352 | **1 (0.003)** | 23 | **2 (0.087)** | 0 |
+
+Every flagged FLEURS span, for listening. All are time spans decided by the decoder on the summed span CE, and none is `bpe_cross`. The margin is the better main reading's CE minus the variant's.
+
+| Clip | Span | Span text | Counts as | Variant | Variant CE | Better main reading, CE | Margin (nats) |
+|---|---|---|---|---|---|---|---|
+| test/14078229348975221602.wav | s0 | 12.00 นาฬิกา | main | `cardinal_jud` | 2.00 | digit, 10.22 | 8.22 |
+| test/12537282641170654080.wav | s0 | 06.30 | `latin_adjacent` | `cardinal_jud` | 0.55 | digit, 9.57 | 9.02 |
+| test/2139244420629869820.wav | s0 | 06.30 | `latin_adjacent` | `cardinal_mong` | 1.09 | cardinal, 6.64 | 5.55 |
+
+TVSpeech gate run `20261126-tvspeech-full-10b351a` (its own row, never pooled): 0 of 463 main spans and 0 of 7 `latin_adjacent` spans are flagged, and 0 variants are skipped. The per-format table is in the TVSpeech report §3.
+
 **What the table cannot show, and what would be needed:**
 - **ศูนย์/โอ (`digit_o`, `cardinal_o`)** is generated only for phone spans (0003, "Readings"). Neither dataset has a phone span, so no record exists. That needs phone data (0003 decision 7, Gate 4).
 - **`cardinal_nueng`** (final เอ็ด read หนึ่ง): no span in either run produced one, so no record exists.
 - **TVSpeech has almost no variants by construction.** Recovered spans keep the transcript as one reading and generate only the other main reading (`numbers.candidates`). Only the unit swap and the เอ็ด/หนึ่ง rule can add a variant, so TVSpeech has 2 variant records in total.
 - **No variant has a silver label.** On TVSpeech the label covers only the transcribed reading. A variant win therefore cannot be scored as right or wrong on either set.
-- If the table is to carry CIs or a rule other than "compare with the main cardinal", the spec needs to say so. No code change is needed for the present table.
+- v2 said the spec would have to name any CIs or a different rule. 0005 §3.1 now sets the rule above and asks for no CIs. `eval.variants` implements it; the counts above come from it.
 
 ## 8. Limitations
 
@@ -433,11 +513,14 @@ On most FLEURS clock times, the generated main cardinal (… นาฬิกา 
 - **Wall time is unexplained** (§1). The FLEURS command took 5,889 s of wall time against 340 s on the driver's clock and 27 s of CPU. No result depends on it.
 - **The prior-subtracted sensitivity** in §4 applies the span CE to `bpe_cross` spans and does not use the sentence-CE rule of 0002 change 4, as in the TVSpeech report.
 - **TVSpeech and FLEURS are never pooled** (0001 §8). Their figures are not comparable as one estimate. The domains differ: FLEURS reads Wikipedia-style sentences with mostly Common Era years; TVSpeech is broadcast speech with mostly Buddhist-era years `[ASSUMPTION]`.
-- **The variant table's rules are mine** (§7, `[ASSUMPTION]`), because PLAN-08 has no specified format.
+- **The variant rule is now the spec** (0005 §3.1, §6). In v2 it was mine (§7, `[ASSUMPTION]`), because PLAN-08 had no specified format. Its result is unchanged.
+  - The `variant_best` counts (§7) come from `eval.variants`, run on the recorded `scores.jsonl`.
+  - The recorded `summary.json` files predate the flag and have no `variant_best` section. A new run would write one.
 
 ## 9. What was not done
 
-- **No setting, constant or code was changed**, and nothing under `src/` or `tests/` was touched. The only file on this branch is this report.
+- **No setting, constant or code was changed** for the runs, and nothing under `src/` or `tests/` was touched in v1 or v2. The only file on the v2 branch was this report.
+- **v3 changes text only.** It adds the 0005 §4 / §6.5 markers and the `variant_best` counts. The counts were computed read-only from `scores.jsonl` with the new `eval.variants` module (branch `evaluation-analyst/variants-and-report-format`, which also adds the flag to future `summary.json` files). No run was re-made, nothing under `data/runs/` was written, and no figure changed.
 - **The recorded TVSpeech run folder was not changed** (same sha256 before and after). The two new run folders were written by the driver. The derived files in `data/results/` were written by read-only scripts.
 - **No download and no online API** was used. Both runs set `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`.
 - **No listening.** The clips in §6.1 are listed for manual listening, which is the only way to check any FLEURS reading.
