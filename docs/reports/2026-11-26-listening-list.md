@@ -63,7 +63,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 
 - **FLEURS:** the WAV files under `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/interim/fleurs_th_th/`, as the manifest's `audio_path` gives them.
 - **TVSpeech:** the manifest points to one parquet file, `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/raw/tvspeech/data/test-00000-of-00001.parquet`, with a row index per clip. An audio player cannot open a parquet row, so the helper also wrote a playable WAV of each whole TVSpeech clip.
-- **Excerpts and helper (git-ignored).** The helper `listening_list.py` (sha256 `aaa1134f…33bf`) writes the item text below and, with `--extract`, one 16 kHz PCM WAV excerpt per item (W with 1 s each side), plus the whole-clip WAVs for TVSpeech. They are in `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/`. That folder is in evaluation-analyst's worktree, not in the main checkout, because this agent could not write to the main checkout. It is lost if the worktree is removed, but the original audio paths above stay valid. To keep the helper, copy the folder to the main checkout's `data/results/`. The script reads only the main checkout's paths, so it works from there, and it can regenerate everything with `uv run --frozen python <path>/listening_list.py --extract <dir>`. It refuses to write under `data/runs/`.
+- **Excerpts and helper (git-ignored).** The helper `listening_list.py` (sha256 `aaa1134f…33bf`) writes the item text below and, with `--extract`, one 16 kHz PCM WAV excerpt per item (W with 1 s each side), plus the whole-clip WAVs for TVSpeech. They are in the main checkout's git-ignored `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/listening-list/`, copied there and checked with sha256 on 2026-11-27. The helper there regenerates everything with `uv run --frozen python <path>/listening_list.py --extract <dir>`. It refuses to write under `data/runs/`.
 
 ## Checks behind the selection
 
@@ -469,7 +469,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - **Variant listening covers one span.** Only item 6 has a variant preferred by the deciding scorer. The two `latin_adjacent` 06.30 spans where the decoder span CE also prefers a variant (FLEURS report §7) are outside 0005 §1 and are not listed.
 - **No speaker information.** FLEURS publishes no speaker id, so several FLEURS items from one sentence (2 and 3; 7 and 8; 11 and 12) may or may not be the same speaker (0004 §3).
 - **Times come from the union window W**, not from each candidate's own alignment (see "How the times were derived").
-- **The excerpt files and helper sit in a git-ignored worktree folder** and are lost if the worktree is removed (see "Audio files").
+- **The excerpt files and helper are not in git.** They are in the main checkout's git-ignored `data/results/listening-list/`, copied there and checked with sha256 on 2026-11-27, and the helper there regenerates them (see "Audio files").
 
 ## Provenance
 
