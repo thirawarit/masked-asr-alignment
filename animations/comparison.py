@@ -37,6 +37,7 @@ from manim import (  # noqa: E402
     NumberLine,
     Rectangle,
     Scene,
+    Text,
     Transform,
     Triangle,
     VGroup,
@@ -81,6 +82,23 @@ def _verdict(d) -> VGroup:
                color=GOOD_C if ok else BAD_C)
 
 
+def _axis(x_range, length: float, decimals: int, size: float) -> NumberLine:
+    """A number line with Text tick labels (Pango), so no scene needs LaTeX.
+
+    `label_constructor=Text` keeps any default labelling path off MathTex as well;
+    the labels themselves are built here with the scene font and a true minus sign,
+    one per tick, at the place NumberLine would put them.
+    """
+    ax = NumberLine(x_range=x_range, length=length, include_numbers=False, label_constructor=Text, font_size=size)
+    labels = VGroup()
+    for v in ax.get_tick_range():
+        v = round(float(v), decimals) + 0.0  # no "-0.0"
+        labels.add(txt(num(v, decimals), size=size * 0.9).next_to(ax.n2p(v), DOWN, buff=ax.line_to_number_buff))
+    ax.numbers = labels
+    ax.add(labels)
+    return ax
+
+
 def _tie_band(axis: NumberLine, eps: float, height: float = 0.5) -> Rectangle:
     x0, x1 = axis.n2p(-eps)[0], axis.n2p(eps)[0]
     return Rectangle(width=max(x1 - x0, 0.02), height=height, stroke_width=0, fill_color=WINDOW_C,
@@ -101,12 +119,10 @@ class CandidateComparison(Scene):
         lo = math.floor(min(min(c.digit.recorded["span_score"], c.cardinal.recorded["span_score"])
                             for c in clips) * 5) / 5 - 0.2
         dmax = math.ceil(max(abs(c.delta) for c in clips) * 5) / 5 + 0.2
-        score_ax = NumberLine(x_range=[lo, 0, 0.2], length=AXIS_LEN, include_numbers=True, font_size=18,
-                              decimal_number_config={"num_decimal_places": 1}).move_to([0, 0.95, 0])
+        score_ax = _axis([lo, 0, 0.2], AXIS_LEN, 1, 18).move_to([0, 0.95, 0])
         score_lab = txt("span score = mean best-path log-prob per frame over W (nats; higher is better)", size=15,
                         color=CONTEXT_C).next_to(score_ax, DOWN, buff=0.38)
-        delta_ax = NumberLine(x_range=[-dmax, dmax, 0.2], length=AXIS_LEN, include_numbers=True, font_size=18,
-                              decimal_number_config={"num_decimal_places": 1}).move_to([0, -1.25, 0])
+        delta_ax = _axis([-dmax, dmax, 0.2], AXIS_LEN, 1, 18).move_to([0, -1.25, 0])
         delta_lab = txt("Δ = score(cardinal) − score(digit)", size=15, color=CONTEXT_C).next_to(delta_ax, DOWN,
                                                                                                  buff=0.38)
         eps = clips[0].eps
@@ -162,7 +178,7 @@ class CandidateComparison(Scene):
             dlab = txt(f"Δ = {fmt(d.delta)}", size=18, color=WINDOW_C).next_to(pointer, UP, buff=0.08)
             win_color = READING_COLOR.get(d.ctc_winner, WINDOW_C)
             outcome = "tie" if d.ctc_winner == "tie" else f"{d.ctc_winner} wins"
-            rel = "<" if abs(d.delta) < d.eps else ">"
+            rel = "<" if abs(d.delta) < d.eps else "≥"  # tie iff |Δ| < ε (strict)
             result = VGroup(
                 txt(f"|Δ| = {abs(d.delta):.3f} {rel} ε = {d.eps}  →  {outcome}", size=22, color=win_color),
                 _verdict(d),
@@ -252,8 +268,7 @@ class DigitLeakDecoder(Scene):
 
         # ΔDEC on its own axis with the decoder's tie band.
         dmax = max(5.0, math.ceil(abs(d.decoder_delta) / 5) * 5 + 5)
-        ax = NumberLine(x_range=[-dmax, dmax, 5], length=5.2, include_numbers=True, font_size=16,
-                        decimal_number_config={"num_decimal_places": 0}).move_to([x_col + 2.6, -1.3, 0])
+        ax = _axis([-dmax, dmax, 5], 5.2, 0, 16).move_to([x_col + 2.6, -1.3, 0])
         ax_lab = txt("ΔDEC = CE(digit) − CE(cardinal)", size=14, color=CONTEXT_C).next_to(ax, DOWN, buff=0.35)
         band = _tie_band(ax, d.eps_dec, height=0.4)
         band_lab = txt(f"ε_dec = {d.eps_dec}", size=13, color=WINDOW_C).next_to(band, UP, buff=0.28)
@@ -265,7 +280,7 @@ class DigitLeakDecoder(Scene):
         self.play(tracker.animate.set_value(d.decoder_delta), run_time=1.0)
         pointer.clear_updaters()
         outcome = "tie" if d.decoder_winner == "tie" else f"{d.decoder_winner} wins"
-        rel = "<" if abs(d.decoder_delta) < d.eps_dec else ">"
+        rel = "<" if abs(d.decoder_delta) < d.eps_dec else "≥"  # tie iff |ΔDEC| < ε_dec
         res = VGroup(
             txt(f"ΔDEC = {fmt(d.decoder_delta, 2)}, |ΔDEC| {rel} ε_dec → {outcome}", size=19,
                 color=READING_COLOR.get(d.decoder_winner, WINDOW_C)),

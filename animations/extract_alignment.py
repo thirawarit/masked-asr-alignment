@@ -220,9 +220,13 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--clip", action="append", choices=sorted(BY_KEY), help="clip key (repeatable); default all")
     a = ap.parse_args(argv)
-    out_dir = anim_data_dir()
-    if (data_dir() / "runs").resolve() in [out_dir, *out_dir.parents]:
-        raise SystemExit(f"refusing to write under data/runs: {out_dir}")
+    out_dir = anim_data_dir().resolve()
+    # Nothing is ever written under a data folder: neither the data root in use
+    # (MASKED_ASR_DATA_DIR or the one found upwards) nor this checkout's data/.
+    forbidden = {data_dir().resolve(), (REPO / "data").resolve()}
+    hit = forbidden.intersection([out_dir, *out_dir.parents])
+    if hit:
+        raise SystemExit(f"refusing to write under the data folder {sorted(map(str, hit))[0]}: {out_dir}")
     out_dir.mkdir(parents=True, exist_ok=True)
     for ref in [BY_KEY[k] for k in a.clip] if a.clip else ALL_CLIPS:
         t = time.perf_counter()

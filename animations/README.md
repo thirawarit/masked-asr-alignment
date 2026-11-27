@@ -27,11 +27,17 @@ TVSpeech labels are silver (the transcript as written). Decoder-alone silver acc
 - **Frame-level paths** (not stored in `scores.jsonl`): recomputed by `extract_alignment.py` for the three clips, with the project's own code and the run's settings: `numbers` (candidates), `align.emissions.clip_log_probs` (fp32, MPS), `align.ctc.force_align` and `char_frame_ranges`, `align.window.candidate_window`, and `scoring.span_score.score_span` and `digit_leak`. Before anything is written, the script checks the recomputed candidate texts, windows, blank counts, span scores, per-character scores, sentence losses and leak posterior against the records. For all three clips they are bit-identical (max |diff| 0.0).
 - **Trellis cell brightness**: the head's posterior of the row's character at each frame, exp(log_probs[t, id]), from the same emissions.
 
-Nothing is written under `data/`. The extracted JSON goes to `media/animation_data/` (git-ignored, like all of `media/`). Each scene checks that the run's `scores.jsonl` still has the sha256 recorded at extraction.
+Nothing is written under `data/`. `extract_alignment.py` refuses any output folder inside the data root it reads (`MASKED_ASR_DATA_DIR`, or the `data/` found upwards) or inside this checkout's `data/`, and exits before loading the model. The extracted JSON goes to `media/animation_data/` (git-ignored, like all of `media/`); set `MASKED_ASR_ANIM_DATA` to use another folder, for both extraction and rendering. Each scene checks that the run's `scores.jsonl` still has the sha256 recorded at extraction.
 
 ## How to render
 
 From the repo root, after `uv sync --frozen`. The models and data stay in the main checkout and are mounted read-only through the environment.
+
+**No LaTeX is needed.** Every label, including the number-line tick labels, is a Pango `Text`; no scene uses `MathTex` or `Tex`. All five scenes render with no `latex` on `PATH`. The system needs only cairo, pango and ffmpeg (`docs/manim-setup.md`).
+
+**Where each step runs.**
+- **Extraction runs on the host**, on MPS, as the recorded runs did (`run_manifest.json`: `device: mps`, fp32). Its check against `scores.jsonl` uses an absolute tolerance of 1e-9. On another device (for example the CPU inside a container) the emissions can differ in the last bits, and the check may then stop the script. Do not extract inside the container.
+- **Rendering can run anywhere**, including the container: it reads only the host-extracted JSON (`MASKED_ASR_ANIM_DATA`, default `media/animation_data/`) and, if mounted, the run's `scores.jsonl` for the hash check (`MASKED_ASR_DATA_DIR`). It loads no model.
 
 1. Extract the paths once. This loads model A offline (about 3 GB, fp32), takes about 30 s, and sets `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` itself:
 
@@ -40,7 +46,7 @@ From the repo root, after `uv sync --frozen`. The models and data stay in the ma
      uv run --frozen python animations/extract_alignment.py
    ```
 
-   Use `--clip digit_year` (repeatable) to extract one clip only. `MASKED_ASR_ANIM_DATA` changes the output folder.
+   Use `--clip digit_year` (repeatable) to extract one clip only. `MASKED_ASR_ANIM_DATA` changes the output folder (never under a data folder, see above).
 
 2. Render a low-quality preview (854×480, 15 fps):
 

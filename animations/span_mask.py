@@ -73,7 +73,7 @@ class SpanMaskWindow(Scene):
 
         title = title_block(
             "The span mask over the common window W",
-            f"{d.dataset} {d.clip_id} {d.span_id} · {d.duration_s:.2f} s = {T} frames of 20 ms · "
+            f"{d.dataset} {d.clip_id} {d.span_id} · {d.duration_s:.2f} s = {T} frames of {d.frame_seconds * 1000:g} ms · "
             f"silver label: {d.result.label}",
         )
         foot = footer([
