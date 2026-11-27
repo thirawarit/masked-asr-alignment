@@ -10,6 +10,8 @@
 #   manimpango, moderngl and glcontext need (sdist-only on linux/arm64); the
 #   runtime has only the shared libraries, ffmpeg and fonts.
 # - Runs as a non-root user.
+# - torch is the CPU-only build on Linux (pyproject [tool.uv.sources]), so no
+#   CUDA libraries are installed. No LaTeX: no scene uses MathTex/Tex.
 
 ARG PYTHON_VERSION=3.13
 ARG DEBIAN_RELEASE=trixie
@@ -94,6 +96,7 @@ ENV PATH=/opt/venv/bin:${PATH} \
     UV_OFFLINE=1 \
     MASKED_ASR_MODELS_DIR=/models \
     MASKED_ASR_DATA_DIR=/data \
+    MASKED_ASR_ANIM_DATA=/media/animation_data \
     HF_HUB_OFFLINE=1 \
     HF_HUB_DISABLE_XET=1 \
     TRANSFORMERS_OFFLINE=1 \
@@ -112,7 +115,7 @@ WORKDIR /app
 # `app`, so it also checks that the non-root user can import everything).
 # /models and /data are deliberately not created: without a mount they do not
 # exist, so `data`/`model` tests skip instead of failing on an empty folder.
-RUN python -c "import cairo, manimpango, manim, torch, torchaudio, transformers, soundfile, librosa, masked_asr_alignment; print('torch', torch.__version__, 'manim', manim.__version__, 'cuda build', torch.version.cuda)" \
+RUN python -c "import cairo, manimpango, manim, torch, torchaudio, transformers, soundfile, librosa, masked_asr_alignment; assert torch.version.cuda is None, 'expected the CPU-only torch build on Linux'; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__, 'manim', manim.__version__)" \
  && ffmpeg -hide_banner -version > /dev/null \
  && fc-list :lang=th family | grep -q . \
  && test ! -e /models \
