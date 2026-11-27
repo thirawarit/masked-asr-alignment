@@ -29,7 +29,9 @@ Outputs in `out_dir` (never `data/runs/` unless asked):
   groups (0004 decision 3, §5.2; both None for a dataset without a key). The
   keys come from the clip manifest (`eval.groups`); a TVSpeech id off the
   pattern or a FLEURS clip without a sentence id stops the run (ValueError)
-  before the model is loaded;
+  before the model is loaded; and `variant_best`, the 0005 §3.2 flag
+  (`eval.variants.summarize_variant_best` over the records as written; None
+  when nothing was scored), which changes no figure in `summary` or `group_ci`;
 - `run_manifest.json`: git commit, model revisions, weights sha256 (copied from
   the local download records), the spec constants, dropped clip ids, the data
   manifest sha256 (PLAN-16).
@@ -59,9 +61,9 @@ import numpy as np
 
 from masked_asr_alignment import constants as C
 from masked_asr_alignment.eval import groups as grouping
-from masked_asr_alignment.eval import metrics
+from masked_asr_alignment.eval import metrics, variants
 from masked_asr_alignment.eval.metrics import SpanResult
-from masked_asr_alignment.eval.run_io import write_run_manifest, write_score_records
+from masked_asr_alignment.eval.run_io import read_score_records, write_run_manifest, write_score_records
 
 __all__ = ["RunOutcome", "run_dataset", "main"]
 
@@ -103,6 +105,9 @@ class RunOutcome:
     reported_summary: dict | None = None
     # summary.json's "group_ci": metrics.group_cis over source groups (0004 decision 3); None without a key
     group_ci: dict | None = None
+    # summary.json's "variant_best": variants.summarize_variant_best over the run's records (0005 §3.2);
+    # None when nothing was scored
+    variant_best: dict | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -607,6 +612,10 @@ def run_dataset(
     }
 
     files = {"scores": write_score_records(out_dir, records)}
+    # 0005 §3.2: the flag, from the records as written; it changes no main figure or CI
+    variant_best = (
+        variants.summarize_variant_best(read_score_records(files["scores"]), eps, eps_dec) if results else None
+    )
     exc_path = out_dir / EXCLUSIONS_FILENAME
     exc_path.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in counts.items), encoding="utf-8")
     files["exclusions"] = exc_path
@@ -624,6 +633,7 @@ def run_dataset(
         "summary": reported,
         "grouping_key": grouping_rule,
         "group_ci": group_ci,
+        "variant_best": variant_best,
         "exclusions": exclusions,
         "prior_check": prior,
         "fleurs_report_gate": gate,
@@ -661,7 +671,9 @@ def run_dataset(
             "created_unix": time.time(),
         },
     )
-    return RunOutcome(out_dir, dataset, results, summary, exclusions, prior, gate, timing, files, reported, group_ci)
+    return RunOutcome(
+        out_dir, dataset, results, summary, exclusions, prior, gate, timing, files, reported, group_ci, variant_best
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:

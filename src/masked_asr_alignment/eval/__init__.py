@@ -10,6 +10,9 @@ evaluation-analyst). Public interface: docs/quality/catalog.md.
 - `bootstrap`: `bootstrap_replicates`, `bootstrap_ci` (clips are the unit);
   `cluster_bootstrap_replicates`, `cluster_bootstrap_ci` (source groups).
 - `groups`: the 0004 §3 source-group keys (TVSpeech video id, FLEURS sentence id).
+- `variants`: the 0005 §3 variant comparison rule and the `variant_best` flag,
+  from score records (`paired_main`, `compare_variants`, `variant_best_spans`,
+  `summarize_variant_best`); no main figure or CI changes.
 - `run_io`: `REQUIRED_RECORD_KEYS`, `write_score_records`, `write_run_manifest`.
 - `run`: the run driver (numbers -> align -> scoring -> eval) for one dataset
   manifest. It loads the model, so it is imported only on demand.

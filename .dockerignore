@@ -1,0 +1,114 @@
+# Build context filter for the Dockerfile (owner: devops-builder).
+# The Dockerfile also copies only an explicit allowlist (pyproject.toml,
+# uv.lock, .python-version, README.md, src/, tests/), so this file is the
+# second layer: nothing below ever reaches the build daemon.
+# Patterns use **/ so they match at any depth, not only at the context root.
+
+# --- Model weights, data, rendered output (mounted at run time, never baked in)
+# Root level only: `**/data/` would also drop the source package
+# src/masked_asr_alignment/data/.
+models/
+data/
+media/
+
+# --- Defence in depth (qa N6): weight, audio, video and dataset files anywhere,
+# in case one ever lands outside models/, data/ or media/. No tracked file and
+# nothing the build copies (src/, tests/, pyproject.toml, uv.lock) uses these.
+**/*.safetensors
+**/*.bin
+**/*.pt
+**/*.pth
+**/*.ckpt
+**/*.onnx
+**/*.gguf
+**/*.npy
+**/*.npz
+**/*.wav
+**/*.flac
+**/*.mp3
+**/*.ogg
+**/*.opus
+**/*.m4a
+**/*.mp4
+**/*.mov
+**/*.webm
+**/*.parquet
+**/*.arrow
+**/*.tar
+**/*.tar.gz
+**/*.tgz
+**/*.zip
+
+# --- Local-only folders (as in .gitignore)
+logs/
+user_files/
+external_files/
+
+# --- Agent team: definitions, settings and every worktree under .claude/worktrees/
+.claude/
+**/.claude/
+
+# --- Version control (.git is a file inside a worktree, a folder in the main checkout)
+.git
+**/.git
+.gitignore
+.gitattributes
+
+# --- Virtual environments
+.venv/
+**/.venv/
+venv/
+env/
+
+# --- Credentials and token files (as in .gitignore, plus common token stores)
+.env
+.env.*
+**/.env
+**/.env.*
+config.yaml
+config.yml
+**/config.yaml
+**/config.yml
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/id_rsa
+**/id_rsa.*
+**/id_ed25519
+**/id_ed25519.*
+**/credentials.json
+**/service-account*.json
+**/.netrc
+**/.pypirc
+**/.git-credentials
+**/token
+**/*.token
+**/hf_token*
+**/.huggingface/
+**/.ssh/
+**/.aws/
+**/.gcloud/
+**/.config/gcloud/
+# Credential templates hold no secrets, but the image has no use for them.
+**/*.example
+
+# --- Caches and build leftovers
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.ipynb_checkpoints/
+**/.cache/
+**/.uv-cache/
+**/*.egg-info/
+build/
+dist/
+**/.DS_Store
+
+# --- Not needed in the image
+docs/
+requirements.txt
