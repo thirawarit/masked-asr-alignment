@@ -1,23 +1,65 @@
 # TVSpeech full run, 2026-11-25 (final for TVSpeech)
 
-- Status: **Final for TVSpeech** (v2, 2026-11-26). It replaces the draft of 2026-11-25 (branch `evaluation-analyst/tvspeech-run-2` @ 8c96153). v2 adds the group-level CIs, the group counts, the cut-off note, the training-overlap caveat and the fixed settings (0004). **No audio was re-run and no score changed**: every clip-level figure is the same as in the draft.
+- Status: **Final for TVSpeech** (v3, 2026-11-27).
+  - v3 adds the 0005 §4 and §6.5 report markers: the `## Provenance` run blocks with full hashes, `## Dropped clips`, the `Prior check:` line (§5) and the exact caveat sentences (`## Caveats`). It names the gate-consistent run `20261126-tvspeech-full-10b351a` next to the original run, and adds the 0005 §3.2 `variant_best` counts (§3). **No figure changed.**
+  - v2 (2026-11-26) replaced the draft of 2026-11-25 (branch `evaluation-analyst/tvspeech-run-2` @ 8c96153). It added the group-level CIs, the group counts, the cut-off note, the training-overlap caveat and the fixed settings (0004). **No audio was re-run and no score changed**: every clip-level figure is the same as in the draft.
 - Author: evaluation-analyst
 - Scope: Stage 5 step 1, a **full TVSpeech run only**. FLEURS was **not** run (§9).
-- Spec: 0001 (Accepted), as amended by 0002 (Accepted; decisions A–G), clarified by 0003 (Accepted) and amended by 0004 (Accepted; decisions 1–4, §3, §4, §5).
+- Spec: 0001 (Accepted), as amended by 0002 (Accepted; decisions A–G), clarified by 0003 (Accepted), amended by 0004 (Accepted; decisions 1–4, §3, §4, §5) and by 0005 (Accepted; §3, §4, §6).
 - Labels: `[INTERPRETATION]` marks a reading beyond the numbers; `[ASSUMPTION]` marks anything inferred.
 
-### Provenance
+## Provenance
+
+This report names two runs.
+- **Every figure in this report comes from the original run**, `20261125-tvspeech-full-b69f3be`.
+- The **gate-consistent run** `20261126-tvspeech-full-10b351a` re-ran the full manifest at commit 10b351a, with the same settings, for the FLEURS gate (FLEURS report §5). Its `scores.jsonl` and `exclusions.jsonl` are byte-identical to the original run's (same sha256 below), so every figure here holds for both runs.
+- Both run folders are git-ignored. They were only read for this report.
+
+### Original run (the figures in this report)
+- Run id: `20261125-tvspeech-full-b69f3be`
+- Commit: `b69f3be692a65be53de070b046a0ca24ea0ad694`
+- Settings: eps=0.02, eps_dec=0.5, leak_threshold=0.5, n_resamples=1000, seed=20261121
+- Folder: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261125-tvspeech-full-b69f3be/` (`git_dirty: false`)
+- sha256 scores.jsonl: 28412ff1bb756a48359d18e6cb700e5b493c3a98c107ce7a67bbff740705175b
+- sha256 exclusions.jsonl: 724c5e5619dcf7bf8fcfda2b0fa5d1551be74da846cf2de608ba79bc3405ec82
+- sha256 summary.json: c3e3f98607d133019a2ed0fd0aaf737a92b9baf6490850d92ce435e8ac2261be
+- sha256 run_manifest.json: d05d0a2a9a7d6482c99325821baf03e6a2afe4b0727f32bda1a6cfb8c8a28bcd
+
+### Gate-consistent run (byte-identical scores, at the FLEURS run's commit)
+- Run id: `20261126-tvspeech-full-10b351a`
+- Commit: `10b351abee7eee3e0fc2e2276fe7f3284a9bca56`
+- Settings: eps=0.02, eps_dec=0.5, leak_threshold=0.5, n_resamples=1000, seed=20261121
+- Folder: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261126-tvspeech-full-10b351a/` (`git_dirty: false`)
+- sha256 scores.jsonl: 28412ff1bb756a48359d18e6cb700e5b493c3a98c107ce7a67bbff740705175b
+- sha256 exclusions.jsonl: 724c5e5619dcf7bf8fcfda2b0fa5d1551be74da846cf2de608ba79bc3405ec82
+- sha256 summary.json: 9376c610a0e8082d9390152b09f0583f15ed9945179edacf452e9ad9ab22bce6
+- sha256 run_manifest.json: 6197ad7056c0843a2b1a20a0495bdde43e1b44d7d224109c297473b715dd9116
+- How it compares with the original run (FLEURS report §5, `compare_vs_b69f3be.json`):
+  - `summary.json` differs only in provenance (`git_commit`, `git_dirty`, `timing`) and in the new `grouping_key` / `group_ci` sections. Its `group_ci` equals the re-summary below in every value.
+  - `run_manifest.json` differs only in `git_commit`, `created_unix` and `constants.MIN_GROUPS_FOR_CI`.
+
+### Derived files (git-ignored, read-only on the run folders)
 
 | Item | Value |
 |---|---|
-| Run id | `20261125-tvspeech-full-b69f3be` |
-| Run commit | `b69f3be692a65be53de070b046a0ca24ea0ad694` (`git_dirty: false`) |
-| Run files (git-ignored, read-only) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/runs/20261125-tvspeech-full-b69f3be/`; `scores.jsonl` sha256 `28412ff1bb756a48359d18e6cb700e5b493c3a98c107ce7a67bbff740705175b` |
-| Re-summary (group CIs) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/20261126-tvspeech-full-b69f3be-group-ci-707feb9/resummary.json`, sha256 `531e06b3858a7ab2ff9e1b0d76c57f4102d4b0da73a10c5d58a8951389daa86c` |
+| Manifest | `data/interim/manifests/tvspeech.jsonl`, sha256 `49fedfd8ee26e21f81feb51e5d84279c472b374019e41ff81204eceefa2228cd`, equal to the one both run manifests record |
+| Re-summary of the original run (group CIs) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/20261126-tvspeech-full-b69f3be-group-ci-707feb9/resummary.json`, sha256 `531e06b3858a7ab2ff9e1b0d76c57f4102d4b0da73a10c5d58a8951389daa86c` |
 | Re-summary commit | `707feb9231f2ed7535ff5b2c7d6c6860d505b316` (`git_dirty: false`), the head of `evaluation-analyst/group-ci-build`, merged to main in 4cfa5d6. `git diff 707feb9 5c6ea1c` changes no file under `src/`, so the merged code at 5c6ea1c gives the same re-summary. qa Phase B reproduced it key for key. |
-| Re-summary inputs | the run's `scores.jsonl`, `summary.json`, `run_manifest.json` and the manifest (sha256 `49fedfd8…28cd`, equal to the recorded one). No model was loaded; the run folder was not changed. |
-| Silver-accuracy group CIs (§4) | computed read-only from `scores.jsonl` at commit 5c6ea1c with the merged `eval.bootstrap.cluster_bootstrap_replicates` and `eval.groups.tvspeech_video_id`; script and output in `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-a3df599b090ecd1d9/data/results/20261126-tvspeech-full-b69f3be-silver-group-ci-5c6ea1c/` (`silver_group_ci.py` sha256 `6762da06…394c`, `silver_group_ci.json` sha256 `bdaa31fc…29ea`). Its clip-level CIs equal the draft's in every cell. |
+| Re-summary inputs | the original run's `scores.jsonl`, `summary.json`, `run_manifest.json` and the manifest above. No model was loaded; the run folder was not changed. |
+| Silver-accuracy group CIs (§4) | computed read-only from `scores.jsonl` at commit 5c6ea1c with the merged `eval.bootstrap.cluster_bootstrap_replicates` and `eval.groups.tvspeech_video_id`. Script and output are in `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-a3df599b090ecd1d9/data/results/20261126-tvspeech-full-b69f3be-silver-group-ci-5c6ea1c/`: `silver_group_ci.py` sha256 `6762da06cc0567d5046bccb16fe56f39c1bc306433c41ce53748da31257a394c`, `silver_group_ci.json` sha256 `bdaa31fcbda31c11b912d4e379edb560715ab771022e74469a361eb72a4b29ea`. Its clip-level CIs equal the draft's in every cell. |
 | Draft analysis (§§4–7) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/20261125-tvspeech-full-b69f3be/` (`analysis.json`, `analyze_run.py`) |
+| `variant_best` counts (§3, v3) | computed read-only with `masked_asr_alignment.eval.variants.summarize_variant_best` (branch `evaluation-analyst/variants-and-report-format`) from the `scores.jsonl` above, with the run's eps and eps_dec. The recorded `summary.json` files predate 0005 and have no `variant_best` section. Nothing under `data/runs/` was written. |
+
+## Dropped clips
+
+None. All 570 clips of the TVSpeech test manifest are 30 s or shorter, so none was dropped (0001 decision 4). `dropped_clip_ids` is empty in the run manifest of both runs named in Provenance.
+
+## Caveats
+
+These are the fixed sentences of 0005 §4. §8 gives the details.
+- TVSpeech (typhoon-ai/TVSpeech) is licensed CC-BY; the licence version is not stated.
+- TVSpeech and FLEURS results are never pooled.
+- Decoder-alone silver accuracy is an upper bound, because training overlap with TVSpeech cannot be ruled out.
 
 ## 1. Setup
 
@@ -106,6 +148,21 @@ Format variants (0001 §4, secondary table). Only 2 variant records exist, both 
 
 In both, the transcribed โมง reading beats the นาฬิกา variant under both scorers.
 
+**`variant_best` flag (0005 §3.2; added in v3).** A span is flagged when at least one variant beats the better of the two main readings by more than ε (CTC) or ε_dec (decoder), under the deciding scorer's measure (0005 §3.1, §6). Computed read-only from the recorded `scores.jsonl` (Provenance), which is the same file in both runs. The flag changes no figure above.
+- Under rule 1, both `cardinal_nalika` comparisons go to the main cardinal: one is decoder-decided (summed span CE), one CTC-decided (span score).
+- No variant lacks a decoder score, so none is skipped (0005 §6.2).
+
+| Format | Main spans | `variant_best` (share) | `latin_adjacent` spans | `variant_best` among them (share) | Variants skipped, no decoder score |
+|---|---|---|---|---|---|
+| price | 12 | 0 (0.000) | 0 | — | 0 |
+| time | 5 | 0 (0.000) | 0 | — | 0 |
+| phone | 0 | no data | 0 | — | — |
+| date | 69 | 0 (0.000) | 0 | — | 0 |
+| plain | 377 | 0 (0.000) | 7 | 0 (0.000) | 0 |
+| **overall** | 463 | **0 (0.000)** | 7 | **0 (0.000)** | 0 |
+
+No span is flagged, so this flag lists no clip.
+
 ## 4. Silver accuracy (0001 §8; 0002 change 6)
 
 Main spans only. Ties are excluded and counted. "Combined" is the accepted rule: each span is decided by its own scorer. "CTC alone" and "decoder alone" let that scorer decide **every** main span. Each cell gives the clip CI (main) and the group CI over videos with its group count g (0004 decision 3), both with seed 20261121 and 1,000 resamples; a group CI is undefined when g < 10 (0004 §5.1). For silver accuracy, g counts the videos holding at least one span the cell counts (labelled, main, not a tie) `[ASSUMPTION]`: 0004 §5.2 names the count only for win rates and means, so I used the analogous rule. Where a row has no error, both bootstrap CIs collapse to [100, 100], so the exact Clopper–Pearson (CP) 95 % lower bound is given as well. CP treats spans as independent, so with clustering it is optimistic `[INTERPRETATION]`.
@@ -139,6 +196,8 @@ All six combined errors are **CTC-decided, cardinal-spoken spans that CTC reads 
 | plain | 23 / 23 | 354 / 354 | 0.00 | false |
 | price | — (0 spans) | 12 / 12 | undefined | undefined |
 | time | — (0 spans) | 5 / 5 | undefined | undefined |
+
+Prior check: gap 0.00 points (overall, decoder accuracy digit-spoken minus cardinal-spoken; limit 10), passed, in both runs named in Provenance (`flag: false`).
 
 **Verdict: passed. Gap 0.00 ≤ 10 points; `flag: false`, `stop: false`; the driver exited with code 0.** One decoder tie is excluded: 5c6hg2Vn43M_1604000_1619616 / s0, a digit-spoken year (ปีหนึ่งเก้าหกศูนย์), ΔDEC −0.121.
 
@@ -290,3 +349,4 @@ The distribution of the leak posterior over the 470 scored spans is **not bimoda
 
 - **FLEURS was not run.** It runs next, with the fixed settings (§7), after the N1–N3 hardening round of `eval.resummarize` from qa Phase B (`docs/quality/reports/2026-11-26-evaluation-analyst-group-ci-build.md`) is merged. None of N1–N3 changes a TVSpeech figure: N1 (an `out` path inside the run folder is not refused) did not occur, since the re-summary was written under `data/results/`; N2 (settings read from `summary.json` only) does not bite, since `summary.json` and `run_manifest.json` agree on 0.02, 0.5, 1,000 and 20261121; N3 (`\d` matches non-ASCII digits) does not bite, since all 570 TVSpeech ids are ASCII.
 - **No audio was re-run, and no setting, constant or code was changed.** The group CIs come from the read-only re-summary; the analysis in §§4–8 beyond `summary.json` was computed read-only from the run files by `analyze_run.py` and `silver_group_ci.py` (git-ignored, see Provenance). Nothing under `data/runs/` was written.
+- **v3 changes text only.** It adds the 0005 §4 / §6.5 markers and the `variant_best` counts. The counts were computed read-only from `scores.jsonl` with the new `eval.variants` module, and nothing under `data/runs/` was written. No run was re-made and no figure changed. The listening check of 0005 §1 is not part of this version.
