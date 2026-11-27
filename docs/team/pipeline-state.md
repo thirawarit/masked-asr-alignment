@@ -1,4 +1,10 @@
-## Pipeline State — v41 (2026-11-27)
+## Pipeline State — v42 (2026-11-27)
+Done: merges af43e19 (listening list), b215aa2 (variants + report format), fb289e5 (0005 build review), 8736581 (animations), a3ce4a1 (Docker + CPU torch on Linux), state commit 12bdb66; uv sync on the Mac: torch 2.15.0 and MPS available, torchaudio 2.11.1, unchanged; suite 828 items: 809 pass / 19 skip / 0 fail
+Done: qa reconciled `qa-reviewer/phase-b-side-tasks-2` → 0c05269 (merge of 12bdb66, only docs/quality/catalog.md conflicted, both sides kept); diff vs main: tests/test_docker_static.py, the side-task qa report, catalog; 893 items in 34 files: 874 pass / 19 skip / 0 fail; all 65 DOCK items pass
+Done: user "merge and commit": `qa-reviewer/phase-b-side-tasks-2` (0c05269) merged --no-ff by a helper agent (hash in git log); all 0005 follow-up branches now on main
+Waiting for: Docker Desktop (verification build); the user's listening notes (then the FLEURS report is marked final); follow-ups N11 (tie-band overlap) and N12 (docker.md counts) at the verification build
+
+### v41 (2026-11-27)
 Current stage: 0005 follow-ups merged except the qa side-task branch; waiting for the user's listening notes and Docker Desktop
 Done: user "merge and commit": the helper's pre-check found branch 6 (`qa-reviewer/phase-b-side-tasks-2`) conflicts with branch 3 in docs/quality/catalog.md (5 hunks: branch line, totals, per-file table); branches 1–5 (listening-list, variants-and-report-format, phase-b-0005-build, method-animations, docker) merged --no-ff (hashes in git log); branch 6 waits for qa to reconcile the catalog (expected 893 items in 34 files), then goes back to the user
 Waiting for: the user's merge of `evaluation-analyst/listening-list` (32331e5), `evaluation-analyst/variants-and-report-format` (a28a271), `qa-reviewer/phase-b-0005-build` (1d0b23d), `manim-animator/method-animations` (b35d5b8), `devops-builder/docker` (af1a180), `qa-reviewer/phase-b-side-tasks-2` (91b931f)
