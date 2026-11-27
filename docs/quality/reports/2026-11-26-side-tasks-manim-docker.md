@@ -201,6 +201,115 @@ research-lead passed these on to the second qa-reviewer run, which committed thi
 - **B1:** fixed by option (a), `Text` labels (`label_constructor=Text`) on the NumberLines in `animations/comparison.py`. manim-animator is making the fix now. Under (a), the image keeps no LaTeX, and N5 reduces to closing docker.md open question 2. DOCK-07 is unchanged and must pass on the fixed branches combined.
 - **N4:** the README states that extraction runs on the host, and the container only renders.
 - **N9 (CUDA wheels):** devops-builder is switching to CPU-only torch on Linux. This follows the user's choice, quoted exactly: "Verification build, CPU-only torch on Linux".
-- **Re-check:** pending. research-lead sends the re-check request when the fixed branches land. A finding that recurs there will be marked as a repeat of this round.
+- **Re-check:** done in round 1; see §6.
 
 Suite on the base 292a002 with this test added (model off): 687 passed, 114 failed, 84 skipped (885 items). The 114 failures are the unbuilt 0005 §3/§4 items from before; all 65 DOCK items skip, because this base has no `Dockerfile`, `.dockerignore` or `animations/`.
+
+## 6. Re-check, round 1 (2026-11-27)
+- Reviewer: qa-reviewer, branch `qa-reviewer/phase-b-side-tasks-2` @ b90d862 (base 292a002).
+- I did not run anything in the builders' worktrees this round. Everything ran in a merged copy in the session scratchpad.
+  - The copy was built from `git archive` of b90d862, overlaid with the docker branch's five files at af1a180 and `animations/` at b35d5b8.
+  - The three file sets are disjoint, and main has not changed `pyproject.toml` or `uv.lock` since 68dcbe4. So the overlay is exactly the merge result.
+  - The copy is not a git checkout, so RUND-09 skips; a real merge gives one more pass.
+
+| Branch | Commit | Verdict |
+|---|---|---|
+| `manim-animator/method-animations` | b35d5b8 (one commit on 02afab3) | **pass**: B1 fixed, N1–N4 fixed |
+| `devops-builder/docker` | af1a180 (5153d4e, 7b64105, af1a180 on 5a20a2f) | **pass with notes**: N5, N6, N7, N9 fixed; N8 open (information); the build is still **unverified (no daemon)** |
+
+Neither finding of round 0 recurs. No new blocking finding.
+
+### 6.1 Scope, tests, attribution
+| Check | manim | docker |
+|---|---|---|
+| `git diff <old>..<new> --stat` | `animations/` only: README.md, comparison.py, extract_alignment.py, span_mask.py (+39 −14) | `Dockerfile`, `.dockerignore`, `docs/build/docker.md`, `pyproject.toml`, `uv.lock` (+207 −308) |
+| changes to `tests/` | none | none |
+| attribution lines (commit messages, files) | none | none (the `.claude/` hits are the `.dockerignore` rules) |
+| `trust_remote_code` | none | none |
+
+### 6.2 Merged suite (292a002 + af1a180 + b35d5b8 + b90d862, on the Mac)
+- `uv sync --frozen` installed 99 packages, the same versions as on 292a002, including torch 2.15.0 from PyPI.
+- `MASKED_ASR_DATA_DIR` and `MASKED_ASR_MODELS_DIR` point at the main checkout.
+
+| Run | Passed | Failed | Skipped |
+|---|---|---|---|
+| model gate off | 751 | 114 | 20 (19 `model`, RUND-09) |
+| `MASKED_ASR_RUN_MODEL=1` (MPS) | 770 | 114 | 1 (RUND-09) |
+| `tests/test_docker_static.py` alone | 65 | 0 | 0 |
+
+- All 114 failures are in `test_eval_variants.py`, `test_eval_run_variants.py` and `test_report_format.py`: the 0005 §3/§4 items whose build and report markers are not merged yet. They are the same 114 as on 292a002, and none is caused by these branches.
+- All 19 `model` items pass with the new lock on MPS.
+- **DOCK-07 passes** on docker + manim combined, so B1 is closed by the test as well as by the render.
+
+### 6.3 manim-animator/method-animations @ b35d5b8
+- **B1 (fixed):**
+  - `comparison.py:85–99` adds `_axis()`, a `NumberLine(include_numbers=False, label_constructor=Text)` with its own `txt()` tick labels. The three former `include_numbers=True` axes use it (`:122`, `:125`, `:271`).
+  - Render with `PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin` (`which latex dvisvgm` finds nothing) and a fresh `--media_dir` in the scratchpad:
+    - all five scenes render (`-ql`), plus 1080p stills (`-s -qh`) of CandidateComparison and DigitLeakDecoder;
+    - the media folder has no `Tex/` cache, so LaTeX was never called.
+- **Shown values, spot-checked** on the stills and a frame at 8 s of CandidateComparison, against the records in §2:
+
+  | Clip | Shown values | Matches §2 |
+  |---|---|---|
+  | digit_year | digit −0.188, cardinal −1.083, Δ −0.895, leak 0.295 ≤ 0.5, W = 30 frames | yes |
+  | cardinal_year | −0.962 / −0.089, Δ +0.873, leak 0.008 ≤ 0.5, W = 92 frames | yes |
+  | leak_year | leak 0.972 > 0.5; CTC −0.509 / −0.997, Δ −0.488 struck out; CE 15.42 / 0.10; ΔDEC +15.32 | yes |
+
+  - The extraction, which I re-ran on the host on MPS into the scratchpad, gives "9 values match the record, max |diff| 0.00e+00" for all three clips.
+- **N2 (fixed):**
+  - `comparison.py:181` and `:283` print `≥` when the margin is not inside the tie band, which matches the strict tie in `span_winner`.
+  - The leak line keeps `>`.
+- **N3 (fixed):** `span_mask.py:76` uses `d.frame_seconds * 1000`, which prints "20 ms".
+- **N1 (fixed):**
+  - `extract_alignment.py:223–229` refuses any output whose resolved path is the data root in use, the checkout's `data/`, or anything below either. The check runs before `mkdir` and before any model import; the model imports sit inside the per-clip function.
+  - Checked with a scratch data root:
+    - `MASKED_ASR_ANIM_DATA=<fake data root>/anim` and `=<merged>/data/anim` both exit with "refusing to write under the data folder …";
+    - neither folder was created;
+    - no model was loaded.
+  - No file under the main checkout's `data/` is newer than a marker I created before my extraction and renders.
+- **N4 (fixed):** README:30 and :36–40 state that extraction runs on the host (MPS, 1e-9 check, not in the container), that rendering reads only the extracted JSON (`MASKED_ASR_ANIM_DATA`), and that no LaTeX is needed.
+
+### 6.4 devops-builder/docker @ af1a180
+- **N9 (fixed), lock diff (5153d4e)**, compared package by package with a TOML script (scratch, on no branch):
+  - Removed: exactly 19 packages, the 18 CUDA packages (`cuda-bindings`, `cuda-pathfinder`, `cuda-toolkit`, 15 `nvidia-*`) and `triton`. Nothing was added.
+  - `torch`:
+    - The PyPI 2.15.0 entry keeps its 5 macOS wheels with byte-identical URLs and hashes, and the same sdist. Only its 10 manylinux wheels were dropped.
+    - A new `2.15.0+cpu` entry from `https://download.pytorch.org/whl/cpu` has hashes on every wheel. It has no `size`, as docker.md says.
+  - `torchaudio`: likewise. The 1 macOS wheel is identical, and there is a new `2.11.1+cpu` entry.
+  - Also changed, and expected:
+    - `masked-asr-alignment`: torch and torchaudio dependencies split by `sys_platform == 'linux'`;
+    - `resolution-markers`: Linux split out;
+    - `pyobjc-framework-cocoa`: the `pyobjc-core` marker now also excludes Linux. This is marker-only; the version and hashes are unchanged.
+  - No other package changed, and `revision` is unchanged.
+  - `pyproject.toml` adds `[tool.uv.sources]` for torch and torchaudio, with marker `sys_platform == 'linux'`, and an explicit `pytorch-cpu` index. That index is used only at lock and build time; there is no network call at run time.
+- **CUDA guard:**
+  - Dockerfile:118 asserts `torch.version.cuda is None` in the build-time import check, which runs as `app`.
+  - The Dockerfile comment and the docker.md troubleshooting row explain it.
+  - The guard itself is **unverified (no daemon)**.
+- **N6 (fixed):**
+  - 24 `**/*.<ext>` rules cover weights, audio, video, datasets and archives.
+  - With DOCK's matcher, none of the 82 files under `src/`, `tests/`, `animations/` or the 4 root files the build needs is excluded, and all 11 stray-file probes are excluded.
+  - DOCK-01 and DOCK-02 pass.
+- **N5 (fixed):** docker.md "No LaTeX, and none is needed" names fix (a), and its open question 2 is closed.
+- **N7 (fixed):** docker.md "Render the method animations" says:
+  - extraction runs on the host, with `MASKED_ASR_ANIM_DATA` set;
+  - the container mounts `animations/` at `/app/animations`;
+  - the image sets `MASKED_ASR_ANIM_DATA=/media/animation_data`;
+  - `/data:ro` is only for the hash check.
+- **N8 (open, information):** the base images are still pinned by tag. docker.md open question 1 defers digests to the verification build.
+- **Unverified (no daemon):** everything in §3 "Unverified", plus:
+  - the CPU wheel resolution and the `torch.version.cuda is None` guard in a real build;
+  - the 2–3 GB size estimate;
+  - the container render recipe at `/app/animations` (read-only mount, `--media_dir /media`).
+
+### 6.5 New non-blocking notes
+- **N11 (manim, cosmetic):**
+  - The tie-band rectangle (`_tie_band`, `comparison.py:102–105`) is drawn over the middle tick label: "0.0" on the Δ axis and "0" on the ΔDEC axis are half covered in both stills.
+  - The value stays readable and no number is wrong. Suggest a shorter band or labels in front (`set_z_index`).
+- **N12 (docker, docs):**
+  - docker.md gives Mac counts of 684/19, 703 and 665/38. Those are for the 68dcbe4 base.
+  - After the merge into main, until the 0005 §3/§4 build and report markers land, a real git checkout should give the counts below. They are inferred from §6.2, with RUND-09 passing in a git checkout:
+    - with data and models, model off: 752 passed, 114 failed, 19 skipped;
+    - model on: 771 passed, 114 failed.
+  - The container expectation changes the same way.
+  - Suggest stating the base commit next to each count.
