@@ -28,7 +28,9 @@ Lead decisions after Phase A (0005 §6, were PLAN-21 and PLAN-22), VAR-22 … 25
   (qa's proposed name). On a CTC-decided span such a variant is compared by CTC
   as usual and is not counted;
 - §6.3: shares over n_main and over the latin_adjacent count, as below.
-A margin of exactly -ε is not tested (§6.2 speaks of a variant win only).
+A margin of exactly -ε (or -ε_dec) is a tie too: the tie band is symmetric,
+|margin| <= threshold (lead decision at qa Phase B of the 0005 build,
+2026-11-27, within §6.2). VAR-26 pins it.
 
 Proposed interface (docs/quality/catalog.md, "0005 §3"; evaluation-analyst builds it):
     masked_asr_alignment.eval.variants
@@ -611,6 +613,38 @@ def test_a_margin_exactly_at_the_threshold_is_a_tie(scorer, eps, main, variant, 
     (comp,) = var().compare_variants(recs, e, e_dec)
     assert comp.outcome == outcome
     assert _flagged(recs, e, e_dec) == (set() if outcome == "tie" else {("c1", "s0")})
+
+
+@pytest.mark.parametrize(
+    "scorer, eps, main, variant, outcome, margin",
+    [
+        (CTC, 0.25, -0.75, -1.0, "tie", -0.25),     # margin == -ε exactly (binary-exact)
+        (CTC, 0.02, 0.0, -0.02, "tie", -0.02),      # margin == -EPS exactly: -0.02 - 0.0
+        (DEC, None, 9.5, 10.0, "tie", -0.5),        # margin == -ε_dec exactly: 9.5 - 10.0
+        (CTC, 0.25, -0.7, -1.0, "main", -0.3),      # controls: more than the threshold below
+        (CTC, 0.02, -0.47, -0.5, "main", -0.03),
+        (DEC, None, 9.49, 10.0, "main", -0.51),
+    ],
+    ids=["ctc-exactly-minus-eps-dyadic", "ctc-exactly-minus-EPS", "dec-exactly-minus-eps_dec", "ctc-below",
+         "ctc-below-EPS", "dec-below"],
+)
+def test_a_margin_exactly_at_minus_the_threshold_is_a_tie(scorer, eps, main, variant, outcome, margin):
+    # VAR-26 (0005 §6.2; lead decision at qa Phase B of the 0005 build, 2026-11-27): the tie
+    # band is symmetric, |margin| <= ε (or ε_dec). A margin of exactly -ε is a tie, not a
+    # main win; beyond it is "main". Never flagged: the variant is worse than its paired
+    # main reading, and the other main reading is far worse.
+    c = _consts()
+    if scorer == CTC:
+        recs = span("c1", digit=V(ss=main - 5.0), cardinal=V(ss=main), variants={"cardinal_jud": V(ss=variant)})
+        e, e_dec = eps, c.EPS_DEC
+    else:
+        recs = span("c1", scorer=DEC, digit=V(ce=main + 20.0), cardinal=V(ce=main),
+                    variants={"cardinal_jud": V(ce=variant)})
+        e, e_dec = c.EPS, c.EPS_DEC
+    (comp,) = var().compare_variants(recs, e, e_dec)
+    assert comp.margin == pytest.approx(margin)
+    assert comp.outcome == outcome
+    assert _flagged(recs, e, e_dec) == set()
 
 
 def test_a_variant_without_a_decoder_score_is_skipped_and_counted_on_decoder_spans():
