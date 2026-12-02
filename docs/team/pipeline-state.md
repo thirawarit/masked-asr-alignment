@@ -1,4 +1,97 @@
-## Pipeline State — v42 (2026-11-27)
+## Pipeline State — v43 (2026-12-02)
+Current stage: Gate 4 follow-up (0005 §1). The listening notes are in; the FLEURS report goes final after qa and the user's merge
+Done: the user filled in the listening list (verbatim: "I just updated @docs/reports/2026-11-26-listening-list.md with my answers."). It is uncommitted in the main checkout. Heard: items 1–5 and 7–13 "digit"; item 6 "cardinal_jud"; items 14–19 "cardinal"
+Dispatched: evaluation-analyst `evaluation-analyst/listening-check`. It adds "Listening check" sections, quoted verbatim, to the FLEURS report (items 1–13) and the TVSpeech report (items 14–19); FLEURS is marked final; no figure changes; it reads the list from the main checkout and does not touch it
+Next: qa Phase B on that branch → the user's merge
+Done: user answers (verbatim): commit the filled listening list with the merge: "Sure."; Docker: "Docker is running."
+Dispatched: devops-builder `devops-builder/verification-build` (build, base-image digests, CUDA guard, container suite, one container render, N12). N11 (cosmetic, animations/) is left for manim-animator later
+Done: evaluation-analyst `evaluation-analyst/listening-check` (b5dfbe3 FLEURS v4 final, f80483e TVSpeech v4; reports only): Listening check §10 in both, notes verbatim, no figure changed; suite 874 / 19 skip / 0 fail. The list's sha256 (7fb69ec0…9da4e) is not printed because RPT-16 only accepts hashes of files under data/
+Lead decision (analyst Q1): the git blob id 8bbfb45a… is the content anchor, and RPT-16 stays unchanged
+Done: user answers (verbatim): item 6 note "What the speaker said"; items 15–19 note "Item was unnecessary"; list status "Analyst updates it (Recommended)"
+Fix round sent to the analyst: add the user's clarifications as separate lines; copy the list into the branch with only the Status line changed. Merge plan: the helper commits the user's working copy on main first, then runs merge --no-ff
+Done: analyst fix round 0bfd270 (reports only): clarifications as separate lines; Provenance anchored on blob 8bbfb45; suite 874 / 19 / 0. NOT done: the listening list's Status line, because the permission classifier blocked copying the main-checkout file into the worktree. Put to the user, not routed to another agent
+Dispatched: qa Phase B on `evaluation-analyst/listening-check` @ 0bfd270 (`qa-reviewer/phase-b-listening-check`)
+Done: user answer (verbatim) on the Status line: "I'll edit it myself (Recommended)". At the merge, the helper commits the user's copy as it is then (this changes the blob from 8bbfb45; the reports anchor on the pre-edit blob, which qa will note)
+Done: qa Phase B on 0bfd270: PASS with notes, no blocking (`qa-reviewer/phase-b-listening-check` @ e8af7f0, report only; catalog unchanged at 893); suite 874 / 19 / 0; notes N1 (items 15–19 rest on the transcript, so they are not independent evidence), N2 (FLEURS §9 wording about C), N3 (the blob anchor), N4 (FLEURS "Not blind"), plus stale "FLEURS not run" text in the TVSpeech report
+Lead decisions: fix N1, N2, N4 and the stale TVSpeech text in text round 2 (sent to the analyst); N3 = re-anchor on the committed blob after the user confirms the Status-line edit; qa re-checks before the merge
+Done: analyst text round 2 (2533930, reports only): N1, N2, N4 and the TVSpeech pointers to the FLEURS report; suite 874 / 19 / 0; the list Status-line step is replaced by the user's own edit
+Done: devops verification build (`devops-builder/verification-build` @ e3ea5b8, docs/build/docker.md only)
+  - image masked-asr-alignment:dev, 2.64 GB, 131 s
+  - base digests recorded, not pinned
+  - CUDA guard passes (torch 2.15.0+cpu)
+  - container suite: mounted, model off 872 / 20 / 1; model on 891 / 1 / 1. The fail is RUND-09 (no git in the image); CTC-11 skips (no MPS)
+  - render is LaTeX-free, but the DejaVu Serif fallback overflows the frame
+  - N12 is fixed
+Dispatched: qa Phase B on it (`qa-reviewer/phase-b-verification-build`), including a proposal for the two container-only test failures (no test change this round)
+Done: user answers (verbatim):
+  - pinning: "In the future, might use on h100. (a Linux server)". This does not answer pinning; it raises GPU use, which is outside 0005 §7 (CPU-only Linux, CUDA guard). Put back to the user
+  - font: "Font fallback in style.py (Recommended)"
+  - container run: "Not now (Recommended)"
+Dispatched: manim-animator `manim-animator/container-font` (font fallback chain in style.py, fit to the frame, N11)
+Done: user answers (verbatim): H100 "Note it for later (Recommended)"; base images "Pin to digests (Recommended)". Recorded in 0005 §8 (uncommitted)
+Dispatched: devops-builder follow-up on `devops-builder/verification-build`: pin the digests, a docker.md bump procedure and the H100 note, a cache-only rebuild. qa must re-check the new commit (its running review covers e3ea5b8 only)
+Done: qa Phase B on e3ea5b8: PASS (`qa-reviewer/phase-b-verification-build` @ dcbfd8b, report only); the image contents match 27b5dfa exactly; CUDA guard verified; host 874 / 19 / 0; DOCK 65/65; notes N13 (clipped numbers), N14 (unmeasured rebuild time), N15 (N8 wording; the docs/reports skip suggestion) → sent to devops
+Done: user answer (verbatim) on qa's proposals: "P1: RUND-09 git check, P2: RPT-00 reports check, P3: DOCK skip wording" → qa implementing them on its branch
+Done: devops follow-up 65a9e0d (Dockerfile + docker.md):
+  - pinned all four references, including the `# syntax` frontend
+  - removed the build-args PYTHON_VERSION, DEBIAN_RELEASE and UV_VERSION, beyond the brief (the digest overrides the tag)
+  - docker.md: bump procedure, H100 note, N13–N15 fixed
+  - cache-only rebuild gives the identical image ID; CUDA guard passes; host 874 / 19 / 0; DOCK 65/65
+  - its question about the decision log is answered (H100 is already in 0005 §8)
+Sent to qa: re-check 65a9e0d after P1–P3
+Done: qa `qa-reviewer/phase-b-verification-build` @ 9ff642c (6856f38 P1–P3 + catalog; 9ff642c report §7–§8)
+  - host 874 / 19 / 0, still as strict (3 probes)
+  - container: 747/124/0, 872/21/0, 891/2/0
+  - catalog 893 items, unchanged
+  - re-check of 65a9e0d: PASS
+  - notes N17 (docker.md counts go stale after the merge → sent to devops), N18 (info: DOCK-05 reads only the tag text)
+Done: devops a167382 (docker.md only): N17, counts from 9ff642c (0 failures in the container), open questions closed; the image keeps the old tests until it is rebuilt or tests/ is mounted. Docs-only; qa confirms it in the final combined re-check
+Done: manim `manim-animator/container-font` @ ded0d28 (350d673, ded0d28; animations/ only):
+  - font chain with Waree in the image; fit helpers; N11 fixed
+  - the 280 shown strings are identical; no text leaves the frame on the Mac or in the container (12 did before)
+  - host 874 / 19 / 0
+Lead decisions:
+  - a matching layout is enough (no font package)
+  - qa adds a frame-overflow data test
+  - devops notes the font fix in docker.md
+Dispatched: qa Phase B on the manim branch (`qa-reviewer/phase-b-container-font`); devops docker.md font note
+Done: devops 9b8d96d (docker.md only): font fix noted, clipping kept as history, report-figure caveat lifted after the manim merge. The devops branch head is now 9b8d96d; a167382 and 9b8d96d are docs-only and qa confirms them in the final re-check
+Done: qa Phase B on ded0d28: PASS (`qa-reviewer/phase-b-container-font` @ 9d71c1b, tests 6589ac8)
+  - ANIM-01 (5) and ANIM-02 (15) frame-overflow data tests; at 27b5dfa they fail in the image and with Verdana, and pass at ded0d28
+  - catalog 913 items in 35 files; host on the merged extract 884 / 29 / 0
+  - notes N13 (13, not 12), N14 (the fit helpers are the fix), N16 (band-height edge case), N18 (cosmetic, already there: the alignment_path left-context slice starts on a tone mark)
+Lead decisions:
+  - keep the Verdana and DejaVu Serif cases in ANIM-02 (stricter)
+  - devops adds an ANIM container recipe and the 913 total to docker.md
+  - N18 is a later follow-up for manim, offered to the user
+Done: devops 64ee01c (docker.md only): ANIM container recipe (built from the test's paths and not run, as docker.md states) and the 913-item line; branch head 64ee01c
+Final qa re-check to include: running the ANIM recipe in the image (read-only), devops docs commits a167382/9b8d96d/64ee01c, and the listening-check anchor
+Done: user (verbatim): "saved" → analyst re-anchoring on the new blob
+Done: analyst 59a0ea1: the reports anchor on blob e477991… (the user's saved list, which differs from 8bbfb45 only in line 3); 8bbfb45 is kept as the earlier version; suite 874 / 19 / 0
+Dispatched: final qa re-check covering:
+  - listening-check 2533930..59a0ea1;
+  - the devops docs commits, and running the ANIM recipe in the image;
+  - a scratch merge of all 6 branches after committing the user's list, reconciling the catalog on `qa-reviewer/phase-b-container-font` if needed;
+  - the merged suite.
+Done: final qa re-check (after a rate-limit pause): A, B and C all PASS, no blocking
+  - the listening-check anchor is verified; Heard and Notes 0 mismatches; RPT 40/40
+  - the ANIM recipe works as written in the image (15 pass / 5 skip)
+  - scratch merge: only the catalog conflicted at 9d71c1b → reconciled on `qa-reviewer/phase-b-container-font` (eb3a633, report 112f99f): 913 items in 35 files; merged suite 884 / 29 / 0
+  - notes N19 (merge at 112f99f), N20 (stage only the list file first), N21 and N22 (information)
+Lead decisions: N21 and N22 stay as notes (information only; commit history is enough)
+Current stage: GATE_MERGE with 6 branches, waiting for the user
+Done: user "merge and commit" (verbatim). A helper agent:
+  - commits the user's listening list (blob e477991…);
+  - merges with --no-ff, in order: `evaluation-analyst/listening-check` @ 59a0ea1, `qa-reviewer/phase-b-listening-check` @ e8af7f0, `devops-builder/verification-build` @ 64ee01c, `qa-reviewer/phase-b-verification-build` @ 9ff642c, `manim-animator/container-font` @ ded0d28, `qa-reviewer/phase-b-container-font` @ 112f99f;
+  - commits 0005 §8 and this state file.
+  The hashes are in the git log.
+After the merge:
+  - the FLEURS report is final (0005 §1 complete);
+  - the Docker verification build is done (0005 §7);
+  - follow-ups open, not dispatched: the tone-mark slice in alignment_path (manim N18); an image rebuild so it contains the new tests; GPU/H100 (future, 0005 §8) → analyst re-anchor → qa re-check of the listening-check anchor and the devops docs commits → merge gate → analyst re-anchor → qa final re-check (listening-check anchor and N1–N4, a167382, the manim branch) → merge gate with 4 branches
+Waiting for: the user's "saved" → the analyst re-anchors on the new blob → qa re-check (N1–N4 + anchor) → merge gate; the qa verification-build review
+
+### v42 (2026-11-27)
 Done: merges af43e19 (listening list), b215aa2 (variants + report format), fb289e5 (0005 build review), 8736581 (animations), a3ce4a1 (Docker + CPU torch on Linux), state commit 12bdb66; uv sync on the Mac: torch 2.15.0 and MPS available, torchaudio 2.11.1, unchanged; suite 828 items: 809 pass / 19 skip / 0 fail
 Done: qa reconciled `qa-reviewer/phase-b-side-tasks-2` → 0c05269 (merge of 12bdb66, only docs/quality/catalog.md conflicted, both sides kept); diff vs main: tests/test_docker_static.py, the side-task qa report, catalog; 893 items in 34 files: 874 pass / 19 skip / 0 fail; all 65 DOCK items pass
 Done: user "merge and commit": `qa-reviewer/phase-b-side-tasks-2` (0c05269) merged --no-ff by a helper agent (hash in git log); all 0005 follow-up branches now on main

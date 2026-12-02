@@ -88,6 +88,25 @@ The answers, verbatim:
   - Linux torch is pointed at the PyTorch CPU wheel index, which changes `pyproject.toml` and `uv.lock`. macOS keeps the default build with MPS.
   - The user starts Docker Desktop, and devops-builder builds the image, runs the suite in the container and records the base-image digests.
 
+## 8. Follow-up decisions by the user (2026-12-02)
+The answers, verbatim:
+- **Listening:**
+  - The notes are filled in: "I just updated @docs/reports/2026-11-26-listening-list.md with my answers."
+  - Commit the filled list with the merge: "Sure."
+  - Item 6 note: "What the speaker said".
+  - Items 15–19 note: "Item was unnecessary". Those items therefore rest on the transcript's written reading and are not independent evidence against the silver label.
+  - The list's Status line: "I'll edit it myself (Recommended)".
+- **Docker verification build:**
+  - "Docker is running."
+  - Base images: "Pin to digests (Recommended)". The Dockerfile pins python:3.13-slim-trixie and uv 0.7.8 by digest, and a digest bump is a deliberate, recorded change.
+  - Container font: "Font fallback in style.py (Recommended)". manim-animator adds a fallback chain and fixes N11; no new package.
+  - Container evaluation run: "Not now (Recommended)". The CPU slowdown stays [ASSUMPTION].
+- **Future GPU use:**
+  - The user's words: "In the future, might use on h100. (a Linux server)".
+  - The decision: "Note it for later (Recommended)".
+  - This is a future direction only. The image stays CPU-only (§7) and no code changes.
+  - A GPU variant would need a CUDA torch build, a separate lock or build target, CUDA device selection in `align/`, and the NVIDIA Container Toolkit, and would amend §7 by a new decision.
+
 ## Order of work
 1. In parallel:
    - evaluation-analyst prepares the listening list (§1);
