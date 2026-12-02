@@ -215,6 +215,7 @@ Counts are collected items, with each parametrized case counted. Total: 913 item
   - In the image `masked-asr-alignment:dev` (`--network none`, read-only mounts): at 27b5dfa all 15 runnable items fail (ANIM-01 with Pango's default, ANIM-02 with Waree and DejaVu Serif); at ded0d28 all 15 pass.
   - Without the extracted animation JSON all 20 skip.
   - The ANIM items are independent of P1–P3: `qa-reviewer/phase-b-verification-build` @ 9ff642c was merged into this branch with no change to either side's tests (catalog text only).
+  - Final re-check before the merge gate (2026-12-02, report `docs/quality/reports/2026-12-02-final-recheck-merge-gate.md`): a scratch clone of 27b5dfa, plus the user's listening list (blob e4779910…), plus the six gate branches merged with `--no-ff` (this branch at eb3a633), a git checkout, with the main checkout's data, models and animation JSON, model off: **913 items, 884 passed, 0 failed, 29 skipped** (19 `model`, 10 ANIM-02 Waree and DejaVu Serif). In the image, docker.md's ANIM recipe as written: 15 passed, 5 skipped (Verdana).
   The 35 file rows below sum to 913.
 
 | File | Module | Items | Change for 0002 |
