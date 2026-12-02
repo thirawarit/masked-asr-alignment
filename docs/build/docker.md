@@ -1,23 +1,32 @@
 # Docker image
 
 - Owner: devops-builder
-- Decision: 0005 §5 (side task)
+- Decision: 0005 §5 (side task) and §7 (verification build, CPU-only torch on Linux)
 - Files: `Dockerfile`, `.dockerignore`, this page. Plus the `[tool.uv.sources]` entry in `pyproject.toml` and `uv.lock`, for the CPU-only torch on Linux.
 
 ## Status
 
-- **Not built yet.** The Docker CLI (29.8.0) is installed on the dev machine, but the daemon was not running. So the image size and the test counts in the container are not measured. The numbers below marked `[ASSUMPTION]` are estimates. The verification build waits until Docker Desktop is started.
-- Checked without building:
-  - **CPU-only torch on Linux.** The lock now resolves Linux `torch` to `2.15.0+cpu` and `torchaudio` to `2.11.1+cpu`, from the PyTorch CPU index. All 18 CUDA packages (`cuda-*`, `nvidia-*`) and `triton` are gone. No other package changed. The macOS entries are unchanged, down to the wheel hashes.
-  - **The Mac still uses MPS.** After `uv sync --frozen`: torch 2.15.0, `torch.backends.mps.is_available()` is `True`.
-  - **Suite on the Mac:**
-    - Model gate off: **684 passed, 19 skipped**.
-    - With `MASKED_ASR_RUN_MODEL=1` and the main checkout's data and models: **703 passed**.
-    - Model gate off, with `MASKED_ASR_DATA_DIR` and `MASKED_ASR_MODELS_DIR` pointing at folders that do not exist (what the container sees with no mounts): **665 passed, 38 skipped**. The container should give the same `[ASSUMPTION]`.
-  - **`.dockerignore`.** Its rules were checked with a script that mimics Docker's pattern matching:
-    - Sent to the build: every tracked file under `src/` (including `src/masked_asr_alignment/data/`), `tests/` and `animations/`, plus `pyproject.toml`, `uv.lock`, `.python-version` and `README.md`.
-    - Excluded: `models/`, `data/`, `media/`, `.venv/`, `.claude/` (and every worktree in it), `.git`, `logs/`, `user_files/`, `external_files/`, credential and token files, caches, and weight, audio, video and dataset files anywhere.
-  - **uv settings.** `uv run --frozen` works with `UV_NO_SYNC=1`, `UV_OFFLINE=1` and `UV_FROZEN=1` set (checked with uv 0.7.8).
+**Built and verified on 2026-12-02**, from main at `27b5dfa`, on the dev machine:
+- Docker Desktop 29.8.0, linux/arm64, VM with 14 CPUs and 7.75 GiB of memory.
+- BuildKit build with an empty cache.
+
+| Check | Result |
+|---|---|
+| Build | passed, **131 s** wall time from an empty cache (builder apt 42.5 s and runtime apt 49.4 s, in parallel; first `uv sync` 58 s, with the five source builds `srt`, `glcontext`, `moderngl`, `pycairo` and `manimpango` done within its first 24 s, alongside the downloads) |
+| Image | `masked-asr-alignment:dev`, image ID `sha256:e9b2268ad4a0…`, **2.64 GB** (2,638,077,020 bytes), linux/arm64 |
+| Base images | resolved digests in "Base images" below |
+| CUDA guard (build and `docker run`) | `torch 2.15.0+cpu`, `torchaudio 2.11.1+cpu`; `torch.version.cuda` is `None`; `torch.cuda.is_available()` and `torch.backends.mps.is_available()` are `False`; no `nvidia-*`, `cuda-*` or `triton` among the 96 installed distributions; `align.model.device()` returns `"cpu"` |
+| No LaTeX | `latex`, `pdflatex`, `xelatex`, `lualatex`, `dvisvgm` and `tex` are absent, and there is no `texmf`/`texlive` tree |
+| Test suite | see "Run the test suite" (counts per base commit) |
+| Manim render | `AlignmentPathDigitYear` at `-ql` in 7.8 s, offline, scene and data read-only, no `Tex/` cache written; see "Render the method animations" |
+
+Checked on the host before the build (the Mac items were not re-run on 2026-12-02):
+- **CPU-only torch on Linux.** The lock resolves Linux `torch` to `2.15.0+cpu` and `torchaudio` to `2.11.1+cpu`, from the PyTorch CPU index. The 18 CUDA packages (`cuda-*`, `nvidia-*`) and `triton` are not in the lock. The macOS entries are unchanged, down to the wheel hashes.
+- **The Mac still uses MPS.** After `uv sync --frozen`: torch 2.15.0, `torch.backends.mps.is_available()` is `True`.
+- **`.dockerignore`.** Its rules were checked with a script that mimics Docker's pattern matching, and `tests/test_docker_static.py` (DOCK-01 … DOCK-07) checks them in the suite:
+  - Sent to the build: every tracked file under `src/` (including `src/masked_asr_alignment/data/`), `tests/` and `animations/`, plus `pyproject.toml`, `uv.lock`, `.python-version` and `README.md`.
+  - Excluded: `models/`, `data/`, `media/`, `.venv/`, `.claude/` (and every worktree in it), `.git`, `logs/`, `user_files/`, `external_files/`, credential and token files, caches, and weight, audio, video and dataset files anywhere.
+- **uv settings.** `uv run --frozen` works with `UV_NO_SYNC=1`, `UV_OFFLINE=1` and `UV_FROZEN=1` set, both on the host (uv 0.7.8) and in the container.
 
 ## What is in the image, and what is not
 
@@ -66,46 +75,75 @@ docker build -t masked-asr-alignment:dev .
   - `UV_VERSION` (default `0.7.8`, the uv that wrote `uv.lock`)
   - `APP_UID` and `APP_GID` (default `1000`)
 - **What the build downloads.** This is the only time anything is downloaded, and no model or dataset is among it:
-  - base images: `python:3.13-slim-trixie` (about 45 MB compressed, about 130 MB unpacked) and `ghcr.io/astral-sh/uv:0.7.8` (about 20 MB) `[ASSUMPTION]`;
+  - base images: `python:3.13-slim-trixie` (43.3 MB compressed for linux/arm64, measured) and `ghcr.io/astral-sh/uv:0.7.8` (16.5 MB, measured); BuildKit also fetches the `docker/dockerfile:1.7` frontend (11.2 MB);
   - Debian packages for the two stages: a few hundred MB;
-  - Python wheels from `uv.lock`: **about 0.51 GB compressed for linux/arm64** (about 0.57 GB for linux/amd64), down from 3.52 GB (3.35 GB) with the CUDA build. Of this, `torch 2.15.0+cpu` is 171 MB on arm64 and 210 MB on amd64. Those sizes are from the index's Content-Length headers, because the CPU index gives no size in the lock. The other wheels are summed from `uv.lock`.
+  - Python wheels from `uv.lock`: **about 0.51 GB compressed for linux/arm64** (about 0.57 GB for linux/amd64), down from 3.52 GB (3.35 GB) with the CUDA build. Of this, `torch 2.15.0+cpu` is 171 MB on arm64 and 210 MB on amd64. Those sizes are from the index's Content-Length headers, because the CPU index gives no size in the lock. The other wheels are summed from `uv.lock`. The first `uv sync` installs 95 packages, 5 of them built from source (`srt`, `glcontext`, `moderngl`, `pycairo`, `manimpango`).
   - `hatchling`, to build the project.
-- **Expected image size: about 2–3 GB `[ASSUMPTION]`**, down from 7–9 GB with CUDA.
-  - The venv: about 1.5–2 GB unpacked.
-  - ffmpeg and the cairo/pango libraries: a few hundred MB.
-  - The base image: about 130 MB.
-  - Check it after a build with `docker image ls masked-asr-alignment:dev`.
-- **Docker Desktop resources.** Compiling `pycairo` and the others needs little. Running the model needs at least **8 GB** of VM memory: fp32 weights are about 3 GB, and the pipeline peaked at about 4.4–5.1 GB on MPS. Give the VM as many CPUs as you can.
+- **Image size: 2.64 GB** for linux/arm64 (measured 2026-12-02 at `27b5dfa`), down from an estimated 7–9 GB with CUDA. Check it after a build with `docker image ls masked-asr-alignment:dev`.
+- **Build time: 131 s** from an empty cache on the dev machine. A rebuild after a change to `src/` or `tests/` only reruns the last `uv sync` (about 2 s) and the final check.
+- **Docker Desktop resources.** Compiling `pycairo` and the others needs little. The model-on suite ran in a VM with 7.75 GiB of memory without being killed; fp32 weights are about 3 GB, and the pipeline peaked at about 4.4–5.1 GB on MPS. For full evaluation runs, give the VM **8 GB** or more and as many CPUs as you can.
 - **Never push this image to a registry.**
 
-## Run the test suite (model gate off)
+### Base images
+
+The `FROM` lines name the base images by tag. The verification build on 2026-12-02 resolved them to these digests:
+
+| Image (tag in the `Dockerfile`) | Digest resolved by BuildKit |
+|---|---|
+| `python:3.13-slim-trixie` (`docker.io/library/python`) | `sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7` |
+| `ghcr.io/astral-sh/uv:0.7.8` | `sha256:0178a92d156b6f6dbe60e3b52b33b421021f46d634aa9f81f42b91445bb81cdf` |
+| `docker/dockerfile:1.7` (BuildKit frontend, from `# syntax=`) | `sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e` |
+
+- These are the digests the tags pointed to on that day, as printed by `docker build --progress=plain` (`resolve …@sha256:…`). The `python` digest is a 10.4 kB object, which is the size of a multi-platform index rather than a single-platform manifest.
+- **The `Dockerfile` is not pinned to them.** qa note N8 records tag pinning as information only and recommends no change, so the tags stay. A tag such as `python:3.13-slim-trixie` moves with Debian and Python patch releases, so a later build can differ. Whether to pin is open question 1 below.
+- **To see whether a base image has moved,** build with `--progress=plain` and compare its `resolve …@sha256:…` lines with this table.
+
+## Run the test suite
+
+Counts were measured on 2026-12-02 from main at **`27b5dfa`**. They change whenever tests are added, so always compare them with a run of the same commit on the Mac. `27b5dfa` differs from the qa merge `0c05269` only in `docs/team/pipeline-state.md`, so the Mac counts recorded at `0c05269` hold.
+
+**What the image does not have.** Several tests read files from the repository tree rather than from the package. The image holds only `src/`, `tests/` and four root files, and it has no `git`:
+- `tests/test_docker_static.py` needs `Dockerfile`, `.dockerignore` and `animations/`;
+- `tests/test_report_format.py` needs `docs/reports/`;
+- RUND-09 (`test_eval_run.py::test_run_manifest_git_commit_is_the_code_commit`) runs `git rev-parse HEAD`.
+
+To compare with the Mac, mount those files read-only (run 2 below). RUND-09 fails in the container in every configuration, because the test catches a nonzero exit code from `git` but not a missing `git` binary (`FileNotFoundError: 'git'`). The run driver itself handles a missing `git` and records `git_commit: "unknown"` (see "Run an evaluation").
+
+| Run | Where | Items | Passed | Skipped | Failed | Time |
+|---|---|---|---|---|---|---|
+| Mac, model off, with data and models | host (`0c05269` = `27b5dfa`) | 893 | 874 | 19 (`model`) | 0 | |
+| 1. Image only, no mounts, model off | container | 871 | 747 | 122 | 2 | 4.3 s |
+| 2. Data, models and repo tree mounted read-only, model off | container | 893 | **872** | **20** | **1** | 7.6 s |
+| 3. As 2, with `MASKED_ASR_RUN_MODEL=1` | container | 893 | **891** | **1** | **1** | 127.8 s |
+
+- **Run 2 compared with the Mac:** the same 893 items, and two differ.
+  - RUND-09 fails (no `git`, see above). It passes on the Mac.
+  - CTC-11 (`test_align_ctc.py::test_force_align_accepts_mps_log_probs_and_aligns_on_cpu`) skips with "no MPS device". This is expected: MPS never exists in a Linux container. It passes on the Mac.
+  - The other 19 skips are the `model` items, as on the Mac.
+- **Run 3:** all 19 `model` items pass on the CPU, with the weights mounted read-only and `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1` and `--network none`. The two slowest are the TVSpeech subset run (71.8 s) and the TTS fixtures end-to-end run (31.7 s). The remaining skip is CTC-11 and the failure is RUND-09.
+- **Run 1:** with nothing mounted, the `data`, `synthetic`, `model` and tree-reading tests skip. Two items fail: RUND-09, and `test_report_format.py::test_the_run_reports_are_found_and_name_their_dataset`, which asserts that `docs/reports/` holds the two run reports. Its sibling tests skip on an empty parameter set instead. The item count is 871 rather than 893, because each parametrized report test with no report collapses into a single skipped item.
+- `--network none` proves the suite runs offline. `tests/conftest.py` blocks sockets anyway.
+
+**Run 1, image only:**
 
 ```sh
 docker run --rm --network none masked-asr-alignment:dev uv run --frozen pytest -q
 ```
 
-- `MASKED_ASR_RUN_MODEL` is not set, so the `model` tests skip (0002 cl. 11).
-- Nothing is mounted, so the `data` and `synthetic` tests skip too.
-- `--network none` proves the suite runs offline. `tests/conftest.py` blocks sockets anyway.
-- Expected: `665 passed, 38 skipped` `[ASSUMPTION]`. This is the Mac run under the same conditions. The container has not been run yet.
-
-To include the data tests, mount the data read-only. On the Mac this gives `684 passed, 19 skipped`:
+**Run 2, comparable with the Mac.** `<repo>` is the checkout whose tests are in the image, normally `<main>`:
 
 ```sh
 docker run --rm --network none \
   -v <main>/data:/data:ro \
-  masked-asr-alignment:dev uv run --frozen pytest -q
-```
-
-With the model as well. This loads about 3 GB and runs on the CPU, so it is slow. On the Mac (MPS) this gives `703 passed`:
-
-```sh
-docker run --rm --network none \
-  -e MASKED_ASR_RUN_MODEL=1 \
   -v <main>/models:/models:ro \
-  -v <main>/data:/data:ro \
+  -v <repo>/Dockerfile:/app/Dockerfile:ro \
+  -v <repo>/.dockerignore:/app/.dockerignore:ro \
+  -v <repo>/docs:/app/docs:ro \
+  -v <repo>/animations:/app/animations:ro \
   masked-asr-alignment:dev uv run --frozen pytest -q
 ```
+
+**Run 3, with the model.** Add `-e MASKED_ASR_RUN_MODEL=1` to run 2. This loads about 3 GB and runs on the CPU.
 
 `<main>` is the absolute path of the main checkout. `models/` and `data/` live only there (0000, "Conditions on the downloads").
 
@@ -138,6 +176,7 @@ docker run --rm --network none \
   ```
 
 - **Name container runs with a `-docker-cpu` suffix.** They run on the CPU, so they are new runs, not re-runs of the recorded MPS runs (see "MPS and CPU" below).
+- **The run manifest records `git_commit: "unknown"` in the container.** The image has neither `.git` nor `git`, so the driver cannot read the commit. Put the commit of the checkout the image was built from into the `--out` name, as above, and in the report.
 - **File ownership.** With Docker Desktop on macOS, files written to `/runs` show up owned by your host user. On a Linux host, the container user (uid 1000) must be able to write the host folder. Either add `--user "$(id -u):$(id -g)"`, or build with `--build-arg APP_UID=$(id -u) --build-arg APP_GID=$(id -g)`.
 
 ## Render the method animations
@@ -172,11 +211,19 @@ docker run --rm --network none \
 - **Rendered videos** go to `<main>/media/videos/<file>/480p15/<Scene>.mp4`. `/app` is read-only, so always pass `--media_dir /media`.
 - **`/data:ro` is optional.** The scenes use it only to check that the run's `scores.jsonl` still has the sha256 recorded at extraction (from `/data/runs/<run-id>/`). Without it, they use the records copied into the JSON, and say so in the footer.
 - **The other scenes** render the same way: `animations/span_mask.py SpanMaskWindow`, and `animations/comparison.py CandidateComparison DigitLeakDecoder`. Use `-qh` for 1080p, and `-s` for a still of the last frame.
-- **Fonts differ from the Mac.**
-  - `animations/style.py` picks the first of Sukhumvit Set, Thonburi, Noto Sans Thai or Tahoma that is installed. None of them is in the image, so Thai text falls back through fontconfig to the TLWG fonts (Garuda, Loma, Norasi, and others).
-  - The text still shapes correctly, but the glyphs look different from a Mac render.
+- **Verified on 2026-12-02** (`27b5dfa`), with one scene, `AlignmentPathDigitYear` at `-ql`:
+  - The run used `--network none`, `animations/` mounted read-only at `/app/animations`, `<main>/media/animation_data` mounted read-only at `/anim` with `-e MASKED_ASR_ANIM_DATA=/anim`, and `<main>/data` read-only. The output went to a git-ignored `media/` folder mounted at `/media`.
+  - 13 animations in 7.8 s. The result is `videos/alignment_path/480p15/AlignmentPathDigitYear.mp4`: h264, 854×480, 15 fps, 16.5 s.
+  - **No LaTeX:** the media folder has only `videos/` and `texts/` (Pango SVGs), with no `Tex/` cache, and the image has no LaTeX binaries.
+  - The footer says the run's `scores.jsonl` was verified, and the values shown match qa's record: digit −0.188, cardinal −1.083, W = 30 frames.
+  - Thai text, including tone marks and vowels above and below, shapes correctly.
+- **Fonts differ from the Mac, and text is clipped on the right.**
+  - `animations/style.py` picks the first of Sukhumvit Set, Thonburi, Noto Sans Thai or Tahoma that is installed. None of them is in the image, so `THAI_FONT` is `""`.
+  - With no family, Pango draws the text in a serif face: Latin text in DejaVu Serif, Thai in a TLWG font.
+  - DejaVu Serif is wider than the Mac's font. In the verified render, the right-hand column ("best-path log-prob over W: −5.63") and the caption line run past the 854 px frame. They are cut off at the edge, but the numbers stay readable. The Mac render of the same scene fits.
   - The monospace font resolves to DejaVu Sans Mono, which is in the image.
-  - List the Thai fonts with `docker run --rm masked-asr-alignment:dev fc-list :lang=th family`.
+  - List the fonts with `docker run --rm masked-asr-alignment:dev fc-list : family`. In the image: DejaVu Sans, Serif and Sans Mono, and the TLWG fonts (Garuda, Kinnari, Laksaman, Loma, Norasi, Purisa, Sawasdee, Tlwg Mono/Typewriter/Typist/Typo, Umpush, Waree).
+  - The fix is not decided yet (open question 2): a TLWG or DejaVu sans fallback in `style.py`, or a font package in the image.
 - `pydub` prints `SyntaxWarning: invalid escape sequence` on Python 3.13. It is harmless (`docs/manim-setup.md`).
 
 ## MPS and CPU
@@ -186,7 +233,7 @@ docker run --rm --network none \
   - The CTC forced alignment ran on the CPU already.
 - **No CUDA either.** `device()` picks only MPS or the CPU, and the Linux lock now installs the CPU-only torch. A GPU passed in with `--gpus all` is not used.
 - **Expected slowdown: about 3–10× per clip compared with MPS `[ASSUMPTION]`.**
-  - Not measured.
+  - Not measured: no evaluation run has been made in the container yet. The model-on suite passes on the CPU (run 3 above), but its timings are not per-clip figures.
   - Reference figures on MPS, from the runtime rows of `docs/reports/2026-11-26-fleurs-run.md`: TVSpeech gate run 265 s of driver time (198 aligned clips, mean 1.27 s per clip); FLEURS 340 s (264 aligned clips, mean 1.27 s per clip).
   - At 3–10×, that would be roughly 15–45 min for TVSpeech and 20–60 min for FLEURS on a Docker Desktop VM given all CPU cores.
   - The basis for the estimate: the Whisper-medium encoder runs over one padded 30 s window per clip in fp32, and on CPU cores it takes seconds rather than a fraction of a second. The decoder passes add less.
@@ -224,8 +271,11 @@ docker run --rm --network none \
 
 ## Open questions
 
-1. **Base image pinning.** The base images are pinned by tag, not by digest. Pinning by digest (`@sha256:...`) makes builds repeatable. The digests can be recorded at the verification build.
+1. **Base image pinning (qa N8).** The digests are recorded in "Base images", but the `FROM` lines still use tags, because N8 is information only. Pinning (`python:3.13-slim-trixie@sha256:168d3a5d…`, `uv:0.7.8@sha256:0178a92d…`) makes builds repeatable, but it also freezes out Debian security updates until someone bumps the digest. This is a decision for research-lead.
+2. **Fonts in rendered scenes.** In the container, Latin text falls back to DejaVu Serif and overflows the right edge (see "Render the method animations"). Either manim-animator adds a sans fallback that the image has (for example `Loma`, `Waree` or `DejaVu Sans`) to `style.py`, or the image adds a font package (for example `fonts-noto-core` for Noto Sans Thai, which `style.py` already asks for, at the cost of more image size). Not decided.
+3. **RUND-09 and the report-format test in the container.** Both fail because the image lacks `git` and `docs/`, not because of the code. The tests could skip on `FileNotFoundError` and on a missing `docs/reports/`, as their siblings do. These belong to qa-reviewer; the image is not changed for them.
 
 Closed:
-- CPU-only torch on Linux: done (`[tool.uv.sources]`, re-locked).
-- LaTeX: not needed (qa N5, see "What is in the image").
+- CPU-only torch on Linux: done (`[tool.uv.sources]`, re-locked), and verified in the built image (2026-12-02).
+- LaTeX: not needed (qa N5, see "What is in the image"), and verified by a render in the container (2026-12-02).
+- Test counts (qa N12): updated with their base commit (2026-12-02).
