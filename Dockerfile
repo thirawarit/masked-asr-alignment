@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 #
 # masked-asr-alignment: uv-based image with the Manim system libraries.
 # Owner: devops-builder. How to build and run: docs/build/docker.md.
@@ -12,18 +12,20 @@
 # - Runs as a non-root user.
 # - torch is the CPU-only build on Linux (pyproject [tool.uv.sources]), so no
 #   CUDA libraries are installed. No LaTeX: no scene uses MathTex/Tex.
+# - Base images and the BuildKit frontend are pinned by digest (tag kept for
+#   reading): a rebuild anywhere gives the image verified on 2026-12-02. The
+#   digest wins over the tag, so to change a version or take security fixes,
+#   bump tag and digest together and record them (docs/build/docker.md,
+#   "Updating the base images"). No build-arg can override them.
 
-ARG PYTHON_VERSION=3.13
-ARG DEBIAN_RELEASE=trixie
 # Same uv as the one that wrote uv.lock (uv 0.7.8), so --frozen reads it as written.
-ARG UV_VERSION=0.7.8
-
-FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
+FROM ghcr.io/astral-sh/uv:0.7.8@sha256:0178a92d156b6f6dbe60e3b52b33b421021f46d634aa9f81f42b91445bb81cdf AS uv
 
 # --------------------------------------------------------------------------- #
 # Builder: compile the sdist-only packages and install the locked environment
 # --------------------------------------------------------------------------- #
-FROM python:${PYTHON_VERSION}-slim-${DEBIAN_RELEASE} AS builder
+# Python 3.13 as in .python-version (DOCK-05), Debian trixie.
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS builder
 
 COPY --from=uv /uv /uvx /usr/local/bin/
 
@@ -62,7 +64,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # --------------------------------------------------------------------------- #
 # Runtime: shared libraries, ffmpeg, Thai fonts, the venv and the source
 # --------------------------------------------------------------------------- #
-FROM python:${PYTHON_VERSION}-slim-${DEBIAN_RELEASE} AS runtime
+# Same base as the builder (same digest), so the venv's Python matches.
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime
 
 # cairo/pango runtime libraries for pycairo and manimpango, ffmpeg for video,
 # fontconfig plus a Thai font so Pango can shape Thai Text (tone marks, vowels).

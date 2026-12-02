@@ -14,11 +14,12 @@
 |---|---|
 | Build | passed, **131 s** wall time from an empty cache (builder apt 42.5 s and runtime apt 49.4 s, in parallel; first `uv sync` 58 s, with the five source builds `srt`, `glcontext`, `moderngl`, `pycairo` and `manimpango` done within its first 24 s, alongside the downloads) |
 | Image | `masked-asr-alignment:dev`, image ID `sha256:e9b2268ad4a0…`, **2.64 GB** (2,638,077,020 bytes), linux/arm64 |
-| Base images | resolved digests in "Base images" below |
+| Base images | resolved digests in "Base images" below, and the `Dockerfile` is pinned to them |
+| Rebuild after pinning | same image ID `sha256:e9b2268ad4a0…`, every step `CACHED`, no layer downloaded, 5.7 s; CUDA guard passed again |
 | CUDA guard (build and `docker run`) | `torch 2.15.0+cpu`, `torchaudio 2.11.1+cpu`; `torch.version.cuda` is `None`; `torch.cuda.is_available()` and `torch.backends.mps.is_available()` are `False`; no `nvidia-*`, `cuda-*` or `triton` among the 96 installed distributions; `align.model.device()` returns `"cpu"` |
 | No LaTeX | `latex`, `pdflatex`, `xelatex`, `lualatex`, `dvisvgm` and `tex` are absent, and there is no `texmf`/`texlive` tree |
 | Test suite | see "Run the test suite" (counts per base commit) |
-| Manim render | `AlignmentPathDigitYear` at `-ql` in 7.8 s, offline, scene and data read-only, no `Tex/` cache written; see "Render the method animations" |
+| Manim render | `AlignmentPathDigitYear` at `-ql` in 7.8 s, offline, scene and data read-only, no `Tex/` cache written. Text is clipped on the right, so container renders are not report figures yet; see "Render the method animations" |
 
 Checked on the host before the build (the Mac items were not re-run on 2026-12-02):
 - **CPU-only torch on Linux.** The lock resolves Linux `torch` to `2.15.0+cpu` and `torchaudio` to `2.11.1+cpu`, from the PyTorch CPU index. The 18 CUDA packages (`cuda-*`, `nvidia-*`) and `triton` are not in the lock. The macOS entries are unchanged, down to the wheel hashes.
@@ -69,18 +70,20 @@ docker build -t masked-asr-alignment:dev .
 
 - BuildKit is required (`RUN --mount=type=cache`). It is the default in current Docker Desktop.
 - Docker builds for the host's architecture: linux/arm64 on Apple Silicon. Do not force `--platform linux/amd64` on a Mac. Under emulation the build and the model run very slowly.
-- **Build arguments:**
-  - `PYTHON_VERSION` (default `3.13`)
-  - `DEBIAN_RELEASE` (default `trixie`)
-  - `UV_VERSION` (default `0.7.8`, the uv that wrote `uv.lock`)
-  - `APP_UID` and `APP_GID` (default `1000`)
+- **Build arguments:** only `APP_UID` and `APP_GID` (default `1000`).
+  - The Python, Debian and uv versions are no longer build arguments. They are fixed by the pinned `FROM` lines (see "Base images"). A pinned digest wins over its tag, so a version build argument could have changed the tag but not the image.
+  - To change a version, follow "Updating the base images".
 - **What the build downloads.** This is the only time anything is downloaded, and no model or dataset is among it:
   - base images: `python:3.13-slim-trixie` (43.3 MB compressed for linux/arm64, measured) and `ghcr.io/astral-sh/uv:0.7.8` (16.5 MB, measured); BuildKit also fetches the `docker/dockerfile:1.7` frontend (11.2 MB);
   - Debian packages for the two stages: a few hundred MB;
   - Python wheels from `uv.lock`: **about 0.51 GB compressed for linux/arm64** (about 0.57 GB for linux/amd64), down from 3.52 GB (3.35 GB) with the CUDA build. Of this, `torch 2.15.0+cpu` is 171 MB on arm64 and 210 MB on amd64. Those sizes are from the index's Content-Length headers, because the CPU index gives no size in the lock. The other wheels are summed from `uv.lock`. The first `uv sync` installs 95 packages, 5 of them built from source (`srt`, `glcontext`, `moderngl`, `pycairo`, `manimpango`).
   - `hatchling`, to build the project.
 - **Image size: 2.64 GB** for linux/arm64 (measured 2026-12-02 at `27b5dfa`), down from an estimated 7–9 GB with CUDA. Check it after a build with `docker image ls masked-asr-alignment:dev`.
-- **Build time: 131 s** from an empty cache on the dev machine. A rebuild after a change to `src/` or `tests/` only reruns the last `uv sync` (about 2 s) and the final check.
+- **Build time: 131 s** from an empty cache on the dev machine (measured). A rebuild with nothing changed took **5.7 s**, with every step `CACHED` (measured, 2026-12-02).
+- **A rebuild after a change to `src/` or `tests/` was not measured.**
+  - It reruns the builder's `COPY src`/`COPY tests` and the last `uv sync`, and the runtime stage's `COPY --from=builder /opt/venv` and `/app`, the final check and the export.
+  - The venv is most of the 2.64 GB, so the venv copy and the export dominate.
+  - From the per-step times of the first build (`uv sync` 1.8 s, venv copy 4.8 s, final check 1.9 s, export 4.0 s), expect roughly 15 s on the dev machine `[ASSUMPTION]`.
 - **Docker Desktop resources.** Compiling `pycairo` and the others needs little. The model-on suite ran in a VM with 7.75 GiB of memory without being killed; fp32 weights are about 3 GB, and the pipeline peaked at about 4.4–5.1 GB on MPS. For full evaluation runs, give the VM **8 GB** or more and as many CPUs as you can.
 - **Never push this image to a registry.**
 
@@ -95,8 +98,32 @@ The `FROM` lines name the base images by tag. The verification build on 2026-12-
 | `docker/dockerfile:1.7` (BuildKit frontend, from `# syntax=`) | `sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e` |
 
 - These are the digests the tags pointed to on that day, as printed by `docker build --progress=plain` (`resolve …@sha256:…`). The `python` digest is a 10.4 kB object, which is the size of a multi-platform index rather than a single-platform manifest.
-- **The `Dockerfile` is not pinned to them.** qa note N8 records tag pinning as information only and recommends no change, so the tags stay. A tag such as `python:3.13-slim-trixie` moves with Debian and Python patch releases, so a later build can differ. Whether to pin is open question 1 below.
-- **To see whether a base image has moved,** build with `--progress=plain` and compare its `resolve …@sha256:…` lines with this table.
+- **The `Dockerfile` is pinned to these digests** (user's decision, 2026-12-02: "Pin to digests (Recommended)"; closes qa N8). It uses the form `image:tag@sha256:…`, which keeps the tag for reading. Docker uses only the digest, so the tag is a label.
+  - Both `FROM python:…` lines (builder and runtime) use the same digest.
+  - The `# syntax=docker/dockerfile:1.7@sha256:…` frontend is pinned too. BuildKit downloads that frontend at build time, and it parses the `Dockerfile` and implements `RUN --mount`. The `1.7` tag moves with 1.7.x patch releases, so without a digest a build on another machine could use a different parser. Pinning it means the whole build definition is fixed.
+- **What pinning means:**
+  - A build on any machine (for example a Linux server) uses exactly the base images verified here.
+  - Debian security fixes and Python patch releases do **not** arrive by themselves. They arrive only when someone bumps the digests on purpose ("Updating the base images").
+- **Checked on 2026-12-02:** after pinning, a rebuild with `--pull=false` from the local cache gave the **same image ID**, `sha256:e9b2268ad4a0…`, and the same 2.64 GB.
+  - Every step was `CACHED`, and no layer was downloaded.
+  - BuildKit still looked up the pinned manifests (about 1–2 s per image). This is metadata only, for the same digests.
+  - The CUDA guard passed again in `docker run`.
+
+### Updating the base images
+
+Pinned digests never change by themselves. Bump them on purpose, for example for Debian security fixes, a Python patch release, or a new uv. Bump all three references together, as one change:
+
+1. **Find the new digests.** For each image, run `docker buildx imagetools inspect <image>:<tag>` and copy the `Digest:` of the multi-platform index, not a per-platform manifest. The three images are `python:3.13-slim-trixie`, `ghcr.io/astral-sh/uv:<version>` and `docker/dockerfile:1.7`. For uv, keep the version that wrote `uv.lock`, unless the lock is regenerated with the new uv in the same change.
+2. **Edit the `Dockerfile`.** Replace the digests after `@sha256:` in the `# syntax=` line, in the uv `FROM` line and in **both** `python` `FROM` lines. Change a tag only if the version changes. A Python minor version must match `.python-version` (DOCK-05).
+3. **Build with an empty cache**, so every step reruns on the new base: `docker build --no-cache --progress=plain -t masked-asr-alignment:dev .`. Check that the `resolve …@sha256:…` lines show the new digests and that the final check (imports, CUDA guard, ffmpeg, Thai font) passes.
+4. **Verify** as in "Status": the CUDA guard in `docker run`, suite runs 2 and 3 compared with the Mac at the same commit, and one `-ql` render.
+5. **Record it.** Update the "Base images" table (digests, date, reason) and the "Status" table (image ID, size, counts), and list the old digests in "Digest history" below. Commit the `Dockerfile` and this page together, with the reason in the commit message.
+
+#### Digest history
+
+| Date | `python:3.13-slim-trixie` | `uv:0.7.8` | `dockerfile:1.7` | Reason |
+|---|---|---|---|---|
+| 2026-12-02 | `168d3a5d10f2…` | `0178a92d156b…` | `a57df69d0ea8…` | first pin, at the verification build (0005 §7) |
 
 ## Run the test suite
 
@@ -220,10 +247,14 @@ docker run --rm --network none \
 - **Fonts differ from the Mac, and text is clipped on the right.**
   - `animations/style.py` picks the first of Sukhumvit Set, Thonburi, Noto Sans Thai or Tahoma that is installed. None of them is in the image, so `THAI_FONT` is `""`.
   - With no family, Pango draws the text in a serif face: Latin text in DejaVu Serif, Thai in a TLWG font.
-  - DejaVu Serif is wider than the Mac's font. In the verified render, the right-hand column ("best-path log-prob over W: −5.63") and the caption line run past the 854 px frame. They are cut off at the edge, but the numbers stay readable. The Mac render of the same scene fits.
+  - DejaVu Serif is wider than the Mac's font, so the right-hand column and the caption line run past the 854 px frame. The Mac render of the same scene fits. In the last frame of the verified render:
+    - the digit row's "best-path log-prob over W: −5.63" reaches the edge;
+    - the cardinal row's value **loses its last digit**: it shows "−32.4" where the Mac frame shows "−32.49";
+    - the caption loses its end: "…the cardinal path must fit 11 span characters into them, the digit path 8." is cut after "the d".
+  - **Do not use container renders as report figures** until manim-animator's font fallback (`manim-animator/container-font`) is merged. Until then, render report figures on the Mac.
   - The monospace font resolves to DejaVu Sans Mono, which is in the image.
   - List the fonts with `docker run --rm masked-asr-alignment:dev fc-list : family`. In the image: DejaVu Sans, Serif and Sans Mono, and the TLWG fonts (Garuda, Kinnari, Laksaman, Loma, Norasi, Purisa, Sawasdee, Tlwg Mono/Typewriter/Typist/Typo, Umpush, Waree).
-  - The fix is not decided yet (open question 2): a TLWG or DejaVu sans fallback in `style.py`, or a font package in the image.
+  - **Fix (user's decision, 2026-12-02: "Font fallback in style.py (Recommended)"):** manim-animator adds a sans fallback that the image has to `animations/style.py`, on `manim-animator/container-font`. The image does not change.
 - `pydub` prints `SyntaxWarning: invalid escape sequence` on Python 3.13. It is harmless (`docs/manim-setup.md`).
 
 ## MPS and CPU
@@ -231,7 +262,7 @@ docker run --rm --network none \
 - **MPS is not available inside a Linux container.**
   - Docker on Apple Silicon runs a Linux VM, and Metal is not passed through. `torch.backends.mps.is_available()` is `False`, so `align/model.py::device()` returns `"cpu"`, and the whole model runs on the CPU in fp32.
   - The CTC forced alignment ran on the CPU already.
-- **No CUDA either.** `device()` picks only MPS or the CPU, and the Linux lock now installs the CPU-only torch. A GPU passed in with `--gpus all` is not used.
+- **No CUDA either.** `device()` picks only MPS or the CPU, and the Linux lock now installs the CPU-only torch. A GPU passed in with `--gpus all` is not used. GPU support is a future direction only; see "Future: GPU (H100, Linux server)".
 - **Expected slowdown: about 3–10× per clip compared with MPS `[ASSUMPTION]`.**
   - Not measured: no evaluation run has been made in the container yet. The model-on suite passes on the CPU (run 3 above), but its timings are not per-clip figures.
   - Reference figures on MPS, from the runtime rows of `docs/reports/2026-11-26-fleurs-run.md`: TVSpeech gate run 265 s of driver time (198 aligned clips, mean 1.27 s per clip); FLEURS 340 s (264 aligned clips, mean 1.27 s per clip).
@@ -242,6 +273,23 @@ docker run --rm --network none \
   - CPU and MPS fp32 kernels round differently, and the Linux CPU torch build is a different binary from the macOS one. Scores can differ in the last digits, and a span whose margin is very close to ε or ε_dec could change sides.
   - A container run is a separate run. It is not evidence that a recorded MPS run reproduces.
   - Report it with its own run id. Use the TVSpeech prior check (0004) before reading any FLEURS figure from it.
+
+## Future: GPU (H100, Linux server)
+
+**A future direction only. Not supported now, and nothing in the image or the code changes for it.** User's decision, 2026-12-02: "Note it for later (Recommended)". The image may later run on a Linux server with an H100.
+
+- **Today the image is CPU-only on purpose** (0005 §7, "Verification build, CPU-only torch on Linux"):
+  - the Linux lock installs `torch 2.15.0+cpu`;
+  - the build fails if `torch.version.cuda` is not `None` (the CUDA guard);
+  - `align/model.py::device()` picks only MPS or the CPU;
+  - so on an H100 server the current image runs, but on the CPU, and `--gpus all` has no effect.
+- **What GPU support would need**, each item a separate decision:
+  - **A CUDA torch build.** For example, Linux torch from a PyTorch CUDA index instead of the CPU index. That changes `[tool.uv.sources]` in `pyproject.toml` and `uv.lock`, and brings back the `nvidia-*`, `cuda-*` and `triton` packages.
+  - **A separate lock or build target,** so the CPU image and the macOS lock stay as they are. Examples: a second `uv.lock` for a GPU target, or a uv dependency group or index chosen per target, with its own Dockerfile target or file. The CUDA guard would apply to the CPU target only.
+  - **CUDA device selection in `align/`.** `device()` would need a `cuda` branch, and the fp32/precision choices and the bit-identical checks would need review on CUDA (see "Results may differ slightly" above).
+  - **A larger image:** about **7–9 GB** `[ASSUMPTION]`, against 2.64 GB for the CPU image, because of the CUDA wheels (with the CUDA build, the locked wheels came to about 3.35 GB compressed for linux/amd64).
+  - **On the server: the NVIDIA driver and the NVIDIA Container Toolkit,** so that `docker run --gpus all` exposes the GPU. The server is likely linux/amd64, so the image would be built there or for `--platform linux/amd64`, not on the Mac.
+- **Runs on a GPU are new runs,** like CPU container runs. They are not re-runs of the recorded MPS runs, and they need their own run id and the TVSpeech prior check (0004).
 
 ## Keeping secrets and data out
 
@@ -271,11 +319,13 @@ docker run --rm --network none \
 
 ## Open questions
 
-1. **Base image pinning (qa N8).** The digests are recorded in "Base images", but the `FROM` lines still use tags, because N8 is information only. Pinning (`python:3.13-slim-trixie@sha256:168d3a5d…`, `uv:0.7.8@sha256:0178a92d…`) makes builds repeatable, but it also freezes out Debian security updates until someone bumps the digest. This is a decision for research-lead.
-2. **Fonts in rendered scenes.** In the container, Latin text falls back to DejaVu Serif and overflows the right edge (see "Render the method animations"). Either manim-animator adds a sans fallback that the image has (for example `Loma`, `Waree` or `DejaVu Sans`) to `style.py`, or the image adds a font package (for example `fonts-noto-core` for Noto Sans Thai, which `style.py` already asks for, at the cost of more image size). Not decided.
-3. **RUND-09 and the report-format test in the container.** Both fail because the image lacks `git` and `docs/`, not because of the code. The tests could skip on `FileNotFoundError` and on a missing `docs/reports/`, as their siblings do. These belong to qa-reviewer; the image is not changed for them.
+1. **The two test failures that happen only in the container.** RUND-09 and `test_the_run_reports_are_found_and_name_their_dataset` fail in the container because the image lacks `git` and `docs/`, not because of the code (see "Run the test suite"). Test changes belong to qa-reviewer, and a proposal is with the user. The image is not changed for them.
 
 Closed:
+- Base image pinning (qa N8): pinned to digests, including the `# syntax=` frontend (user's decision, 2026-12-02: "Pin to digests (Recommended)"). See "Base images" and "Updating the base images".
+- Fonts in rendered scenes (qa N13): a fallback in `style.py` by manim-animator (user's decision, 2026-12-02: "Font fallback in style.py (Recommended)"). Until it is merged, container renders are not report figures.
+- GPU: recorded as a future direction only (user's decision, 2026-12-02: "Note it for later (Recommended)"). See "Future: GPU (H100, Linux server)".
+- A CPU evaluation run in the container: not now (user's decision, 2026-12-02: "Not now (Recommended)"). The CPU slowdown stays `[ASSUMPTION]`.
 - CPU-only torch on Linux: done (`[tool.uv.sources]`, re-locked), and verified in the built image (2026-12-02).
 - LaTeX: not needed (qa N5, see "What is in the image"), and verified by a render in the container (2026-12-02).
 - Test counts (qa N12): updated with their base commit (2026-12-02).
