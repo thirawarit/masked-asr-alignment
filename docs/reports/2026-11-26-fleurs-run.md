@@ -67,8 +67,9 @@ v4 also reads one file that is not a run: the user's filled listening list, the 
 ### Listening list (the source of §10; not a run, read only)
 - File: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/docs/reports/2026-11-26-listening-list.md`, the main checkout's working copy, as filled in by the user. The user reported it on 2026-12-02: "I just updated @docs/reports/2026-11-26-listening-list.md with my answers."
 - The user's edits were **not committed** when v4 was written. The version committed on main (at 27b5dfa) still has every Heard field blank. v4 quotes the working copy, which was only read, not edited.
-- **Content anchor: git blob id `8bbfb45abe6c3e5158d3566d2e9a94c130a28465`** (`git hash-object` on the working copy; size 52,188 bytes; last modified 2026-12-02 14:26:48, local time). The user's notes are committed on main at merge time, before this branch is merged (the user agreed: "Sure."). The committed file then has this blob id, and §10 quotes exactly that content.
-- Compared with the version committed at 27b5dfa, only the 19 **Heard:** lines and 6 **Notes:** lines differ (25 lines; `git diff --no-index`).
+- **Content anchor: git blob id `e47799105ec1b6234fa612821cd5139a12280402`** (`git hash-object` on the working copy after the user saved the Status-line edit on 2026-12-02; size 52,198 bytes). The merge helper commits this file on main, unchanged, before this branch is merged (the user agreed: "Sure."). The committed file then has this blob id.
+- The earlier version, blob `8bbfb45abe6c3e5158d3566d2e9a94c130a28465` (52,188 bytes), is the one §10 was first written from. It differs from the anchor only in line 3, the Status line, which the user changed to "filled in by the user, 2026-12-02". Restoring that one line in the anchor's content gives blob 8bbfb45 exactly (checked). Every Heard and Notes line §10 quotes is the same in both versions.
+- Compared with the version committed at 27b5dfa, the anchor differs in the Status line, the 19 **Heard:** lines and the 6 **Notes:** lines (26 lines; `git diff --no-index`).
 - Its sha256 is deliberately **not printed here**: the lead chose the blob id as the anchor (2026-12-02). The report-format check RPT-16 accepts a printed sha256 only for files under the data root's `runs/`, `results/` or `interim/manifests/`, and it stays unchanged.
 
 ## Dropped clips
