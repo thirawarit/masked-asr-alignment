@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from manim import (  # noqa: E402
     DOWN,
     LEFT,
+    ORIGIN,
     RIGHT,
     UP,
     Arrow,
@@ -53,6 +54,9 @@ from style import (  # noqa: E402
     GOOD_C,
     READING_COLOR,
     WINDOW_C,
+    fit_frame,
+    fit_right,
+    fit_width,
     fmt,
     footer,
     num,
@@ -100,9 +104,17 @@ def _axis(x_range, length: float, decimals: int, size: float) -> NumberLine:
 
 
 def _tie_band(axis: NumberLine, eps: float, height: float = 0.5) -> Rectangle:
+    """The band |x| < eps on `axis`: height/2 above the axis line, and below it only down to just above the
+    tick labels. It sits behind the axis, so the 0 tick and its label stay visible (qa N11)."""
     x0, x1 = axis.n2p(-eps)[0], axis.n2p(eps)[0]
-    return Rectangle(width=max(x1 - x0, 0.02), height=height, stroke_width=0, fill_color=WINDOW_C,
-                     fill_opacity=0.55).move_to([(x0 + x1) / 2, axis.get_center()[1], 0])
+    y = axis.n2p(0)[1]
+    top, bottom = y + height / 2, y - height / 2
+    if len(axis.numbers):
+        bottom = max(bottom, max(lab.get_top()[1] for lab in axis.numbers) + 0.05)
+    band = Rectangle(width=max(x1 - x0, 0.02), height=top - bottom, stroke_width=0, fill_color=WINDOW_C,
+                     fill_opacity=0.55).move_to([(x0 + x1) / 2, (top + bottom) / 2, 0])
+    band.set_z_index(-1)
+    return band
 
 
 class CandidateComparison(Scene):
@@ -120,8 +132,8 @@ class CandidateComparison(Scene):
                             for c in clips) * 5) / 5 - 0.2
         dmax = math.ceil(max(abs(c.delta) for c in clips) * 5) / 5 + 0.2
         score_ax = _axis([lo, 0, 0.2], AXIS_LEN, 1, 18).move_to([0, 0.95, 0])
-        score_lab = txt("span score = mean best-path log-prob per frame over W (nats; higher is better)", size=15,
-                        color=CONTEXT_C).next_to(score_ax, DOWN, buff=0.38)
+        score_lab = fit_width(txt("span score = mean best-path log-prob per frame over W (nats; higher is better)",
+                                  size=15, color=CONTEXT_C), AXIS_LEN, ORIGIN).next_to(score_ax, DOWN, buff=0.38)
         delta_ax = _axis([-dmax, dmax, 0.2], AXIS_LEN, 1, 18).move_to([0, -1.25, 0])
         delta_lab = txt("Δ = score(cardinal) − score(digit)", size=15, color=CONTEXT_C).next_to(delta_ax, DOWN,
                                                                                                  buff=0.38)
@@ -145,6 +157,7 @@ class CandidateComparison(Scene):
                 txt(f"deciding scorer: {d.result.scorer} (max digit posterior in W {d.digit_leak_p:.3f} ≤ "
                     f"{d.leak_threshold}) · W = {d.window[1] - d.window[0]} frames", size=15, color=CONTEXT_C),
             ).arrange(DOWN, aligned_edge=LEFT, buff=0.08).next_to(title, DOWN, buff=0.25, aligned_edge=LEFT)
+            fit_right(new_header)
             if header is None:
                 self.play(FadeIn(new_header), run_time=0.6)
             else:
@@ -183,6 +196,7 @@ class CandidateComparison(Scene):
                 txt(f"|Δ| = {abs(d.delta):.3f} {rel} ε = {d.eps}  →  {outcome}", size=22, color=win_color),
                 _verdict(d),
             ).arrange(DOWN, aligned_edge=LEFT, buff=0.1).move_to([0, -2.6, 0])
+            fit_frame(result)
             self.play(FadeIn(dlab), Write(result[0]), run_time=1.0)
             self.play(FadeIn(result[1]), run_time=0.6)
             shown.add(pointer, dlab, result)
@@ -224,6 +238,8 @@ class DigitLeakDecoder(Scene):
         thr_lab = txt(f"leak threshold {d.leak_threshold}", size=13, color=WINDOW_C).next_to(thr, UP, buff=0.05).align_to(thr, RIGHT)
         y_lab = txt("max P(digit symbol) per frame in W", size=14, color=CONTEXT_C)
         y_lab.next_to(axis, DOWN, buff=0.12).align_to(axis, LEFT)
+        x_col = 1.4  # the right-hand column starts here; the left one keeps clear of it
+        left_right = x_col - 0.5  # also clear of the ΔDEC axis's first tick label, which sits left of x_col
         greedy = VGroup()
         for t in range(w0, w1):
             s = d.greedy_symbols[t - d0]
@@ -232,6 +248,8 @@ class DigitLeakDecoder(Scene):
                            .move_to([x_left + (t - w0 + 0.5) * fw, y_base + h + 0.25, 0]))
         greedy_lab = txt("the head's own greedy output in W:", size=14, color=CONTEXT_C)
         greedy_lab.next_to(greedy, UP, buff=0.12).align_to(axis, LEFT)
+        fit_right(y_lab, left_right)
+        fit_right(greedy_lab, left_right)
         self.play(Create(axis), FadeIn(y_lab), run_time=0.6)
         self.play(FadeIn(bars, lag_ratio=0.02), Create(thr), FadeIn(thr_lab), run_time=1.4)
         self.play(FadeIn(greedy_lab), FadeIn(greedy, lag_ratio=0.3), run_time=1.2)
@@ -240,17 +258,18 @@ class DigitLeakDecoder(Scene):
             txt("→ digit_leak: neither spelled-out reading can use this mass,", size=16),
             txt("so the CTC score is not trusted; the decoder decides (0002 change 1)", size=16),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.08).next_to(y_lab, DOWN, buff=0.25).align_to(axis, LEFT)
+        fit_right(leak_txt, left_right)
         self.play(Write(leak_txt), run_time=1.4)
         self.wait(0.8)
 
         # 2. CTC (not used for this span) vs the decoder (deciding).
-        x_col = 1.4
         ctc = VGroup(
             txt("CTC span score (not deciding here)", size=16, color=CONTEXT_C),
             txt(f"digit {num(d.digit.recorded['span_score'])} · cardinal {num(d.cardinal.recorded['span_score'])}",
                 size=15, color=CONTEXT_C),
             txt(f"Δ = {fmt(d.delta)} → would pick {d.ctc_winner}", size=16, color=CONTEXT_C),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([x_col, 1.85, 0], aligned_edge=LEFT)
+        fit_right(ctc)
         bpe = bool(d.result.bpe_cross)
         measure = "sentence CE (a token crosses the span edge)" if bpe else "summed span cross-entropy"
         key = "dec_sentence_ce" if bpe else "dec_span_ce"
@@ -261,6 +280,7 @@ class DigitLeakDecoder(Scene):
             txt(f"CE(digit) = {ce_d:.2f}", size=17, color=READING_COLOR["digit"]),
             txt(f"CE(cardinal) = {ce_c:.2f}", size=17, color=READING_COLOR["cardinal"]),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([x_col, 0.35, 0], aligned_edge=LEFT)
+        fit_right(dec)
         self.play(FadeIn(ctc, shift=LEFT * 0.2), run_time=0.8)
         cross = Line(ctc[2].get_left(), ctc[2].get_right(), color=CONTEXT_C, stroke_width=2)
         self.play(Create(cross), run_time=0.4)
@@ -269,7 +289,8 @@ class DigitLeakDecoder(Scene):
         # ΔDEC on its own axis with the decoder's tie band.
         dmax = max(5.0, math.ceil(abs(d.decoder_delta) / 5) * 5 + 5)
         ax = _axis([-dmax, dmax, 5], 5.2, 0, 16).move_to([x_col + 2.6, -1.3, 0])
-        ax_lab = txt("ΔDEC = CE(digit) − CE(cardinal)", size=14, color=CONTEXT_C).next_to(ax, DOWN, buff=0.35)
+        ax_lab = fit_width(txt("ΔDEC = CE(digit) − CE(cardinal)", size=14, color=CONTEXT_C), ax.width,
+                           ORIGIN).next_to(ax, DOWN, buff=0.35)
         band = _tie_band(ax, d.eps_dec, height=0.4)
         band_lab = txt(f"ε_dec = {d.eps_dec}", size=13, color=WINDOW_C).next_to(band, UP, buff=0.28)
         self.play(Create(ax), FadeIn(ax_lab), FadeIn(band), FadeIn(band_lab), run_time=0.8)
@@ -286,6 +307,7 @@ class DigitLeakDecoder(Scene):
                 color=READING_COLOR.get(d.decoder_winner, WINDOW_C)),
             _verdict(d),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.08).move_to([x_col, -2.55, 0], aligned_edge=LEFT)
+        fit_right(res)
         self.play(Write(res[0]), run_time=1.0)
         self.play(FadeIn(res[1]), run_time=0.6)
         self.wait(2.5)

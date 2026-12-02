@@ -38,7 +38,20 @@ from manim import (  # noqa: E402
 )
 
 from scene_data import load_clip  # noqa: E402
-from style import BLANK_C, CONTEXT_C, READING_COLOR, WINDOW_C, footer, num, title_block, txt  # noqa: E402
+from style import (  # noqa: E402
+    BLANK_C,
+    CONTEXT_C,
+    FRAME_MARGIN,
+    READING_COLOR,
+    WINDOW_C,
+    config,
+    fit_width,
+    footer,
+    frame_right,
+    num,
+    title_block,
+    txt,
+)
 from trellis import Trellis  # noqa: E402
 
 GRID_LEFT = -5.2  # left edge of the trellis area (labels sit to its left)
@@ -73,7 +86,8 @@ def _stats(d, cand) -> VGroup:
         txt(f"best-path log-prob over W: {num(r['sum_logprob'], 2)}", size=15),
         txt(f"mean per frame: {num(r['span_score'], 3)}", size=15, color=color),
     ]
-    return VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.08)
+    # The column runs from STATS_X to the frame edge, whatever the font's widths.
+    return fit_width(VGroup(*rows).arrange(DOWN, aligned_edge=LEFT, buff=0.08), frame_right() - STATS_X)
 
 
 class _AlignmentPathBase(Scene):
@@ -125,6 +139,7 @@ class _AlignmentPathBase(Scene):
                           run_time=0.8)
             name = txt(f"{c.reading}: …{c.left[-self.CONTEXT:]} | {c.span_text} | {c.right[:self.CONTEXT]}…",
                        size=15, color=READING_COLOR[c.reading])
+            fit_width(name, p.image.width)
             name.next_to(p.image, UP, buff=0.04, aligned_edge=LEFT)
             self.play(FadeIn(p), FadeIn(name), run_time=1.0)
             self.play(Create(p.path_line), LaggedStart(*[FadeIn(x, scale=0.5) for x in p.path_dots], lag_ratio=1.0),
@@ -157,6 +172,7 @@ class _AlignmentPathBase(Scene):
             f"the digit path {d.digit.recorded['n_chars']}.",
             size=16,
         )
+        fit_width(note, config.frame_width - 2 * FRAME_MARGIN)
         note.next_to(foot, UP, buff=0.1, aligned_edge=LEFT)
         self.play(Write(note), run_time=1.2)
         self.wait(2.0)

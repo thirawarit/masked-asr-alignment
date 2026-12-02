@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import unicodedata
 
 import manimpango
@@ -11,6 +12,7 @@ from manim import (
     GREY_B,
     GREY_D,
     LEFT,
+    ORIGIN,
     RIGHT,
     UP,
     WHITE,
@@ -33,15 +35,67 @@ GOOD_C = ManimColor("#7BD389")
 BAD_C = ManimColor("#F25F5C")
 
 _FONTS = set(manimpango.list_fonts())
-# Thai needs a font with Thai glyphs; Pango falls back by itself if this one is missing (e.g. in Docker).
-THAI_FONT = next((f for f in ("Sukhumvit Set", "Thonburi", "Noto Sans Thai", "Tahoma") if f in _FONTS), "")
-MONO_FONT = next((f for f in ("Menlo", "DejaVu Sans Mono", "Courier New") if f in _FONTS), "")
+FONT_ENV = "MASKED_ASR_ANIM_FONT"  # optional override, e.g. to check the layout with another font on the host
+
+# The first installed family is used. Every family here covers Thai and Latin and is a sans face.
+# - The macOS fonts come first, so the Mac renders do not change.
+# - Then the fonts the Docker image has (fonts-thai-tlwg, fonts-dejavu): Waree is a sans face with Thai, Latin,
+#   the minus sign − and ≤ ≥; Loma has no −. For the few symbols Waree lacks (Δ ε → ←), fontconfig falls back to
+#   DejaVu Sans. DejaVu Sans itself has no Thai, so it is last.
+# With none installed, Pango picks its own default, which is a serif face in the image (DejaVu Serif): that is what
+# the chain avoids. The layout does not rely on one font's widths: see `fit_width` and its callers.
+THAI_FONT_CHAIN = ("Sukhumvit Set", "Thonburi", "Noto Sans Thai", "Tahoma", "Waree", "Loma", "DejaVu Sans")
+MONO_FONT_CHAIN = ("Menlo", "DejaVu Sans Mono", "Courier New")
+
+
+def _first_installed(chain: tuple[str, ...]) -> str:
+    return next((f for f in chain if f in _FONTS), "")
+
+
+THAI_FONT = os.environ.get(FONT_ENV) or _first_installed(THAI_FONT_CHAIN)
+MONO_FONT = _first_installed(MONO_FONT_CHAIN)
 
 READING_COLOR = {"digit": DIGIT_C, "cardinal": CARDINAL_C}
+
+FRAME_MARGIN = 0.18  # the left and right margin every line of text keeps from the frame edge
 
 
 def txt(s: str, size: float = 26, color=WHITE, mono: bool = False, **kw) -> Text:
     return Text(s, font=MONO_FONT if mono else THAI_FONT, font_size=size, color=color, **kw)
+
+
+def frame_right(margin: float = FRAME_MARGIN) -> float:
+    """The largest x a text may reach."""
+    return config.frame_width / 2 - margin
+
+
+def fit_width(mob, max_width: float, edge=LEFT):
+    """Scale `mob` down (never up) to at most `max_width` wide, keeping `edge` in place.
+
+    The text widths depend on the font Pango finds (Sukhumvit Set on the Mac, Waree in the Docker image), so a
+    layout measured for one font can overflow with another. Scaling to the measured width keeps every line inside
+    its column with any font. Only the size changes; the text does not.
+    """
+    if mob.width > max_width > 0:
+        mob.scale(max_width / mob.width, about_edge=edge)
+    return mob
+
+
+def fit_right(mob, right: float | None = None):
+    """Scale `mob` down about its left edge so that its right edge stays at or left of `right` (default: the frame)."""
+    right = frame_right() if right is None else right
+    return fit_width(mob, right - mob.get_left()[0], LEFT)
+
+
+def fit_frame(mob, margin: float = FRAME_MARGIN):
+    """Keep `mob` inside the frame horizontally: scale it down if it is wider, then shift it in."""
+    fit_width(mob, config.frame_width - 2 * margin, ORIGIN)  # about its centre
+    hw = config.frame_width / 2 - margin
+    if mob.get_right()[0] > hw:
+        mob.shift(LEFT * (mob.get_right()[0] - hw))
+    if mob.get_left()[0] < -hw:
+        mob.shift(RIGHT * (-hw - mob.get_left()[0]))
+    return mob
 
 
 def is_mark(ch: str) -> bool:
@@ -55,16 +109,18 @@ def glyph(ch: str) -> str:
 
 def footer(lines: list[str], size: float = 14) -> VGroup:
     g = VGroup(*[txt(s, size=size, color=GREY_B) for s in lines]).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
-    g.to_corner(DOWN + LEFT, buff=0.18)
+    fit_width(g, config.frame_width - 2 * FRAME_MARGIN)  # one size for all footer lines
+    g.to_corner(DOWN + LEFT, buff=FRAME_MARGIN)
     return g
 
 
 def title_block(title: str, subtitle: str | None = None) -> VGroup:
-    t = txt(title, size=32)
+    buff = 0.25
+    t = fit_width(txt(title, size=32), config.frame_width - buff - FRAME_MARGIN)
     g = VGroup(t)
     if subtitle:
-        g.add(txt(subtitle, size=18, color=GREY_B))
-    g.arrange(DOWN, aligned_edge=LEFT, buff=0.1).to_corner(UP + LEFT, buff=0.25)
+        g.add(fit_width(txt(subtitle, size=18, color=GREY_B), config.frame_width - buff - FRAME_MARGIN))
+    g.arrange(DOWN, aligned_edge=LEFT, buff=0.1).to_corner(UP + LEFT, buff=buff)
     return g
 
 
@@ -104,6 +160,7 @@ def num(x: float, nd: int = 3) -> str:
 
 __all__ = [
     "DIGIT_C", "CARDINAL_C", "WINDOW_C", "BLANK_C", "CONTEXT_C", "CELL_BG", "GOOD_C", "BAD_C", "GREY_D",
-    "READING_COLOR", "THAI_FONT", "MONO_FONT", "txt", "glyph", "is_mark", "footer", "title_block", "heatmap", "strip",
-    "fmt", "num", "interpolate_color", "config", "LEFT", "RIGHT",
+    "READING_COLOR", "THAI_FONT", "MONO_FONT", "THAI_FONT_CHAIN", "MONO_FONT_CHAIN", "FONT_ENV", "FRAME_MARGIN",
+    "txt", "glyph", "is_mark", "footer", "title_block", "heatmap", "strip", "frame_right", "fit_width", "fit_right",
+    "fit_frame", "fmt", "num", "interpolate_color", "config", "LEFT", "RIGHT",
 ]

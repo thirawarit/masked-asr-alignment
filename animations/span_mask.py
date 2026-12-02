@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from manim import (  # noqa: E402
     DOWN,
     LEFT,
+    ORIGIN,
     RIGHT,
     UP,
     Arrow,
@@ -46,6 +47,8 @@ from style import (  # noqa: E402
     CONTEXT_C,
     READING_COLOR,
     WINDOW_C,
+    fit_right,
+    fit_width,
     footer,
     num,
     strip,
@@ -88,6 +91,7 @@ class SpanMaskWindow(Scene):
         tr_lab = txt("transcript:", size=17, color=CONTEXT_C)
         tr = txt(d.transcript, size=22)
         tr_row = VGroup(tr_lab, tr).arrange(RIGHT, buff=0.2).move_to([0, 2.35, 0]).align_to(title, LEFT)
+        fit_right(tr_row)
         self.play(FadeIn(tr_row), run_time=0.8)
 
         rows = {}
@@ -98,9 +102,11 @@ class SpanMaskWindow(Scene):
             parts.arrange(RIGHT, buff=0.06, aligned_edge=DOWN)
             row = VGroup(lab, parts).arrange(RIGHT, buff=0.2)
             row.move_to([0, 1.8 - i * 0.5, 0]).align_to(title, LEFT)
+            fit_right(row)
             rows[c.reading] = (row, parts)
         note = txt("no spaces; same left and right context in both", size=14, color=CONTEXT_C)
         note.next_to(rows["cardinal"][0], RIGHT, buff=0.4)
+        fit_right(note)
         self.play(*[FadeIn(r[0], shift=RIGHT * 0.2) for r in rows.values()], FadeIn(note), run_time=1.0)
         self.wait(0.5)
 
@@ -129,7 +135,8 @@ class SpanMaskWindow(Scene):
                      txt(s, size=12, color=CONTEXT_C)).arrange(RIGHT, buff=0.06)
               for col, s in ((CONTEXT_FRAME, "context character"), (READING_COLOR["digit"], "digit span character"),
                              (READING_COLOR["cardinal"], "cardinal span character"), (BLANK_FRAME, "blank"))]
-        ).arrange(RIGHT, buff=0.3).move_to([(X0 + X1) / 2, ys["digit"] + 0.55, 0])
+        ).arrange(RIGHT, buff=0.3)
+        fit_width(key, X1 - X0).move_to([(X0 + X1) / 2, ys["digit"] + 0.55, 0])
         self.play(LaggedStart(*[FadeIn(s) for s in strips.values()], lag_ratio=0.4), FadeIn(strip_labels),
                   FadeIn(ticks), FadeIn(key), run_time=1.4)
 
@@ -168,7 +175,8 @@ class SpanMaskWindow(Scene):
             f"W = union of the own windows = frames [{w0}, {w1}): {w1 - w0} frames ({(w1 - w0) * d.frame_seconds:.2f} s) "
             f"for both readings (here the own windows are {same})",
             size=14, color=WINDOW_C,
-        ).next_to(w_box, DOWN, buff=0.38)
+        )
+        fit_width(w_lab, X1 - X0 + 0.9).next_to(w_box, DOWN, buff=0.38)  # the room the clamp below allows
         w_lab.set_x(min(max(w_lab.get_x(), X0 + w_lab.width / 2 - 0.9), X1 - w_lab.width / 2))
         self.play(FadeOut(own), Create(w_box), FadeIn(w_lab), run_time=1.2)
         self.wait(0.6)
@@ -205,7 +213,8 @@ class SpanMaskWindow(Scene):
                                 fill_opacity=0.95 if inside else 0.18).move_to([fx(t + 0.5), y0 - max(h, 0.004) / 2, 0]))
             bars.add(g)
         bar_title = txt(f"best-path log-prob per frame (bars point down; clipped at {BAR_MAX_NATS:.0f} nats)",
-                        size=13, color=CONTEXT_C).move_to([(X0 + X1) / 2, base_y["digit"] + 0.22, 0])
+                        size=13, color=CONTEXT_C)
+        fit_width(bar_title, X1 - X0, ORIGIN).move_to([(X0 + X1) / 2, base_y["digit"] + 0.22, 0])
         self.play(FadeIn(bar_title), *[Create(l) for l in bar_base.values()],
                   LaggedStart(*[FadeIn(g) for g in bars], lag_ratio=0.5), run_time=1.6)
 
@@ -218,6 +227,7 @@ class SpanMaskWindow(Scene):
                     color=color),
                 txt(f"= {num(r['span_score'], 3)} per frame", size=17, color=color),
             ).arrange(DOWN, aligned_edge=RIGHT, buff=0.06)
+            fit_width(line, (X1 - X0) / 2, RIGHT)
             line.move_to([X1 - line.width / 2, base_y[c.reading] - 0.42, 0])
             results.add(line)
         self.play(LaggedStart(*[Write(x) for x in results], lag_ratio=0.5), run_time=1.6)
