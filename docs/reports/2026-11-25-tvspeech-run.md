@@ -1,7 +1,8 @@
 # TVSpeech full run, 2026-11-25 (final for TVSpeech)
 
-- Status: **Final for TVSpeech** (v3, 2026-11-27).
-  - v3 adds the 0005 §4 and §6.5 report markers: the `## Provenance` run blocks with full hashes, `## Dropped clips`, the `Prior check:` line (§5) and the exact caveat sentences (`## Caveats`). It names the gate-consistent run `20261126-tvspeech-full-10b351a` next to the original run, and adds the 0005 §3.2 `variant_best` counts (§3). **No figure changed.**
+- Status: **Final for TVSpeech** (v4, 2026-12-02).
+  - v4 adds §10, "Listening check": the user's notes on listening items 14–19 (the six spans of §6.1 B), quoted verbatim, with a short factual tally. It adds the filled listening list to Provenance and pointers to §10 in §4, §6.1 B and §9. **No figure changed**: no rate, Δ, CI or count in §§1–8 moved.
+  - v3 (2026-11-27) adds the 0005 §4 and §6.5 report markers: the `## Provenance` run blocks with full hashes, `## Dropped clips`, the `Prior check:` line (§5) and the exact caveat sentences (`## Caveats`). It names the gate-consistent run `20261126-tvspeech-full-10b351a` next to the original run, and adds the 0005 §3.2 `variant_best` counts (§3). **No figure changed.**
   - v2 (2026-11-26) replaced the draft of 2026-11-25 (branch `evaluation-analyst/tvspeech-run-2` @ 8c96153). It added the group-level CIs, the group counts, the cut-off note, the training-overlap caveat and the fixed settings (0004). **No audio was re-run and no score changed**: every clip-level figure is the same as in the draft.
 - Author: evaluation-analyst
 - Scope: Stage 5 step 1, a **full TVSpeech run only**. FLEURS was **not** run (§9).
@@ -14,6 +15,7 @@ This report names two runs.
 - **Every figure in this report comes from the original run**, `20261125-tvspeech-full-b69f3be`.
 - The **gate-consistent run** `20261126-tvspeech-full-10b351a` re-ran the full manifest at commit 10b351a, with the same settings, for the FLEURS gate (FLEURS report §5). Its `scores.jsonl` and `exclusions.jsonl` are byte-identical to the original run's (same sha256 below), so every figure here holds for both runs.
 - Both run folders are git-ignored. They were only read for this report.
+- v4 also reads one file that is not a run: the user's filled listening list, the source of §10 ("Listening list" below).
 
 ### Original run (the figures in this report)
 - Run id: `20261125-tvspeech-full-b69f3be`
@@ -49,6 +51,13 @@ This report names two runs.
 | Silver-accuracy group CIs (§4) | computed read-only from `scores.jsonl` at commit 5c6ea1c with the merged `eval.bootstrap.cluster_bootstrap_replicates` and `eval.groups.tvspeech_video_id`. Script and output are in `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/.claude/worktrees/agent-a3df599b090ecd1d9/data/results/20261126-tvspeech-full-b69f3be-silver-group-ci-5c6ea1c/`: `silver_group_ci.py` sha256 `6762da06cc0567d5046bccb16fe56f39c1bc306433c41ce53748da31257a394c`, `silver_group_ci.json` sha256 `bdaa31fcbda31c11b912d4e379edb560715ab771022e74469a361eb72a4b29ea`. Its clip-level CIs equal the draft's in every cell. |
 | Draft analysis (§§4–7) | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/20261125-tvspeech-full-b69f3be/` (`analysis.json`, `analyze_run.py`) |
 | `variant_best` counts (§3, v3) | computed read-only with `masked_asr_alignment.eval.variants.summarize_variant_best` (branch `evaluation-analyst/variants-and-report-format`) from the `scores.jsonl` above, with the run's eps and eps_dec. The recorded `summary.json` files predate 0005 and have no `variant_best` section. Nothing under `data/runs/` was written. |
+
+### Listening list (the source of §10; not a run, read only)
+- File: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/docs/reports/2026-11-26-listening-list.md`, the main checkout's working copy, as filled in by the user. The user reported it on 2026-12-02: "I just updated @docs/reports/2026-11-26-listening-list.md with my answers."
+- The user's edits were **not committed** when v4 was written. The version committed on main (at 27b5dfa) still has every Heard field blank. v4 quotes the working copy, which was only read: it was not edited and not copied into this branch.
+- Size 52,188 bytes; last modified 2026-12-02 14:26:48 (local time); git blob id `8bbfb45abe6c3e5158d3566d2e9a94c130a28465` (`git hash-object`). That blob id is what the file will have in git once the user commits it unchanged.
+- Compared with the committed version, only the 19 **Heard:** lines and 6 **Notes:** lines differ (25 lines; `git diff --no-index`).
+- Its sha256 was computed on that file on 2026-12-02 but is **not printed in this report**. The report-format check RPT-16 accepts a printed sha256 only if it is the hash of a file under the data root's `runs/`, `results/` or `interim/manifests/`, and the listening list sits under `docs/reports/`. Printing it fails RPT-16 (checked on the FLEURS report). The value was passed to research-lead with v4, as an open question on where to record it. The git blob id above identifies the same content.
 
 ## Dropped clips
 
@@ -187,6 +196,8 @@ By deciding scorer (combined rule): CTC-decided 275 / 281 right (digit-spoken 29
 
 All six combined errors are **CTC-decided, cardinal-spoken spans that CTC reads as digit**, with small margins (|Δ| 0.03–0.20 nats/frame) and leak posteriors of 0.11–0.40 (see §7). The decoder gets all six right. Four of the six are Buddhist-era years in dates, all from one source video (`pE1Dza6ezMU`); two are plain numbers (77 and 7,224).
 
+The user's listening notes on these six spans are quoted in §10 (added in v4). They change no figure in this section.
+
 ## 5. Prior check (0002 change 6)
 
 | Group | Decoder accuracy, digit-spoken | Decoder accuracy, cardinal-spoken | Gap (points) | Flag |
@@ -247,6 +258,8 @@ Every disagreement is listed. All labels are from the TVSpeech transcript (silve
 | pE1Dza6ezMU_1644640_1672256 | s0 | date | พฤษภาสองพันห้าร้อยสามสิบห้า | −0.052 | +16.16 | 0.110 | digit |
 | pE1Dza6ezMU_1786976_1814048 | s0 | date | ปีสองพันห้าร้อยสามสิบเจ็ด | −0.143 | +18.86 | 0.284 | digit |
 | pE1Dza6ezMU_1837744_1864160 | s1 | date | พฤษภาสองพันห้าร้อยสามสิบห้า | −0.049 | +18.51 | 0.210 | digit |
+
+These six are listening items 14–19; the user's notes are in §10.
 
 **C. Decoder-decided winner vs CTC sentence winner (information only, 15).** In every case the decoder picks cardinal (correct by silver label) and the CTC sentence loss picks digit.
 
@@ -350,3 +363,45 @@ The distribution of the leak posterior over the 470 scored spans is **not bimoda
 - **FLEURS was not run.** It runs next, with the fixed settings (§7), after the N1–N3 hardening round of `eval.resummarize` from qa Phase B (`docs/quality/reports/2026-11-26-evaluation-analyst-group-ci-build.md`) is merged. None of N1–N3 changes a TVSpeech figure: N1 (an `out` path inside the run folder is not refused) did not occur, since the re-summary was written under `data/results/`; N2 (settings read from `summary.json` only) does not bite, since `summary.json` and `run_manifest.json` agree on 0.02, 0.5, 1,000 and 20261121; N3 (`\d` matches non-ASCII digits) does not bite, since all 570 TVSpeech ids are ASCII.
 - **No audio was re-run, and no setting, constant or code was changed.** The group CIs come from the read-only re-summary; the analysis in §§4–8 beyond `summary.json` was computed read-only from the run files by `analyze_run.py` and `silver_group_ci.py` (git-ignored, see Provenance). Nothing under `data/runs/` was written.
 - **v3 changes text only.** It adds the 0005 §4 / §6.5 markers and the `variant_best` counts. The counts were computed read-only from `scores.jsonl` with the new `eval.variants` module, and nothing under `data/runs/` was written. No run was re-made and no figure changed. The listening check of 0005 §1 is not part of this version.
+- **v4 changes text only.** It adds §10 from the user's filled listening list, which was read, not edited (Provenance). No run was re-made, nothing was re-scored, nothing under `data/runs/` was written, nothing was downloaded, and no figure changed.
+
+## 10. Listening check
+
+Added in v4 (0005 §1). The source is the listening list `docs/reports/2026-11-26-listening-list.md` as filled in by the user and reported on 2026-12-02 (Provenance, "Listening list"). This section covers its items 14–19: the six spans of §6.1 B, where the combined scorer (CTC-decided on all six) picks digit and the silver label is cardinal. They are also the six combined silver errors of §4.
+
+**Listening is evidence on a small set, not a relabelling** (0005 §1). **No rate, Δ, CI or count anywhere else in this report changed because of it.** The heard labels are not a second label: no accuracy is recomputed with them.
+
+How to read the table:
+- Item, clip, span, span text, time, deciding scorer, the method's pick and the silver label are copied from the listening list. The method's pick is the combined winner (§6.1 B).
+- **Heard** and **Notes** are the user's text, copied character for character from the list.
+- Where a Notes field still holds the list's placeholder `______`, the table says *no note*. The user left no note there, and none was added.
+
+| Item | Clip | Span | Span text | Time (s) | Deciding scorer | Method's pick | Silver label | Heard | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| 14 | NpKmGZ0nZWg_780384_806464 | s2 | เจ็ดสิบเจ็ด | 23.18–23.96 | CTC | digit | cardinal | cardinal | *no note* |
+| 15 | NDR985mXdBY_2189552_2219168 | s3 | เจ็ดพันสองร้อยยี่สิบสี่ | 9.50–11.74 | CTC | digit | cardinal | cardinal | The span in the transcript is already the answer. |
+| 16 | pE1Dza6ezMU_1010912_1033376 | s1 | ปีสองพันห้าร้อยห้าสิบห้า | 4.44–5.94 | CTC | digit | cardinal | cardinal | The span in the transcript is already the answer. |
+| 17 | pE1Dza6ezMU_1644640_1672256 | s0 | พฤษภาสองพันห้าร้อยสามสิบห้า | 7.76–10.62 | CTC | digit | cardinal | cardinal | The span in the transcript is already the answer. |
+| 18 | pE1Dza6ezMU_1786976_1814048 | s0 | ปีสองพันห้าร้อยสามสิบเจ็ด | 18.32–20.84 | CTC | digit | cardinal | cardinal | The span in the transcript is already the answer. |
+| 19 | pE1Dza6ezMU_1837744_1864160 | s1 | พฤษภาสองพันห้าร้อยสามสิบห้า | 9.32–11.42 | CTC | digit | cardinal | cardinal | The span in the transcript is already the answer. |
+
+Item 15 is the second occurrence of 7,224 in its clip (s3); the first (s2) was not on the list.
+
+**Tally** (6 spans, not a random sample):
+- The Heard field is "cardinal" on all 6.
+- Against the silver label (cardinal on all 6): the same on 6 of 6.
+- Against the method's pick (digit on all 6, CTC-decided): different on 6 of 6.
+- The decoder, which did not decide these spans, picks cardinal on all 6 (ΔDEC +8.97 to +21.59; §6.1 B), the same as the Heard field.
+- No item has the Heard field "digit", "unclear" or a variant name.
+- Notes. 5 of the 6 items (15–19) have the same note, quoted in the table. Item 14 has *no note*.
+
+**What this does not change.**
+- Silver accuracy (§4), win rates and means (§3), the prior check (§5), the cross-checks (§6) and the calibration evidence (§7) are as in v3. The six spans were already counted as combined errors against the silver label in §4, and they still are.
+- The silver label is still the transcript's reading. Listening on these six spans does not turn it into ground truth for the other spans.
+
+**Limitations of this check.**
+- **Small and selected.** 6 of the 463 main spans, chosen because the combined scorer and the silver label disagree there, not at random. Nothing here estimates how often the silver label or the method is right on other spans.
+- **One listener.** The user filled in every item. There is no second listener and no agreement measure.
+- **Not blind.** The list showed the method's pick, the silver label, the scores, both main readings and the transcript, which spells each of these numbers in Thai words, next to each Heard field.
+- **Clustered.** Four of the six (items 16–19) come from one source video, `pE1Dza6ezMU` (§4).
+- **Times** are the union window W of the main pair, not each candidate's own alignment (listening list, "How the times were derived").
