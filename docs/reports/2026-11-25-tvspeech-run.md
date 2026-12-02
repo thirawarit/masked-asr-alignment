@@ -1,7 +1,7 @@
 # TVSpeech full run, 2026-11-25 (final for TVSpeech)
 
 - Status: **Final for TVSpeech** (v4, 2026-12-02).
-  - v4 adds §10, "Listening check": the user's notes on listening items 14–19 (the six spans of §6.1 B), quoted verbatim, with a short factual tally. It adds the filled listening list to Provenance and pointers to §10 in §4, §6.1 B and §9. **No figure changed**: no rate, Δ, CI or count in §§1–8 moved.
+  - v4 adds §10, "Listening check": the user's notes on listening items 14–19 (the six spans of §6.1 B), quoted verbatim, the user's clarification of 2026-12-02 on items 15–19, and a short factual tally. It adds the filled listening list to Provenance and pointers to §10 in §4, §6.1 B and §9. **No figure changed**: no rate, Δ, CI or count in §§1–8 moved.
   - v3 (2026-11-27) adds the 0005 §4 and §6.5 report markers: the `## Provenance` run blocks with full hashes, `## Dropped clips`, the `Prior check:` line (§5) and the exact caveat sentences (`## Caveats`). It names the gate-consistent run `20261126-tvspeech-full-10b351a` next to the original run, and adds the 0005 §3.2 `variant_best` counts (§3). **No figure changed.**
   - v2 (2026-11-26) replaced the draft of 2026-11-25 (branch `evaluation-analyst/tvspeech-run-2` @ 8c96153). It added the group-level CIs, the group counts, the cut-off note, the training-overlap caveat and the fixed settings (0004). **No audio was re-run and no score changed**: every clip-level figure is the same as in the draft.
 - Author: evaluation-analyst
@@ -54,10 +54,10 @@ This report names two runs.
 
 ### Listening list (the source of §10; not a run, read only)
 - File: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/docs/reports/2026-11-26-listening-list.md`, the main checkout's working copy, as filled in by the user. The user reported it on 2026-12-02: "I just updated @docs/reports/2026-11-26-listening-list.md with my answers."
-- The user's edits were **not committed** when v4 was written. The version committed on main (at 27b5dfa) still has every Heard field blank. v4 quotes the working copy, which was only read: it was not edited and not copied into this branch.
-- Size 52,188 bytes; last modified 2026-12-02 14:26:48 (local time); git blob id `8bbfb45abe6c3e5158d3566d2e9a94c130a28465` (`git hash-object`). That blob id is what the file will have in git once the user commits it unchanged.
-- Compared with the committed version, only the 19 **Heard:** lines and 6 **Notes:** lines differ (25 lines; `git diff --no-index`).
-- Its sha256 was computed on that file on 2026-12-02 but is **not printed in this report**. The report-format check RPT-16 accepts a printed sha256 only if it is the hash of a file under the data root's `runs/`, `results/` or `interim/manifests/`, and the listening list sits under `docs/reports/`. Printing it fails RPT-16 (checked on the FLEURS report). The value was passed to research-lead with v4, as an open question on where to record it. The git blob id above identifies the same content.
+- The user's edits were **not committed** when v4 was written. The version committed on main (at 27b5dfa) still has every Heard field blank. v4 quotes the working copy, which was only read, not edited.
+- **Content anchor: git blob id `8bbfb45abe6c3e5158d3566d2e9a94c130a28465`** (`git hash-object` on the working copy; size 52,188 bytes; last modified 2026-12-02 14:26:48, local time). The user's notes are committed on main at merge time, before this branch is merged (the user agreed: "Sure."). The committed file then has this blob id, and §10 quotes exactly that content.
+- Compared with the version committed at 27b5dfa, only the 19 **Heard:** lines and 6 **Notes:** lines differ (25 lines; `git diff --no-index`).
+- Its sha256 is deliberately **not printed here**: the lead chose the blob id as the anchor (2026-12-02). The report-format check RPT-16 accepts a printed sha256 only for files under the data root's `runs/`, `results/` or `interim/manifests/`, and it stays unchanged.
 
 ## Dropped clips
 
@@ -394,6 +394,9 @@ Item 15 is the second occurrence of 7,224 in its clip (s3); the first (s2) was n
 - The decoder, which did not decide these spans, picks cardinal on all 6 (ΔDEC +8.97 to +21.59; §6.1 B), the same as the Heard field.
 - No item has the Heard field "digit", "unclear" or a variant name.
 - Notes. 5 of the 6 items (15–19) have the same note, quoted in the table. Item 14 has *no note*.
+- Per the user's clarification below, the note on items 15–19 is not a statement about what was heard. It says that listening was not needed. The Heard field on those items is still "cardinal", as on all six.
+
+**User's clarification of 2026-12-02** (items 15–19, asked what the note "The span in the transcript is already the answer." means; the user's answer, verbatim): "Item was unnecessary". The option the user chose read: "Listening wasn't needed, because the transcript already writes the reading out in words." The notes in the table are left as written.
 
 **What this does not change.**
 - Silver accuracy (§4), win rates and means (§3), the prior check (§5), the cross-checks (§6) and the calibration evidence (§7) are as in v3. The six spans were already counted as combined errors against the silver label in §4, and they still are.

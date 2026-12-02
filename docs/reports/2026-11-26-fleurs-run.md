@@ -1,7 +1,7 @@
 # FLEURS full run, 2026-11-26 (final)
 
 - Status: **Final** (v4, 2026-12-02), after the user's listening notes (0005 §1).
-  - v4 adds §10, "Listening check": the user's notes on listening items 1–13, quoted verbatim, with a short factual tally. It adds the filled listening list to Provenance and pointers to §10 in §6.1 G, §7, §8 and §9. **No figure changed**: no rate, Δ, CI or count in §§1–8 moved.
+  - v4 adds §10, "Listening check": the user's notes on listening items 1–13, quoted verbatim, the user's clarification of 2026-12-02 on item 6, and a short factual tally. It adds the filled listening list to Provenance and pointers to §10 in §6.1 G, §7, §8 and §9. **No figure changed**: no rate, Δ, CI or count in §§1–8 moved.
   - v3 (2026-11-27) adds the 0005 §4 and §6.5 report markers: the `## Provenance` run blocks with full hashes, `## Dropped clips` (the list moved there from §1), the `Prior check:` line (§5) and the exact caveat sentences (`## Caveats`). It records the 0005 §3 variant rule as adopted and adds the `variant_best` counts (§7). **No figure changed.**
   - v2 (2026-11-26) was fix round 1 after qa Phase B (`docs/quality/reports/2026-11-26-evaluation-analyst-fleurs-run.md`, fail on B1, wording only). It changed wording, labels and printed hashes only; no number changed.
 - Author: evaluation-analyst
@@ -66,10 +66,10 @@ v4 also reads one file that is not a run: the user's filled listening list, the 
 
 ### Listening list (the source of §10; not a run, read only)
 - File: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/docs/reports/2026-11-26-listening-list.md`, the main checkout's working copy, as filled in by the user. The user reported it on 2026-12-02: "I just updated @docs/reports/2026-11-26-listening-list.md with my answers."
-- The user's edits were **not committed** when v4 was written. The version committed on main (at 27b5dfa) still has every Heard field blank. v4 quotes the working copy, which was only read: it was not edited and not copied into this branch.
-- Size 52,188 bytes; last modified 2026-12-02 14:26:48 (local time); git blob id `8bbfb45abe6c3e5158d3566d2e9a94c130a28465` (`git hash-object`). That blob id is what the file will have in git once the user commits it unchanged.
-- Compared with the committed version, only the 19 **Heard:** lines and 6 **Notes:** lines differ (25 lines; `git diff --no-index`).
-- Its sha256 was computed on that file on 2026-12-02 but is **not printed in this report**. The report-format check RPT-16 accepts a printed sha256 only if it is the hash of a file under the data root's `runs/`, `results/` or `interim/manifests/`, and the listening list sits under `docs/reports/`. Printing it fails RPT-16 (checked). The value was passed to research-lead with v4, as an open question on where to record it. The git blob id above identifies the same content.
+- The user's edits were **not committed** when v4 was written. The version committed on main (at 27b5dfa) still has every Heard field blank. v4 quotes the working copy, which was only read, not edited.
+- **Content anchor: git blob id `8bbfb45abe6c3e5158d3566d2e9a94c130a28465`** (`git hash-object` on the working copy; size 52,188 bytes; last modified 2026-12-02 14:26:48, local time). The user's notes are committed on main at merge time, before this branch is merged (the user agreed: "Sure."). The committed file then has this blob id, and §10 quotes exactly that content.
+- Compared with the version committed at 27b5dfa, only the 19 **Heard:** lines and 6 **Notes:** lines differ (25 lines; `git diff --no-index`).
+- Its sha256 is deliberately **not printed here**: the lead chose the blob id as the anchor (2026-12-02). The report-format check RPT-16 accepts a printed sha256 only for files under the data root's `runs/`, `results/` or `interim/manifests/`, and it stays unchanged.
 
 ## Dropped clips
 
@@ -572,7 +572,9 @@ How to read the table:
 - Variant. On item 6, "cardinal_jud" is the name of the variant that the deciding scorer, the decoder, prefers to both main readings (summed span CE 2.00 against cardinal 10.98 and digit 10.22; §7). CTC prefers the main cardinal on this span (§7). The list's other variant for this span, `cardinal_mong`, was not named.
 - No item has the Heard field "cardinal", and none "unclear".
 - Notes. 1 of the 13 items has a note (item 6). The other 12 have *no note*.
-- The Thai text quoted in the note on item 6 is, character for character, the `cardinal_jud` reading the list gives for that span (checked by string comparison). The note does not say what "output text" refers to. This report quotes it and does not interpret it.
+- The Thai text quoted in the note on item 6 is, character for character, the `cardinal_jud` reading the list gives for that span (checked by string comparison). The note itself does not say what "output text" refers to. The user clarified it separately (below). The note above is left as written.
+
+**User's clarification of 2026-12-02** (item 6, asked what "output text" in the note refers to; the user's answer, verbatim): "What the speaker said". The option the user chose read: "You heard the speaker say สิบสองจุดศูนย์ศูนย์นาฬิกา (the cardinal_jud reading)."
 
 **What this does not change.**
 - The 13 digit wins and 3 ties of §3, every rate and CI of §3, and every count of §§2–7 are as in v3.
