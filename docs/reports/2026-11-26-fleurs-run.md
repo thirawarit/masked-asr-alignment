@@ -1,7 +1,8 @@
-# FLEURS full run, 2026-11-26 (Draft)
+# FLEURS full run, 2026-11-26 (final)
 
-- Status: **Draft** (v3, 2026-11-27). It becomes final only after the user's listening notes (0005 §1).
-  - v3 adds the 0005 §4 and §6.5 report markers: the `## Provenance` run blocks with full hashes, `## Dropped clips` (the list moved there from §1), the `Prior check:` line (§5) and the exact caveat sentences (`## Caveats`). It records the 0005 §3 variant rule as adopted and adds the `variant_best` counts (§7). **No figure changed.**
+- Status: **Final** (v4, 2026-12-02), after the user's listening notes (0005 §1).
+  - v4 adds §10, "Listening check": the user's notes on listening items 1–13, quoted verbatim, with a short factual tally. It adds the filled listening list to Provenance and pointers to §10 in §6.1 G, §7, §8 and §9. **No figure changed**: no rate, Δ, CI or count in §§1–8 moved.
+  - v3 (2026-11-27) adds the 0005 §4 and §6.5 report markers: the `## Provenance` run blocks with full hashes, `## Dropped clips` (the list moved there from §1), the `Prior check:` line (§5) and the exact caveat sentences (`## Caveats`). It records the 0005 §3 variant rule as adopted and adds the `variant_best` counts (§7). **No figure changed.**
   - v2 (2026-11-26) was fix round 1 after qa Phase B (`docs/quality/reports/2026-11-26-evaluation-analyst-fleurs-run.md`, fail on B1, wording only). It changed wording, labels and printed hashes only; no number changed.
 - Author: evaluation-analyst
 - Scope: Stage 5 step 2.
@@ -20,6 +21,8 @@ This report names three runs. All three folders are git-ignored and were only re
 - the recorded TVSpeech run, which the gate run reproduces (§5). It was compared, not changed: its four files have the same sha256 before and after this work.
 
 The FLEURS run and the gate run share commit 10b351a, the base of branch `evaluation-analyst/fleurs-run`. No commit was made on that branch before both runs finished.
+
+v4 also reads one file that is not a run: the user's filled listening list, the source of §10 ("Listening list" below).
 
 ### FLEURS run
 - Run id: `20261126-fleurs-full-10b351a`
@@ -60,6 +63,13 @@ The FLEURS run and the gate run share commit 10b351a, the base of branch `evalua
 | TVSpeech derived results | `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/data/results/20261126-tvspeech-full-10b351a/`, holding three items. `compare_vs_b69f3be.json` (`a0b60d9a61d10698e8e23bb8827946b5b9d415b2d9c40fd98218da05be871715`) comes from `compare_runs.py` (`648a9e635caf3f2ab0bf2782091d852ad78201a165d391364ffcf47e75d896e7`). Then `analysis.json` (`b2706af8c4a543325cbb9c6deeee1687252da8b5596a65bd974b95ca63cf69ee`) and `tvspeech-run.log`. v2 printed the `compare_vs_b69f3be.json` hash shortened, with a wrong last four characters (`…5715`). The file was last written at 18:14 on 2026-11-26, before the v2 report, so the shortened value was a copying error. The full value above is the file's. v1 and v2 also printed the gate run's `run_manifest.json` hash wrongly, as `…6116`; the file's hash ends `…dd9116`, and the gate run block above gives the full value. |
 | Manifests | FLEURS `data/interim/manifests/fleurs_th_th.jsonl`, sha256 `bd40b83712c927cd43f3b3e80111e5af0047f8967c68c482abd6d514a4c4b9d3` (as recorded in `run_manifest.json`); TVSpeech `data/interim/manifests/tvspeech.jsonl`, sha256 `49fedfd8ee26e21f81feb51e5d84279c472b374019e41ff81204eceefa2228cd` (unchanged since the recorded run) |
 | `variant_best` counts (§7, v3) | computed read-only with `masked_asr_alignment.eval.variants.summarize_variant_best` (branch `evaluation-analyst/variants-and-report-format`) from the FLEURS and gate-run `scores.jsonl`, with each run's eps and eps_dec. The recorded `summary.json` files predate 0005 and have no `variant_best` section. Nothing under `data/runs/` was written. |
+
+### Listening list (the source of §10; not a run, read only)
+- File: `/Users/thirawarit/Projects/ClaudeNewWorld/masked-asr-alignment/docs/reports/2026-11-26-listening-list.md`, the main checkout's working copy, as filled in by the user. The user reported it on 2026-12-02: "I just updated @docs/reports/2026-11-26-listening-list.md with my answers."
+- The user's edits were **not committed** when v4 was written. The version committed on main (at 27b5dfa) still has every Heard field blank. v4 quotes the working copy, which was only read: it was not edited and not copied into this branch.
+- Size 52,188 bytes; last modified 2026-12-02 14:26:48 (local time); git blob id `8bbfb45abe6c3e5158d3566d2e9a94c130a28465` (`git hash-object`). That blob id is what the file will have in git once the user commits it unchanged.
+- Compared with the committed version, only the 19 **Heard:** lines and 6 **Notes:** lines differ (25 lines; `git diff --no-index`).
+- Its sha256 was computed on that file on 2026-12-02 but is **not printed in this report**. The report-format check RPT-16 accepts a printed sha256 only if it is the hash of a file under the data root's `runs/`, `results/` or `interim/manifests/`, and the listening list sits under `docs/reports/`. Printing it fails RPT-16 (checked). The value was passed to research-lead with v4, as an open question on where to record it. The git blob id above identifies the same content.
 
 ## Dropped clips
 
@@ -401,6 +411,8 @@ CTC prefers the main cardinal: the variant's span score is 0.117 nats/frame lowe
 
 In all 13, both sentence losses agree with the span winner, except the time span (A).
 
+The user's listening notes on these 13 spans are quoted in §10 (added in v4). They change no figure in this section.
+
 **H. Repeated readings of one sentence: do the winners agree?** (descriptive; FLEURS has several recordings per sentence, 0004 §3)
 - A "span group" is one span (same sentence id, span id and text) across its recordings.
 - 119 span groups have 2 or more main recordings (114 × 3, 5 × 2). In 107 of them (89.9 %) every recording has the same winner.
@@ -454,6 +466,7 @@ On most FLEURS clock times, the generated main cardinal (… นาฬิกา 
 - CTC prefers the main cardinal, on both its span score and its sentence loss.
 - So the measures disagree, and this span counts in the main win rate as a digit win (ΔDEC −0.764, §6.1 A).
 - FLEURS has no labels (0001 §2), so these scores do not show which reading was spoken. Only listening can tell.
+- The user's listening note on this span (listening item 6) is quoted in §10. It is evidence on one span, not a label, and changes no count here.
 
 **Outside the main rate** (`latin_adjacent`, 0001 §3.7), the summed decoder span CE also prefers a variant on 2 spans, both 06.30:
 - test/2139244420629869820.wav s0 (`cardinal_mong`): every measure, decoder and CTC, prefers the variant.
@@ -505,7 +518,7 @@ TVSpeech gate run `20261126-tvspeech-full-10b351a` (its own row, never pooled): 
 - **On 1 main span, the deciding scorer prefers a reading outside the main pair** (§7): test/14078229348975221602.wav s0, 12.00 นาฬิกา, `cardinal_jud`.
   - The measure that prefers it is the decoder: summed span CE, mean per token and sentence CE all prefer the variant. CTC prefers the main cardinal on both its span score and its sentence loss.
   - The span still counts in the main win rate, as a digit win (0001 §4 keeps variants out of the main rate).
-  - FLEURS has no labels, so only listening can tell which reading was spoken.
+  - FLEURS has no labels, so only listening can tell which reading was spoken. The user's note on this span is in §10; it is evidence on one span, not a label.
   - Separately, outside the main rate, the decoder span CE also prefers a variant on 2 `latin_adjacent` 06.30 spans (0001 §3.7). Not all measures agree on one of them.
 - **Thin coverage.** Phone: no data. Price: 6 spans from 2 sentences. Time: 15 main spans from 4 sentences. None of these has a group CI, and price and time have no CTC-decided span, so no mean Δ. 13 digit wins carry the whole digit side of the main rate.
 - **Many decoder-decided spans.** 195 of 352 main spans (55 %) are decoder-decided, including every price and time span. The leak posterior does not split into two groups here either (§2), so the 0.5 threshold mostly sets how many spans the decoder decides (as on TVSpeech, 0004 Evidence). It was fixed before this run and not tuned.
@@ -523,5 +536,53 @@ TVSpeech gate run `20261126-tvspeech-full-10b351a` (its own row, never pooled): 
 - **v3 changes text only.** It adds the 0005 §4 / §6.5 markers and the `variant_best` counts. The counts were computed read-only from `scores.jsonl` with the new `eval.variants` module (branch `evaluation-analyst/variants-and-report-format`, which also adds the flag to future `summary.json` files). No run was re-made, nothing under `data/runs/` was written, and no figure changed.
 - **The recorded TVSpeech run folder was not changed** (same sha256 before and after). The two new run folders were written by the driver. The derived files in `data/results/` were written by read-only scripts.
 - **No download and no online API** was used. Both runs set `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`.
-- **No listening.** The clips in §6.1 are listed for manual listening, which is the only way to check any FLEURS reading.
+- **v4 changes text only.** It adds §10 from the user's filled listening list, which was read, not edited (Provenance). No run was re-made, nothing was re-scored, nothing under `data/runs/` was written, nothing was downloaded, and no figure changed.
+- **No listening by evaluation-analyst.** The clips in §6.1 are listed for manual listening, which is the only way to check any FLEURS reading. The user listened to the 13 spans of §6.1 G (§10). No other clip in §6.1 was on the listening list (0005 §1), so C, D, E and F have no listening notes.
 - **No re-calibration on FLEURS.** ε, ε_dec and the leak threshold stay fixed (0004 decisions 1 and 2).
+
+## 10. Listening check
+
+Added in v4 (0005 §1). The source is the listening list `docs/reports/2026-11-26-listening-list.md` as filled in by the user and reported on 2026-12-02 (Provenance, "Listening list"). This section covers its items 1–13: the 13 digit winners of §6.1 G. Item 6 is also the one `variant_best` main span of §7, so it answers both questions: digit or cardinal, and whether a variant was spoken.
+
+**Listening is evidence on a small set, not a relabelling** (0005 §1). **No rate, Δ, CI or count anywhere else in this report changed because of it.** The heard labels are not used as labels: FLEURS still has no ground truth, and no accuracy is computed from them.
+
+How to read the table:
+- Item, clip, span, span text, time, deciding scorer and the method's pick are copied from the listening list. The method's pick is the main-rate winner under the deciding scorer (§6.1 G). For item 6 it also gives the variant result of §7.
+- **Heard** and **Notes** are the user's text, copied character for character from the list.
+- Where a Notes field still holds the list's placeholder `______`, the table says *no note*. The user left no note there, and none was added.
+
+| Item | Clip | Span | Span text | Time (s) | Deciding scorer | Method's pick | Heard | Notes |
+|---|---|---|---|---|---|---|---|---|
+| 1 | test/3472137306956782480.wav | s0 | ปี 1966 | 5.46–8.02 | decoder | digit | digit | *no note* |
+| 2 | test/14380183912220461756.wav | s1 | 1940 | 2.44–4.06 | decoder | digit | digit | *no note* |
+| 3 | test/2934829104495491554.wav | s1 | 1940 | 4.86–6.36 | decoder | digit | digit | *no note* |
+| 4 | test/7958544032156726211.wav | s0 | 1989 | 4.44–7.08 | decoder | digit | digit | *no note* |
+| 5 | test/10238045899288506400.wav | s0 | 1920 | 1.42–3.32 | decoder | digit | digit | *no note* |
+| 6 | test/14078229348975221602.wav | s0 | 12.00 นาฬิกา | 5.10–8.22 | decoder | digit (main pair); `cardinal_jud` beats both (`variant_best`) | cardinal_jud | The output text is "สิบสองจุดศูนย์ศูนย์นาฬิกา". |
+| 7 | test/11957172548473900093.wav | s0 | ปี 1940 | 7.74–12.58 | decoder | digit | digit | *no note* |
+| 8 | test/16928976584164368169.wav | s0 | ปี 1940 | 9.32–12.10 | decoder | digit | digit | *no note* |
+| 9 | test/18006633090076958133.wav | s0 | ปี 1976 | 0.98–2.80 | decoder | digit | digit | *no note* |
+| 10 | test/11961264386618792363.wav | s0 | ปี 1963 | 2.56–4.54 | decoder | digit | digit | *no note* |
+| 11 | test/14013190948028316425.wav | s0 | 403 | 3.24–4.82 | CTC | digit | digit | *no note* |
+| 12 | test/4897025022696049964.wav | s0 | 403 | 2.16–3.30 | CTC | digit | digit | *no note* |
+| 13 | dev/6627820026240552118.wav | s0 | ปี 1767 | 4.60–6.34 | decoder | digit | digit | *no note* |
+
+**Tally** (13 spans, not a random sample):
+- Main pair. The method picks digit on all 13. The Heard field is "digit" on 12 (items 1–5 and 7–13). On item 6 it is "cardinal_jud", which is neither of the two main readings.
+- Variant. On item 6, "cardinal_jud" is the name of the variant that the deciding scorer, the decoder, prefers to both main readings (summed span CE 2.00 against cardinal 10.98 and digit 10.22; §7). CTC prefers the main cardinal on this span (§7). The list's other variant for this span, `cardinal_mong`, was not named.
+- No item has the Heard field "cardinal", and none "unclear".
+- Notes. 1 of the 13 items has a note (item 6). The other 12 have *no note*.
+- The Thai text quoted in the note on item 6 is, character for character, the `cardinal_jud` reading the list gives for that span (checked by string comparison). The note does not say what "output text" refers to. This report quotes it and does not interpret it.
+
+**What this does not change.**
+- The 13 digit wins and 3 ties of §3, every rate and CI of §3, and every count of §§2–7 are as in v3.
+- Item 6 still counts as a digit win in the main rate. Variants stay out of the main rate (0001 §4), and listening does not relabel (0005 §1).
+- The `variant_best` counts of §7 (1 main span, 2 `latin_adjacent`) are computed from the scores, not from listening, and are unchanged.
+
+**Limitations of this check.**
+- **Small and selected.** 13 of the 352 main spans, chosen because the method picked digit on them, not at random. None of the 339 other main spans, all cardinal winners or ties, was listened to. So nothing here estimates how often the method is right on FLEURS.
+- **One listener.** The user filled in every item. There is no second listener and no agreement measure.
+- **Not blind.** The list showed the method's pick, the scores and both main readings (and, for item 6, the two variants) next to each Heard field.
+- **Same sentences.** Items 2 and 3, 7 and 8, and 11 and 12 are recordings of the same sentence. FLEURS publishes no speaker id, so they may or may not be the same speaker (§8).
+- **Not listened to:** the 2 `latin_adjacent` 06.30 spans flagged `variant_best` in §7 were outside the list (0005 §1).
+- **Times** are the union window W of the main pair, not each candidate's own alignment (listening list, "How the times were derived").
