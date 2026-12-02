@@ -19,7 +19,7 @@
 | CUDA guard (build and `docker run`) | `torch 2.15.0+cpu`, `torchaudio 2.11.1+cpu`; `torch.version.cuda` is `None`; `torch.cuda.is_available()` and `torch.backends.mps.is_available()` are `False`; no `nvidia-*`, `cuda-*` or `triton` among the 96 installed distributions; `align.model.device()` returns `"cpu"` |
 | No LaTeX | `latex`, `pdflatex`, `xelatex`, `lualatex`, `dvisvgm` and `tex` are absent, and there is no `texmf`/`texlive` tree |
 | Test suite | 0 failures in the container with the tests of `qa-reviewer/phase-b-verification-build` @ `9ff642c`; counts and history in "Run the test suite" |
-| Manim render | `AlignmentPathDigitYear` at `-ql` in 7.8 s, offline, scene and data read-only, no `Tex/` cache written. Text is clipped on the right, so container renders are not report figures yet; see "Render the method animations" |
+| Manim render | `AlignmentPathDigitYear` at `-ql` in 7.8 s, offline, scene and data read-only, no `Tex/` cache written. With the scenes at `27b5dfa`, text was clipped on the right; fixed on `manim-animator/container-font` @ `ded0d28` (Waree, text fitted to the frame). See "Render the method animations" |
 
 Checked on the host before the build (the Mac items were not re-run on 2026-12-02):
 - **CPU-only torch on Linux.** The lock resolves Linux `torch` to `2.15.0+cpu` and `torchaudio` to `2.11.1+cpu`, from the PyTorch CPU index. The 18 CUDA packages (`cuda-*`, `nvidia-*`) and `triton` are not in the lock. The macOS entries are unchanged, down to the wheel hashes.
@@ -257,17 +257,22 @@ docker run --rm --network none \
   - **No LaTeX:** the media folder has only `videos/` and `texts/` (Pango SVGs), with no `Tex/` cache, and the image has no LaTeX binaries.
   - The footer says the run's `scores.jsonl` was verified, and the values shown match qa's record: digit −0.188, cardinal −1.083, W = 30 frames.
   - Thai text, including tone marks and vowels above and below, shapes correctly.
-- **Fonts differ from the Mac, and text is clipped on the right.**
-  - `animations/style.py` picks the first of Sukhumvit Set, Thonburi, Noto Sans Thai or Tahoma that is installed. None of them is in the image, so `THAI_FONT` is `""`.
-  - With no family, Pango draws the text in a serif face: Latin text in DejaVu Serif, Thai in a TLWG font.
-  - DejaVu Serif is wider than the Mac's font, so the right-hand column and the caption line run past the 854 px frame. The Mac render of the same scene fits. In the last frame of the verified render:
-    - the digit row's "best-path log-prob over W: −5.63" reaches the edge;
-    - the cardinal row's value **loses its last digit**: it shows "−32.4" where the Mac frame shows "−32.49";
-    - the caption loses its end: "…the cardinal path must fit 11 span characters into them, the digit path 8." is cut after "the d".
-  - **Do not use container renders as report figures** until manim-animator's font fallback (`manim-animator/container-font`) is merged. Until then, render report figures on the Mac.
+- **Fonts in the container.** The fix is on `manim-animator/container-font` @ `ded0d28` (commits `350d673` and `ded0d28`, `animations/` only). It follows the user's decision of 2026-12-02: "Font fallback in style.py (Recommended)". The image does not change.
+  - `animations/style.py` uses the first installed family in the chain Sukhumvit Set, Thonburi, Noto Sans Thai, Tahoma, **Waree**, Loma, DejaVu Sans. The Mac fonts come first, so Mac renders do not change.
+  - The image has none of the Mac fonts, so it uses **Waree** (from `fonts-thai-tlwg`), a sans face with Thai, Latin and the minus sign −. For the few symbols Waree lacks (Δ ε → ←), fontconfig falls back to DejaVu Sans.
+  - **Latin letters therefore look different from a Mac render** (Waree, not Sukhumvit Set), but the layout matches. Each text is fitted to its column and to the frame (`fit_width`, `fit_right` and `fit_frame` in `style.py`). Where Waree is wider, the line is scaled down slightly; the text itself does not change.
+  - manim-animator reports that in this image (`e9b2268a…`) all 5 scenes render with no text leaving the frame, and that the 280 strings shown are identical to before. devops-builder has not re-rendered with `ded0d28`.
+  - `MASKED_ASR_ANIM_FONT` overrides the chain, for example to check a layout with another font.
   - The monospace font resolves to DejaVu Sans Mono, which is in the image.
   - List the fonts with `docker run --rm masked-asr-alignment:dev fc-list : family`. In the image: DejaVu Sans, Serif and Sans Mono, and the TLWG fonts (Garuda, Kinnari, Laksaman, Loma, Norasi, Purisa, Sawasdee, Tlwg Mono/Typewriter/Typist/Typo, Umpush, Waree).
-  - **Fix (user's decision, 2026-12-02: "Font fallback in style.py (Recommended)"):** manim-animator adds a sans fallback that the image has to `animations/style.py`, on `manim-animator/container-font`. The image does not change.
+  - **Report figures:** once `manim-animator/container-font` is merged, container renders can be used as report figures, like Mac renders. Before that merge, render report figures on the Mac.
+- **History: text clipping before `ded0d28` (qa N13).** This applies only to `animations/` older than `ded0d28`, such as the version at `27b5dfa` used in the 2026-12-02 verification render.
+  - `style.py` had no image font in its list, so `THAI_FONT` was `""`. Pango then drew in its default serif face: Latin text in DejaVu Serif, Thai in a TLWG font.
+  - DejaVu Serif is wider than the Mac's font, so the right-hand column and the caption line ran past the 854 px frame. The Mac render of the same scene fits. In the last frame of the verified render:
+    - the digit row's "best-path log-prob over W: −5.63" reached the edge;
+    - the cardinal row's value **lost its last digit**: it showed "−32.4" where the Mac frame shows "−32.49";
+    - the caption lost its end: "…the cardinal path must fit 11 span characters into them, the digit path 8." was cut after "the d".
+  - Renders from those older scenes are not report figures.
 - `pydub` prints `SyntaxWarning: invalid escape sequence` on Python 3.13. It is harmless (`docs/manim-setup.md`).
 
 ## MPS and CPU
@@ -337,7 +342,7 @@ None.
 Closed:
 - The two test failures that happened only in the container (RUND-09 and RPT-00): fixed in the tests by qa-reviewer on `qa-reviewer/phase-b-verification-build` @ `9ff642c` (user's decision, 2026-12-02: "P1: RUND-09 git check, P2: RPT-00 reports check, P3: DOCK skip wording"). The container now gives 0 failures in all three runs (see "Run the test suite"), and the image is unchanged.
 - Base image pinning (qa N8): pinned to digests, including the `# syntax=` frontend (user's decision, 2026-12-02: "Pin to digests (Recommended)"). See "Base images" and "Updating the base images".
-- Fonts in rendered scenes (qa N13): a fallback in `style.py` by manim-animator (user's decision, 2026-12-02: "Font fallback in style.py (Recommended)"). Until it is merged, container renders are not report figures.
+- Fonts in rendered scenes (qa N13): fixed by a font chain and text fitting in `style.py`, on `manim-animator/container-font` @ `ded0d28` (user's decision, 2026-12-02: "Font fallback in style.py (Recommended)"). The image uses Waree. Once that branch is merged, container renders are report figures like Mac renders (see "Render the method animations").
 - GPU: recorded as a future direction only (user's decision, 2026-12-02: "Note it for later (Recommended)"). See "Future: GPU (H100, Linux server)".
 - A CPU evaluation run in the container: not now (user's decision, 2026-12-02: "Not now (Recommended)"). The CPU slowdown stays `[ASSUMPTION]`.
 - CPU-only torch on Linux: done (`[tool.uv.sources]`, re-locked), and verified in the built image (2026-12-02).
