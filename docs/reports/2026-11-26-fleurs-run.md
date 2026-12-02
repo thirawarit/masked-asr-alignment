@@ -537,7 +537,7 @@ TVSpeech gate run `20261126-tvspeech-full-10b351a` (its own row, never pooled): 
 - **The recorded TVSpeech run folder was not changed** (same sha256 before and after). The two new run folders were written by the driver. The derived files in `data/results/` were written by read-only scripts.
 - **No download and no online API** was used. Both runs set `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`.
 - **v4 changes text only.** It adds §10 from the user's filled listening list, which was read, not edited (Provenance). No run was re-made, nothing was re-scored, nothing under `data/runs/` was written, nothing was downloaded, and no figure changed.
-- **No listening by evaluation-analyst.** The clips in §6.1 are listed for manual listening, which is the only way to check any FLEURS reading. The user listened to the 13 spans of §6.1 G (§10). No other clip in §6.1 was on the listening list (0005 §1), so C, D, E and F have no listening notes.
+- **No listening by evaluation-analyst.** The clips in §6.1 are listed for manual listening, which is the only way to check any FLEURS reading. The user listened to the 13 spans of §6.1 G (§10). One of them, test/14078229348975221602.wav s0, is also the one span of §6.1 A and one of the 39 rows of §6.1 C. No other clip in §6.1 was on the listening list (0005 §1), so the other 38 rows of C, and D, E and F, have no listening notes.
 - **No re-calibration on FLEURS.** ε, ε_dec and the leak threshold stay fixed (0004 decisions 1 and 2).
 
 ## 10. Listening check
@@ -584,7 +584,7 @@ How to read the table:
 **Limitations of this check.**
 - **Small and selected.** 13 of the 352 main spans, chosen because the method picked digit on them, not at random. None of the 339 other main spans, all cardinal winners or ties, was listened to. So nothing here estimates how often the method is right on FLEURS.
 - **One listener.** The user filled in every item. There is no second listener and no agreement measure.
-- **Not blind.** The list showed the method's pick, the scores and both main readings (and, for item 6, the two variants) next to each Heard field.
+- **Not blind.** The list showed the method's pick, the scores, both main readings (and, for item 6, the two variants) and the transcript next to each Heard field. In FLEURS the transcript writes these numbers in digits.
 - **Same sentences.** Items 2 and 3, 7 and 8, and 11 and 12 are recordings of the same sentence. FLEURS publishes no speaker id, so they may or may not be the same speaker (§8).
 - **Not listened to:** the 2 `latin_adjacent` 06.30 spans flagged `variant_best` in §7 were outside the list (0005 §1).
 - **Times** are the union window W of the main pair, not each candidate's own alignment (listening list, "How the times were derived").

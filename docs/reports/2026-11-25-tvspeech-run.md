@@ -5,7 +5,7 @@
   - v3 (2026-11-27) adds the 0005 §4 and §6.5 report markers: the `## Provenance` run blocks with full hashes, `## Dropped clips`, the `Prior check:` line (§5) and the exact caveat sentences (`## Caveats`). It names the gate-consistent run `20261126-tvspeech-full-10b351a` next to the original run, and adds the 0005 §3.2 `variant_best` counts (§3). **No figure changed.**
   - v2 (2026-11-26) replaced the draft of 2026-11-25 (branch `evaluation-analyst/tvspeech-run-2` @ 8c96153). It added the group-level CIs, the group counts, the cut-off note, the training-overlap caveat and the fixed settings (0004). **No audio was re-run and no score changed**: every clip-level figure is the same as in the draft.
 - Author: evaluation-analyst
-- Scope: Stage 5 step 1, a **full TVSpeech run only**. FLEURS was **not** run (§9).
+- Scope: Stage 5 step 1, a **full TVSpeech run only**. FLEURS was not run in this step. It was run afterwards and is reported in `docs/reports/2026-11-26-fleurs-run.md` (§9).
 - Spec: 0001 (Accepted), as amended by 0002 (Accepted; decisions A–G), clarified by 0003 (Accepted), amended by 0004 (Accepted; decisions 1–4, §3, §4, §5) and by 0005 (Accepted; §3, §4, §6).
 - Labels: `[INTERPRETATION]` marks a reading beyond the numbers; `[ASSUMPTION]` marks anything inferred.
 
@@ -360,7 +360,7 @@ The distribution of the leak posterior over the 470 scored spans is **not bimoda
 
 ## 9. What was not done
 
-- **FLEURS was not run.** It runs next, with the fixed settings (§7), after the N1–N3 hardening round of `eval.resummarize` from qa Phase B (`docs/quality/reports/2026-11-26-evaluation-analyst-group-ci-build.md`) is merged. None of N1–N3 changes a TVSpeech figure: N1 (an `out` path inside the run folder is not refused) did not occur, since the re-summary was written under `data/results/`; N2 (settings read from `summary.json` only) does not bite, since `summary.json` and `run_manifest.json` agree on 0.02, 0.5, 1,000 and 20261121; N3 (`\d` matches non-ASCII digits) does not bite, since all 570 TVSpeech ids are ASCII.
+- **FLEURS was not run in this step.** When v2 was written, it was to run next, with the fixed settings (§7), after the N1–N3 hardening round of `eval.resummarize` from qa Phase B (`docs/quality/reports/2026-11-26-evaluation-analyst-group-ci-build.md`) was merged. It has since been run and is reported in `docs/reports/2026-11-26-fleurs-run.md`. None of N1–N3 changes a TVSpeech figure: N1 (an `out` path inside the run folder is not refused) did not occur, since the re-summary was written under `data/results/`; N2 (settings read from `summary.json` only) does not bite, since `summary.json` and `run_manifest.json` agree on 0.02, 0.5, 1,000 and 20261121; N3 (`\d` matches non-ASCII digits) does not bite, since all 570 TVSpeech ids are ASCII.
 - **No audio was re-run, and no setting, constant or code was changed.** The group CIs come from the read-only re-summary; the analysis in §§4–8 beyond `summary.json` was computed read-only from the run files by `analyze_run.py` and `silver_group_ci.py` (git-ignored, see Provenance). Nothing under `data/runs/` was written.
 - **v3 changes text only.** It adds the 0005 §4 / §6.5 markers and the `variant_best` counts. The counts were computed read-only from `scores.jsonl` with the new `eval.variants` module, and nothing under `data/runs/` was written. No run was re-made and no figure changed. The listening check of 0005 §1 is not part of this version.
 - **v4 changes text only.** It adds §10 from the user's filled listening list, which was read, not edited (Provenance). No run was re-made, nothing was re-scored, nothing under `data/runs/` was written, nothing was downloaded, and no figure changed.
@@ -395,6 +395,7 @@ Item 15 is the second occurrence of 7,224 in its clip (s3); the first (s2) was n
 - No item has the Heard field "digit", "unclear" or a variant name.
 - Notes. 5 of the 6 items (15–19) have the same note, quoted in the table. Item 14 has *no note*.
 - Per the user's clarification below, the note on items 15–19 is not a statement about what was heard. It says that listening was not needed. The Heard field on those items is still "cardinal", as on all six.
+- So on items 15–19 the Heard field rests on the transcript's written reading, which is the silver label itself. "The same on 6 of 6" against the silver label is therefore not independent evidence for those five items. Only item 14 is outside the clarification.
 
 **User's clarification of 2026-12-02** (items 15–19, asked what the note "The span in the transcript is already the answer." means; the user's answer, verbatim): "Item was unnecessary". The option the user chose read: "Listening wasn't needed, because the transcript already writes the reading out in words." The notes in the table are left as written.
 
