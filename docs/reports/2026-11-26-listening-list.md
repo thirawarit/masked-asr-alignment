@@ -1,6 +1,6 @@
 # Listening list: FLEURS digit winners, the FLEURS variant span, and the TVSpeech silver disagreements
 
-- Status: **for the user to fill in** (0005 §1)
+- Status: **filled in by the user, 2026-12-02** (0005 §1)
 - Date: 2026-11-26
 - Author: evaluation-analyst
 - Based on: `docs/decisions/0005-gate-4-results-review.md` §1; `docs/reports/2026-11-26-fleurs-run.md` (Draft v2) §6.1 A, §6.1 G and §7; `docs/reports/2026-11-25-tvspeech-run.md` (final, v2) §4 and §6.1 B
@@ -89,7 +89,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **decoder** (leak p 0.518, at or above 0.5). Measure: summed span CE, nats, lower is better: digit 0.62, cardinal 1.39; ΔDEC = digit − cardinal = -0.77 (ε_dec = 0.5): **digit**.
 - Other measures (not deciding): decoder mean CE per token digit 0.044, cardinal 0.063; decoder sentence CE digit 32.98, cardinal 34.29; CTC span score digit -0.079, cardinal -1.130 (Δ -1.051); CTC sentence loss digit 36.48, cardinal 168.34; silent lean +1.53.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** digit
 
 **Notes:** ______
 
@@ -109,7 +109,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **decoder** (leak p 0.998, at or above 0.5). Measure: summed span CE, nats, lower is better: digit 1.30, cardinal 4.18; ΔDEC = digit − cardinal = -2.87 (ε_dec = 0.5): **digit**.
 - Other measures (not deciding): decoder mean CE per token digit 0.081, cardinal 0.232; decoder sentence CE digit 11.08, cardinal 13.65; CTC span score digit -1.113, cardinal -2.761 (Δ -1.649); CTC sentence loss digit 156.31, cardinal 288.95; silent lean +7.68.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** digit
 
 **Notes:** ______
 
@@ -129,7 +129,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **decoder** (leak p 0.992, at or above 0.5). Measure: summed span CE, nats, lower is better: digit 0.81, cardinal 3.56; ΔDEC = digit − cardinal = -2.75 (ε_dec = 0.5): **digit**.
 - Other measures (not deciding): decoder mean CE per token digit 0.051, cardinal 0.198; decoder sentence CE digit 18.41, cardinal 23.60; CTC span score digit -0.859, cardinal -2.444 (Δ -1.585); CTC sentence loss digit 159.24, cardinal 277.82; silent lean +7.68.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** digit
 
 **Notes:** ______
 
@@ -149,7 +149,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **decoder** (leak p 0.823, at or above 0.5). Measure: summed span CE, nats, lower is better: digit 5.32, cardinal 8.76; ΔDEC = digit − cardinal = -3.44 (ε_dec = 0.5): **digit**.
 - Other measures (not deciding): decoder mean CE per token digit 0.355, cardinal 0.381; decoder sentence CE digit 19.32, cardinal 23.08; CTC span score digit -0.228, cardinal -1.212 (Δ -0.984); CTC sentence loss digit 76.70, cardinal 204.22; silent lean -2.82.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** digit
 
 **Notes:** ______
 
@@ -169,7 +169,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **decoder** (leak p 0.992, at or above 0.5). Measure: summed span CE, nats, lower is better: digit 0.64, cardinal 9.85; ΔDEC = digit − cardinal = -9.21 (ε_dec = 0.5): **digit**.
 - Other measures (not deciding): decoder mean CE per token digit 0.040, cardinal 0.547; decoder sentence CE digit 5.52, cardinal 14.65; CTC span score digit -0.654, cardinal -2.093 (Δ -1.439); CTC sentence loss digit 64.78, cardinal 198.20; silent lean +3.03.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** digit
 
 **Notes:** ______
 
@@ -192,9 +192,9 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Variant `cardinal_mong` under the deciding scorer: decoder summed span CE 11.01 vs main cardinal 10.98 (main − variant -0.03; ε_dec = 0.5). Better than both main readings by more than the tie threshold: **no**.
 - Variant `cardinal_jud` under the deciding scorer: decoder summed span CE 2.00 vs main cardinal 10.98 (main − variant +8.98; ε_dec = 0.5). Better than both main readings by more than the tie threshold: **yes**.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** cardinal_jud
 
-**Notes:** ______
+**Notes:** The output text is "สิบสองจุดศูนย์ศูนย์นาฬิกา".
 
 ### 7. FLEURS digit winner, test/11957172548473900093.wav s0
 
@@ -212,7 +212,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **decoder** (leak p 0.863, at or above 0.5). Measure: summed span CE, nats, lower is better: digit 1.06, cardinal 2.48; ΔDEC = digit − cardinal = -1.42 (ε_dec = 0.5): **digit**.
 - Other measures (not deciding): decoder mean CE per token digit 0.059, cardinal 0.124; decoder sentence CE digit 16.84, cardinal 19.06; CTC span score digit -0.102, cardinal -0.597 (Δ -0.495); CTC sentence loss digit 37.89, cardinal 157.43; silent lean +0.74.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** digit
 
 **Notes:** ______
 
@@ -232,7 +232,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **decoder** (leak p 0.880, at or above 0.5). Measure: summed span CE, nats, lower is better: digit 0.53, cardinal 1.71; ΔDEC = digit − cardinal = -1.17 (ε_dec = 0.5): **digit**.
 - Other measures (not deciding): decoder mean CE per token digit 0.030, cardinal 0.085; decoder sentence CE digit 7.75, cardinal 9.49; CTC span score digit -0.206, cardinal -1.040 (Δ -0.834); CTC sentence loss digit 38.12, cardinal 153.86; silent lean +0.74.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** digit
 
 **Notes:** ______
 
@@ -252,7 +252,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **decoder** (leak p 1.000, at or above 0.5). Measure: summed span CE, nats, lower is better: digit 0.59, cardinal 2.07; ΔDEC = digit − cardinal = -1.49 (ε_dec = 0.5): **digit**.
 - Other measures (not deciding): decoder mean CE per token digit 0.037, cardinal 0.086; decoder sentence CE digit 14.49, cardinal 18.29; CTC span score digit -1.243, cardinal -3.069 (Δ -1.825); CTC sentence loss digit 197.66, cardinal 361.10; silent lean +3.70.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** digit
 
 **Notes:** ______
 
@@ -272,7 +272,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **decoder** (leak p 0.995, at or above 0.5). Measure: summed span CE, nats, lower is better: digit 0.48, cardinal 1.87; ΔDEC = digit − cardinal = -1.39 (ε_dec = 0.5): **digit**.
 - Other measures (not deciding): decoder mean CE per token digit 0.034, cardinal 0.085; decoder sentence CE digit 8.61, cardinal 11.34; CTC span score digit -0.584, cardinal -2.004 (Δ -1.420); CTC sentence loss digit 73.49, cardinal 212.92; silent lean +2.58.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** digit
 
 **Notes:** ______
 
@@ -292,7 +292,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **CTC** (leak p 0.098, below 0.5). Span score, mean log-prob per frame over W, higher is better: digit -0.063, cardinal -0.537; Δ = cardinal − digit = -0.474 (ε = 0.02): **digit**.
 - Other measures (not deciding): CTC sentence loss digit 157.88, cardinal 195.63; decoder summed span CE digit 1.04, cardinal 7.50 (ΔDEC -6.46); decoder sentence CE digit 27.91, cardinal 34.34.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** digit
 
 **Notes:** ______
 
@@ -312,7 +312,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **CTC** (leak p 0.172, below 0.5). Span score, mean log-prob per frame over W, higher is better: digit -0.126, cardinal -0.752; Δ = cardinal − digit = -0.626 (ε = 0.02): **digit**.
 - Other measures (not deciding): CTC sentence loss digit 172.18, cardinal 208.30; decoder summed span CE digit 1.33, cardinal 6.93 (ΔDEC -5.60); decoder sentence CE digit 26.27, cardinal 32.01.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** digit
 
 **Notes:** ______
 
@@ -332,7 +332,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **decoder** (leak p 0.974, at or above 0.5). Measure: summed span CE, nats, lower is better: digit 0.53, cardinal 3.91; ΔDEC = digit − cardinal = -3.38 (ε_dec = 0.5): **digit**.
 - Other measures (not deciding): decoder mean CE per token digit 0.033, cardinal 0.156; decoder sentence CE digit 3.58, cardinal 7.25; CTC span score digit -0.570, cardinal -2.181 (Δ -1.612); CTC sentence loss digit 47.07, cardinal 185.49; silent lean -3.96.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** digit
 
 **Notes:** ______
 
@@ -353,7 +353,7 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **CTC** (leak p 0.253, below 0.5). Span score, mean log-prob per frame over W, higher is better: digit -0.223, cardinal -0.255; Δ = cardinal − digit = -0.032 (ε = 0.02): **digit**.
 - Other measures (not deciding): CTC sentence loss digit 194.66, cardinal 194.45; decoder summed span CE digit 8.97, cardinal 0.00 (ΔDEC +8.97); decoder sentence CE digit 39.92, cardinal 30.95.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** cardinal
 
 **Notes:** ______
 
@@ -374,9 +374,9 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **CTC** (leak p 0.279, below 0.5). Span score, mean log-prob per frame over W, higher is better: digit -0.313, cardinal -0.377; Δ = cardinal − digit = -0.064 (ε = 0.02): **digit**.
 - Other measures (not deciding): CTC sentence loss digit 308.78, cardinal 318.46; decoder summed span CE digit 21.71, cardinal 0.12 (ΔDEC +21.59); decoder sentence CE digit 62.52, cardinal 39.28.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** cardinal
 
-**Notes:** ______
+**Notes:** The span in the transcript is already the answer.
 
 ### 16. TVSpeech, pE1Dza6ezMU_1010912_1033376 s1
 
@@ -395,9 +395,9 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **CTC** (leak p 0.404, below 0.5). Span score, mean log-prob per frame over W, higher is better: digit -0.400, cardinal -0.596; Δ = cardinal − digit = -0.197 (ε = 0.02): **digit**.
 - Other measures (not deciding): CTC sentence loss digit 42.49, cardinal 56.54; decoder summed span CE digit 11.75, cardinal 0.03 (ΔDEC +11.72); decoder sentence CE digit 29.25, cardinal 15.06.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** cardinal
 
-**Notes:** ______
+**Notes:** The span in the transcript is already the answer.
 
 ### 17. TVSpeech, pE1Dza6ezMU_1644640_1672256 s0
 
@@ -416,9 +416,9 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **CTC** (leak p 0.110, below 0.5). Span score, mean log-prob per frame over W, higher is better: digit -0.228, cardinal -0.280; Δ = cardinal − digit = -0.052 (ε = 0.02): **digit**.
 - Other measures (not deciding): CTC sentence loss digit 52.03, cardinal 58.80; decoder summed span CE digit 18.71, cardinal 2.55 (ΔDEC +16.16); decoder sentence CE digit 33.09, cardinal 16.99.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** cardinal
 
-**Notes:** ______
+**Notes:** The span in the transcript is already the answer.
 
 ### 18. TVSpeech, pE1Dza6ezMU_1786976_1814048 s0
 
@@ -437,9 +437,9 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **CTC** (leak p 0.284, below 0.5). Span score, mean log-prob per frame over W, higher is better: digit -0.257, cardinal -0.400; Δ = cardinal − digit = -0.143 (ε = 0.02): **digit**.
 - Other measures (not deciding): CTC sentence loss digit 97.99, cardinal 113.03; decoder summed span CE digit 21.99, cardinal 3.13 (ΔDEC +18.86); decoder sentence CE digit 44.89, cardinal 26.24.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** cardinal
 
-**Notes:** ______
+**Notes:** The span in the transcript is already the answer.
 
 ### 19. TVSpeech, pE1Dza6ezMU_1837744_1864160 s1
 
@@ -458,9 +458,9 @@ Items 1–13 follow the order of FLEURS report §6.1 G; items 14–19 follow TVS
 - Deciding scorer: **CTC** (leak p 0.210, below 0.5). Span score, mean log-prob per frame over W, higher is better: digit -0.356, cardinal -0.404; Δ = cardinal − digit = -0.049 (ε = 0.02): **digit**.
 - Other measures (not deciding): CTC sentence loss digit 59.36, cardinal 63.26; decoder summed span CE digit 20.82, cardinal 2.31 (ΔDEC +18.51); decoder sentence CE digit 31.44, cardinal 12.88.
 
-**Heard:** ______ (digit / cardinal / variant / unclear)
+**Heard:** cardinal
 
-**Notes:** ______
+**Notes:** The span in the transcript is already the answer.
 
 ## Limitations
 
