@@ -18,7 +18,7 @@
 | Rebuild after pinning | same image ID `sha256:e9b2268ad4a0…`, every step `CACHED`, no layer downloaded, 5.7 s; CUDA guard passed again |
 | CUDA guard (build and `docker run`) | `torch 2.15.0+cpu`, `torchaudio 2.11.1+cpu`; `torch.version.cuda` is `None`; `torch.cuda.is_available()` and `torch.backends.mps.is_available()` are `False`; no `nvidia-*`, `cuda-*` or `triton` among the 96 installed distributions; `align.model.device()` returns `"cpu"` |
 | No LaTeX | `latex`, `pdflatex`, `xelatex`, `lualatex`, `dvisvgm` and `tex` are absent, and there is no `texmf`/`texlive` tree |
-| Test suite | see "Run the test suite" (counts per base commit) |
+| Test suite | 0 failures in the container with the tests of `qa-reviewer/phase-b-verification-build` @ `9ff642c`; counts and history in "Run the test suite" |
 | Manim render | `AlignmentPathDigitYear` at `-ql` in 7.8 s, offline, scene and data read-only, no `Tex/` cache written. Text is clipped on the right, so container renders are not report figures yet; see "Render the method animations" |
 
 Checked on the host before the build (the Mac items were not re-run on 2026-12-02):
@@ -127,31 +127,44 @@ Pinned digests never change by themselves. Bump them on purpose, for example for
 
 ## Run the test suite
 
-Counts were measured on 2026-12-02 from main at **`27b5dfa`**. They change whenever tests are added, so always compare them with a run of the same commit on the Mac. `27b5dfa` differs from the qa merge `0c05269` only in `docs/team/pipeline-state.md`, so the Mac counts recorded at `0c05269` hold.
+**The current counts use the tests of `qa-reviewer/phase-b-verification-build` @ `9ff642c`.** That branch implements the user's decision of 2026-12-02, verbatim: "P1: RUND-09 git check, P2: RPT-00 reports check, P3: DOCK skip wording". qa measured them on 2026-12-02 in this image (`sha256:e9b2268ad4a0…`, not rebuilt), with `9ff642c`'s `tests/` mounted read-only over `/app/tests`.
+- Counts change whenever tests are added, so always compare them with a run of the same commit on the Mac.
+- **The image copies `tests/` at build time.** The image built from `27b5dfa` therefore still holds the older tests and gives the history counts below. After `9ff642c` is merged, either rebuild the image or mount the merged `tests/` read-only with `-v <repo>/tests:/app/tests:ro`.
 
 **What the image does not have.** Several tests read files from the repository tree rather than from the package. The image holds only `src/`, `tests/` and four root files, and it has no `git`:
-- `tests/test_docker_static.py` needs `Dockerfile`, `.dockerignore` and `animations/`;
-- `tests/test_report_format.py` needs `docs/reports/`;
-- RUND-09 (`test_eval_run.py::test_run_manifest_git_commit_is_the_code_commit`) runs `git rev-parse HEAD`.
+- `tests/test_docker_static.py` needs `Dockerfile`, `.dockerignore` and `animations/`. Without them its 65 items skip with "no Dockerfile/.dockerignore in this tree (not merged yet, or running inside the image)".
+- `tests/test_report_format.py` needs `docs/reports/`. RPT-00 (`test_the_run_reports_are_found_and_name_their_dataset`) skips only when the whole `docs/` folder is absent, as in the image. On the host, an empty or missing `docs/reports/` still fails.
+- RUND-09 (`test_eval_run.py::test_run_manifest_git_commit_is_the_code_commit`) runs `git rev-parse HEAD`. In the image there is neither `git` nor `.git`. The test first asserts that the run manifest records `git_commit: "unknown"` (the driver's fallback, see "Run an evaluation"), and then skips. That assertion passes in all three runs. In a git checkout without `git`, the test still fails.
 
-To compare with the Mac, mount those files read-only (run 2 below). RUND-09 fails in the container in every configuration, because the test catches a nonzero exit code from `git` but not a missing `git` binary (`FileNotFoundError: 'git'`). The run driver itself handles a missing `git` and records `git_commit: "unknown"` (see "Run an evaluation").
+To compare with the Mac, mount those files read-only (run 2 below).
 
-| Run | Where | Items | Passed | Skipped | Failed | Time |
-|---|---|---|---|---|---|---|
-| Mac, model off, with data and models | host (`0c05269` = `27b5dfa`) | 893 | 874 | 19 (`model`) | 0 | |
-| 1. Image only, no mounts, model off | container | 871 | 747 | 122 | 2 | 4.3 s |
-| 2. Data, models and repo tree mounted read-only, model off | container | 893 | **872** | **20** | **1** | 7.6 s |
-| 3. As 2, with `MASKED_ASR_RUN_MODEL=1` | container | 893 | **891** | **1** | **1** | 127.8 s |
+| Run | Where | Items | Passed | Skipped | Failed |
+|---|---|---|---|---|---|
+| Mac, model off, with data and models | host | 893 | 874 | 19 (`model`) | 0 |
+| 1. Tests only, no other mounts, model off | container | 871 | 747 | 124 | **0** |
+| 2. Data, models and repo tree mounted read-only, model off | container | 893 | **872** | **21** (19 `model`, CTC-11, RUND-09) | **0** |
+| 3. As 2, with `MASKED_ASR_RUN_MODEL=1` | container | 893 | **891** | **2** (CTC-11, RUND-09) | **0** |
 
-- **Run 2 compared with the Mac:** the same 893 items, and two differ.
-  - RUND-09 fails (no `git`, see above). It passes on the Mac.
-  - CTC-11 (`test_align_ctc.py::test_force_align_accepts_mps_log_probs_and_aligns_on_cpu`) skips with "no MPS device". This is expected: MPS never exists in a Linux container. It passes on the Mac.
+- **Run 2 compared with the Mac:** the same 893 items, and two differ. Both skip in the container and pass on the Mac:
+  - RUND-09: no `git` and no `.git`, after its `"unknown"` check passes;
+  - CTC-11 (`test_align_ctc.py::test_force_align_accepts_mps_log_probs_and_aligns_on_cpu`): "no MPS device". This is expected, because MPS never exists in a Linux container.
   - The other 19 skips are the `model` items, as on the Mac.
-- **Run 3:** all 19 `model` items pass on the CPU, with the weights mounted read-only and `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1` and `--network none`. The two slowest are the TVSpeech subset run (71.8 s) and the TTS fixtures end-to-end run (31.7 s). The remaining skip is CTC-11 and the failure is RUND-09.
-- **Run 1:** with nothing mounted, the `data`, `synthetic`, `model` and tree-reading tests skip. Two items fail: RUND-09, and `test_report_format.py::test_the_run_reports_are_found_and_name_their_dataset`, which asserts that `docs/reports/` holds the two run reports. Its sibling tests skip on an empty parameter set instead. The item count is 871 rather than 893, because each parametrized report test with no report collapses into a single skipped item.
+- **Run 3:** all 19 `model` items pass on the CPU, with the weights mounted read-only and `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1` and `--network none`. The two remaining skips are CTC-11 and RUND-09. The run took about 125 s; the two slowest items were the TVSpeech subset run (71.8 s) and the TTS fixtures end-to-end run (31.7 s), measured at `27b5dfa`.
+- **Run 1:** with nothing else mounted, the `data`, `synthetic`, `model` and tree-reading tests skip, RPT-00 and RUND-09 included. The item count is 871 rather than 893, because each parametrized report test with no report collapses into one skipped item (40 report items become 18).
 - `--network none` proves the suite runs offline. `tests/conftest.py` blocks sockets anyway.
 
-**Run 1, image only:**
+**History: counts at `27b5dfa`, before P1–P3** (devops-builder, 2026-12-02, with the image's own tests). `27b5dfa` differs from `0c05269`, where the Mac counts were recorded, only in `docs/team/pipeline-state.md`.
+
+| Run | Items | Passed | Skipped | Failed | Time |
+|---|---|---|---|---|---|
+| 1 | 871 | 747 | 122 | 2 (RUND-09, RPT-00) | 4.3 s |
+| 2 | 893 | 872 | 20 | 1 (RUND-09) | 7.6 s |
+| 3 | 893 | 891 | 1 | 1 (RUND-09) | 127.8 s |
+
+- At that commit, RUND-09 failed with `FileNotFoundError: 'git'`, because it caught a nonzero exit code from `git` but not a missing binary.
+- RPT-00 failed when `docs/` was absent.
+
+**Run 1, image only.** Add `-v <repo>/tests:/app/tests:ro` if the image is older than the tests (see above):
 
 ```sh
 docker run --rm --network none masked-asr-alignment:dev uv run --frozen pytest -q
@@ -319,9 +332,10 @@ docker run --rm --network none \
 
 ## Open questions
 
-1. **The two test failures that happen only in the container.** RUND-09 and `test_the_run_reports_are_found_and_name_their_dataset` fail in the container because the image lacks `git` and `docs/`, not because of the code (see "Run the test suite"). Test changes belong to qa-reviewer, and a proposal is with the user. The image is not changed for them.
+None.
 
 Closed:
+- The two test failures that happened only in the container (RUND-09 and RPT-00): fixed in the tests by qa-reviewer on `qa-reviewer/phase-b-verification-build` @ `9ff642c` (user's decision, 2026-12-02: "P1: RUND-09 git check, P2: RPT-00 reports check, P3: DOCK skip wording"). The container now gives 0 failures in all three runs (see "Run the test suite"), and the image is unchanged.
 - Base image pinning (qa N8): pinned to digests, including the `# syntax=` frontend (user's decision, 2026-12-02: "Pin to digests (Recommended)"). See "Base images" and "Updating the base images".
 - Fonts in rendered scenes (qa N13): a fallback in `style.py` by manim-animator (user's decision, 2026-12-02: "Font fallback in style.py (Recommended)"). Until it is merged, container renders are not report figures.
 - GPU: recorded as a future direction only (user's decision, 2026-12-02: "Note it for later (Recommended)"). See "Future: GPU (H100, Linux server)".
