@@ -4,7 +4,7 @@ Which reading of a Thai number did the speaker use? This project scores both rea
 
 ## What this is
 
-A number such as 20 can be read **digit by digit** (สองศูนย์, "two zero") or as a **cardinal** (ยี่สิบ, "twenty"). For each number span in a clip, the project builds both readings into the full transcript, force-aligns each one to the audio, and compares a loss that is masked to the span. The lower loss wins. It then reports win rates and mean loss differences per number format (price, time, phone, date, plain), with bootstrap confidence intervals and a sentence-level cross-check. The goal and constraints are in `user_files/requirements.md` (local only, git-ignored).
+A number such as 20 can be read **digit by digit** (สองศูนย์, "two zero") or as a **cardinal** (ยี่สิบ, "twenty"). For each number span in a clip, the project builds both readings into the full transcript, force-aligns each one to the audio, and compares a loss that is masked to the span. The lower loss wins. It then reports win rates and mean loss differences per number format (price, time, phone, date, plain), with bootstrap confidence intervals and a sentence-level cross-check. The goal and constraints come from the user's requirements file, user_files/requirements.md, which is kept locally (git-ignored) and is not part of the repository.
 
 This is non-commercial research ([0000](docs/decisions/0000-gate-1-model-and-data.md), decision 3).
 
@@ -96,9 +96,9 @@ Neither dataset contains a phone-number span ([0003](docs/decisions/0003-number-
 
 ### Listening check
 
-The user listened to 19 selected spans ([docs/reports/2026-11-26-listening-list.md](docs/reports/2026-11-26-listening-list.md); §10 of each report).
-- **FLEURS:** 12 of the 13 digit winners were heard as digit. The 13th was heard as the variant `cardinal_jud`.
-- **TVSpeech:** all 6 spans where the method disagrees with the silver label were heard as cardinal, as the silver label says. For 5 of them, the user noted that listening was not needed because the transcript already spells the reading out, so those 5 are not independent evidence.
+The listening list has 19 selected spans, and the user filled in a Heard field for each ([docs/reports/2026-11-26-listening-list.md](docs/reports/2026-11-26-listening-list.md); §10 of each report). One listener; the list was not blind.
+- **FLEURS (items 1–13, the 13 digit winners):** the Heard field is digit on 12. The remaining one, item 6 (test/14078229348975221602.wav, "12.00 นาฬิกา"), was heard as the variant `cardinal_jud`, which is also the `variant_best` span.
+- **TVSpeech (items 14–19, the 6 spans where the method disagrees with the silver label):** the Heard field is cardinal on all 6, as the silver label says. For items 15–19 the user answered "Item was unnecessary": listening was not needed, because the transcript already spells the reading out. Those 5 rest on the transcript's written reading and are not independent evidence against the silver label. Only item 14 is ([0005](docs/decisions/0005-gate-4-results-review.md) §8).
 
 Listening is evidence on a small set, not a relabelling. No reported figure changed because of it.
 
@@ -125,8 +125,8 @@ Then run everything with `uv run --frozen …`. `uv.lock` pins every dependency.
 **Model weights and data are not in git.** `data/`, `models/` and `media/` are git-ignored.
 - Model A is expected under `models/typhoon-whisper-medium-ctc/` and `models/typhoon-whisper-medium/`, and the raw datasets under `data/raw/`, in the main checkout ([0000](docs/decisions/0000-gate-1-model-and-data.md), "Conditions on the downloads").
 - The loader checks the pinned revisions against the download records in `models/<repo>/.cache/huggingface/download/` ([docs/build/docker.md](docs/build/docker.md), "Run an evaluation on a manifest").
-- **Every download needs the user's approval first.** What was downloaded, and how, is recorded in [docs/research/datasets-downloaded.md](docs/research/datasets-downloaded.md).
-- The code finds the folders through `MASKED_ASR_MODELS_DIR` and `MASKED_ASR_DATA_DIR`. The tests also search upwards from the repo root.
+- **Every download needs the user's approval first.** The dataset downloads are recorded in [docs/research/datasets-downloaded.md](docs/research/datasets-downloaded.md). The model files and their pinned revisions are in [0000](docs/decisions/0000-gate-1-model-and-data.md), decision 1.
+- The code finds the folders through `MASKED_ASR_MODELS_DIR` and `MASKED_ASR_DATA_DIR`. If a variable is not set, the code (`align/model.py`, `data/paths.py`) and the tests search upwards for `models/` and `data/`, so a worktree inside the main checkout finds them.
 
 ## Running
 
@@ -194,7 +194,7 @@ See [docs/build/docker.md](docs/build/docker.md).
 
 ## Animations
 
-[animations/README.md](animations/README.md) describes five Manim scenes: the CTC alignment path of both readings, the span mask over W, and the candidate comparison, including a `digit_leak` span decided by the decoder. They use real clips from the recorded TVSpeech run. Extraction runs on the host with the model; rendering needs no model and no LaTeX. System libraries are listed in [docs/manim-setup.md](docs/manim-setup.md).
+[animations/README.md](animations/README.md) describes five Manim scenes: the CTC alignment path of both readings, the span mask over W, and the candidate comparison, including a `digit_leak` span decided by the decoder. They use real clips from the TVSpeech gate run `20261126-tvspeech-full-10b351a`, whose scores are byte-identical to those of `20261125-tvspeech-full-b69f3be`, the run the TVSpeech figures above come from (TVSpeech report, Provenance). Extraction runs on the host with the model; rendering needs no model and no LaTeX. System libraries are listed in [docs/manim-setup.md](docs/manim-setup.md).
 
 ## Repository layout
 
