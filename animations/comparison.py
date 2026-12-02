@@ -239,7 +239,7 @@ class DigitLeakDecoder(Scene):
         y_lab = txt("max P(digit symbol) per frame in W", size=14, color=CONTEXT_C)
         y_lab.next_to(axis, DOWN, buff=0.12).align_to(axis, LEFT)
         x_col = 1.4  # the right-hand column starts here; the left one keeps clear of it
-        left_right = x_col - 0.3
+        left_right = x_col - 0.5  # also clear of the ΔDEC axis's first tick label, which sits left of x_col
         greedy = VGroup()
         for t in range(w0, w1):
             s = d.greedy_symbols[t - d0]

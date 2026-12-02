@@ -70,5 +70,12 @@ The scenes need `MASKED_ASR_DATA_DIR` only to check the `scores.jsonl` hash. Wit
 
 ## Notes
 
-- Thai is drawn with `Text` (Pango), font Sukhumvit Set if present, otherwise Thonburi, Noto Sans Thai or Tahoma, else Pango's fallback. A combining mark shown alone in a trellis row label sits on a dim carrier อ (e.g. อี for the vowel ี).
+- Thai is drawn with `Text` (Pango). `style.py` uses the first installed font of this chain (`THAI_FONT_CHAIN`):
+  - Sukhumvit Set, Thonburi, Noto Sans Thai, Tahoma: the Mac fonts, so the Mac renders do not change;
+  - Waree, Loma, DejaVu Sans: fonts the Docker image already has (`fonts-thai-tlwg`, DejaVu). In the image the choice is Waree, a sans face with Thai, Latin, the minus sign − and ≤ ≥. Fontconfig takes the few symbols Waree lacks (Δ, ε, →, ←) from DejaVu Sans.
+
+  Without the chain, Pango's default in the image was DejaVu Serif, which is wider. Set `MASKED_ASR_ANIM_FONT` to try another font, for example to check the layout on the Mac.
+- **The layout does not depend on one font's widths.** `fit_width`, `fit_right` and `fit_frame` in `style.py` measure each long text after it is built and scale it down, never up, to its column or to the frame (margin 0.18). The title, subtitle, footer, captions, the stats column and the scene columns use them. Only the size can change, never the text: the 280 strings the five scenes show are identical on the Mac (Sukhumvit Set) and in the image (Waree).
+- A combining mark shown alone in a trellis row label sits on a dim carrier อ (e.g. อี for the vowel ี).
+- The tie band (`comparison.py`) stops just above the axis's tick labels and is drawn behind the axis, so it never covers the 0 label.
 - In all three clips the two candidates' own windows happen to be equal, so W equals both. `SpanMaskWindow` says so on screen.
