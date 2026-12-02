@@ -1,4 +1,17 @@
-## Pipeline State — v43 (2026-12-02)
+## Pipeline State — v44 (2026-12-02)
+Done: user (verbatim): "Update README.md and commit". README.md has no owner, so the lead assigned it to evaluation-analyst for this task only
+Done: `evaluation-analyst/readme` (2b67f6c, then fix 7a37258; README.md only); suite 913 / 884 / 29 / 0
+Done: qa `qa-reviewer/phase-b-readme`:
+  - round 1 (e110256): FAIL on B1 (the README said the user listened to all 19 and heard all 6 TVSpeech spans; contradicted by 0005 §8), notes N1–N5
+  - re-check (947a68f): PASS; the Thai-script check is clean (the Bengali glyphs were only in the builder's chat summary)
+Done: the helper merges `evaluation-analyst/readme` @ 7a37258 and `qa-reviewer/phase-b-readme` @ 947a68f with --no-ff, then commits this file (the user's "commit")
+Open for the user (from the README work):
+  - requirements.txt is unpinned and differs from uv.lock
+  - the pyproject description is a placeholder, and so is the console script
+  - khammoon is declared but not imported
+  - no project licence
+
+### v43 (2026-12-02)
 Current stage: Gate 4 follow-up (0005 §1). The listening notes are in; the FLEURS report goes final after qa and the user's merge
 Done: the user filled in the listening list (verbatim: "I just updated @docs/reports/2026-11-26-listening-list.md with my answers."). It is uncommitted in the main checkout. Heard: items 1–5 and 7–13 "digit"; item 6 "cardinal_jud"; items 14–19 "cardinal"
 Dispatched: evaluation-analyst `evaluation-analyst/listening-check`. It adds "Listening check" sections, quoted verbatim, to the FLEURS report (items 1–13) and the TVSpeech report (items 14–19); FLEURS is marked final; no figure changes; it reads the list from the main checkout and does not touch it
