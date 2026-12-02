@@ -208,7 +208,7 @@ Counts are collected items, with each parametrized case counted. Total: 893 item
   - RPT-00 skips only when the whole `docs/` is absent.
   - The DOCK-01 … 06 skip reason is reworded; the condition is unchanged.
   - Host (model off): **874 passed, 0 failed, 19 skipped**, as before.
-  - In the image `masked-asr-alignment:dev` (`--network none`, these tests mounted read-only): no mounts 747 / 124 / 0 (871 items); data, models and repo tree mounted read-only 872 / 21 / 0; the same with `MASKED_ASR_RUN_MODEL=1`, see the report `docs/quality/reports/2026-12-02-devops-builder-verification-build.md` §7.
+  - In the image `masked-asr-alignment:dev` (`--network none`, these tests mounted read-only): no mounts 747 / 124 / 0 (871 items); data, models and repo tree mounted read-only 872 / 21 / 0; the same with `MASKED_ASR_RUN_MODEL=1` 891 / 2 / 0 (report `docs/quality/reports/2026-12-02-devops-builder-verification-build.md` §7).
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
