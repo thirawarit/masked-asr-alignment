@@ -1,4 +1,9 @@
-## Pipeline State — v44 (2026-12-02)
+## Pipeline State — v45 (2026-12-02)
+Done: user (verbatim): "clear unnescessary worktrees and branch"; answers "Keep both branches" (the unmerged ones) and "Delete them all (Recommended)" (ignored files in the worktrees); approved the plan with "go"
+Done: a helper removed all 37 linked worktrees (3 unlocked first; --force only for agent-a791f8b093013ac70, which had only __pycache__), ran prune, and deleted 80 merged branches with `git branch -d` (none refused). `.claude` went from 48G to 68K
+Remaining branches: `claude-opus-5-5/masked-asr-alignment` (HEAD 1d1346a), plus `alignment-engineer/model-a-smoke-test` and `evaluation-analyst/tvspeech-run-2` (unmerged, kept by the user). Suite 884 / 29 / 0
+
+### v44 (2026-12-02)
 Done: user (verbatim): "Update README.md and commit". README.md has no owner, so the lead assigned it to evaluation-analyst for this task only
 Done: `evaluation-analyst/readme` (2b67f6c, then fix 7a37258; README.md only); suite 913 / 884 / 29 / 0
 Done: qa `qa-reviewer/phase-b-readme`:
