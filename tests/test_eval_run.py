@@ -311,7 +311,16 @@ def test_run_manifest_git_commit_is_the_code_commit(fake):
     _, out = _fleurs(fake)
     m = json.loads(out.files["manifest"].read_text(encoding="utf-8"))
     pkg = Path(run_mod().__file__).resolve().parent
-    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=pkg, capture_output=True, text=True)
+    try:
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=pkg, capture_output=True, text=True)
+    except FileNotFoundError:
+        # P1 (user-approved 2026-12-02): no git binary. In a git checkout that is a
+        # failure, as before; outside one (the Docker image), the driver must fall
+        # back to "unknown" (run.py `_git_state`), and only then the test skips.
+        if (pkg.parents[2] / ".git").exists():
+            raise
+        assert m["git_commit"] == "unknown"
+        pytest.skip("git is not installed and this tree is not a git checkout")
     if head.returncode != 0:
         pytest.skip("the package is not in a git checkout")
     assert m["git_commit"] == head.stdout.strip()
