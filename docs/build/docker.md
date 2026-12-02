@@ -128,7 +128,8 @@ Pinned digests never change by themselves. Bump them on purpose, for example for
 ## Run the test suite
 
 **The current counts use the tests of `qa-reviewer/phase-b-verification-build` @ `9ff642c`.** That branch implements the user's decision of 2026-12-02, verbatim: "P1: RUND-09 git check, P2: RPT-00 reports check, P3: DOCK skip wording". qa measured them on 2026-12-02 in this image (`sha256:e9b2268ad4a0…`, not rebuilt), with `9ff642c`'s `tests/` mounted read-only over `/app/tests`.
-- Counts change whenever tests are added, so always compare them with a run of the same commit on the Mac.
+- Counts change whenever tests are added, so always compare them with a run of the same commit on the Mac. **Every run table here names the commit whose tests it used.**
+- Once the qa branches are merged (`qa-reviewer/phase-b-verification-build` @ `9ff642c` and `qa-reviewer/phase-b-container-font` @ `9d71c1b`, with `manim-animator/container-font` @ `ded0d28`), the host suite has **913 items in 35 files**. qa measured 884 passed, 29 skipped and 0 failed on the host. The 20 new items are ANIM-01 and ANIM-02, and the 29 skips are 19 `model` items plus 10 ANIM-02 font cases. The container tables below were measured before those 20 items existed, so they show 893.
 - **The image copies `tests/` at build time.** The image built from `27b5dfa` therefore still holds the older tests and gives the history counts below. After `9ff642c` is merged, either rebuild the image or mount the merged `tests/` read-only with `-v <repo>/tests:/app/tests:ro`.
 
 **What the image does not have.** Several tests read files from the repository tree rather than from the package. The image holds only `src/`, `tests/` and four root files, and it has no `git`:
@@ -184,6 +185,30 @@ docker run --rm --network none \
 ```
 
 **Run 3, with the model.** Add `-e MASKED_ASR_RUN_MODEL=1` to run 2. This loads about 3 GB and runs on the CPU.
+
+**The animation frame check (ANIM-01, ANIM-02)** lives in `tests/test_animation_frame.py`, with the helper `tests/_anim_frame_runner.py`, on `qa-reviewer/phase-b-container-font` @ `9d71c1b`.
+- What it does: it dry-runs every scene and checks that all `Text` stays inside the frame. ANIM-01 uses the font `style.py` picks; ANIM-02 forces Waree, DejaVu Serif and Verdana.
+- It is marked `data`. It skips without `/data`, without `animations/` next to `tests/`, or without the extracted JSON. In the image, Verdana's 5 cases skip because Verdana is not installed.
+- None of the runs above exercises it: even run 2, which mounts `animations/` and `/data`, has no JSON. To run it in the container:
+
+```sh
+docker run --rm --network none \
+  -v <main>/data:/data:ro \
+  -v <main>/media/animation_data:/media/animation_data:ro \
+  -v <repo>/animations:/app/animations:ro \
+  -v <repo>/tests:/app/tests:ro \
+  masked-asr-alignment:dev uv run --frozen pytest -q tests/test_animation_frame.py
+```
+
+- Each mount is there for one reason:
+  - the test looks for `animations/` beside `tests/`, so both are mounted under `/app`;
+  - the image's `MASKED_ASR_ANIM_DATA=/media/animation_data` points at the JSON;
+  - the scenes' `scores.jsonl` hash check reads `/data`.
+- Manim writes only under pytest's `tmp_path` in `/tmp`, so every mount is read-only.
+- Drop the `tests/` mount once the image is rebuilt from a tree that contains these tests.
+- qa ran these tests in this image (`e9b2268a…`, not rebuilt, `--network none`) with an equivalent setup: `--rootdir` on a read-only mounted tree, plus `animations/` and `media/animation_data` read-only.
+  - The command above is derived from the test's path handling. It is not copied from qa's run, and devops-builder has not run it.
+  - qa measured about 45 s for the three font configurations in the image.
 
 `<main>` is the absolute path of the main checkout. `models/` and `data/` live only there (0000, "Conditions on the downloads").
 
