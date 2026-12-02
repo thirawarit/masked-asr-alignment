@@ -229,6 +229,11 @@ def _caveat_cases():
 # ---- which files ------------------------------------------------------------------------------
 def test_the_run_reports_are_found_and_name_their_dataset():
     # RPT-00 (0005 §4): both existing run reports are checked; each file name names one dataset
+    # P2 (user-approved 2026-12-02): skip only when the whole docs/ is absent (the Docker
+    # image). An empty or missing docs/reports/ still fails: this test is the guard against
+    # the parametrized siblings below silently skipping on an empty parameter set.
+    if not (REPO_ROOT / "docs").is_dir():
+        pytest.skip("no docs/ in this tree (the Docker image holds only src/ and tests/)")
     names = {p.name for p in REPORTS}
     assert KNOWN_REPORTS <= names
     for p in REPORTS:

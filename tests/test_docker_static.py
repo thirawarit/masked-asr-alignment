@@ -32,7 +32,7 @@ ANIMATIONS = REPO / "animations"
 
 needs_docker_files = pytest.mark.skipif(
     not (DOCKERFILE.is_file() and DOCKERIGNORE.is_file()),
-    reason="no Dockerfile/.dockerignore in this tree (0005 §5 side task not merged)",
+    reason="no Dockerfile/.dockerignore in this tree (not merged yet, or running inside the image)",
 )
 
 # --------------------------------------------------------------------------- #
