@@ -6,11 +6,11 @@ Which reading of a Thai number did the speaker use? This project scores both rea
 
 A number such as 20 can be read **digit by digit** (สองศูนย์, "two zero") or as a **cardinal** (ยี่สิบ, "twenty"). For each number span in a clip, the project builds both readings into the full transcript, force-aligns each one to the audio, and compares a loss that is masked to the span. The lower loss wins. It then reports win rates and mean loss differences per number format (price, time, phone, date, plain), with bootstrap confidence intervals and a sentence-level cross-check. The goal and constraints come from the user's requirements file, user_files/requirements.md, which is kept locally (git-ignored) and is not part of the repository.
 
-This is non-commercial research ([0000](docs/decisions/0000-gate-1-model-and-data.md), decision 3).
+This is non-commercial research ([0000](docs/decisions/0000-gate-1-model-and-data.md), decision 3, as amended by [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md): data the user provides locally may be used).
 
 ## Method in brief
 
-The method spec is [0001](docs/decisions/0001-scoring-method.md), amended by [0002](docs/decisions/0002-decoder-scorer-for-digit-leak.md), [0004](docs/decisions/0004-tvspeech-calibration-and-group-ci.md) and [0005](docs/decisions/0005-gate-4-results-review.md), and clarified by [0003](docs/decisions/0003-number-formats-and-coverage.md). Those records are the authority; this is a summary.
+The method spec is [0001](docs/decisions/0001-scoring-method.md), amended by [0002](docs/decisions/0002-decoder-scorer-for-digit-leak.md), [0004](docs/decisions/0004-tvspeech-calibration-and-group-ci.md) and [0005](docs/decisions/0005-gate-4-results-review.md), and clarified by [0003](docs/decisions/0003-number-formats-and-coverage.md). [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md) adds a generic TSV + audio input. Those records are the authority; this is a summary.
 
 - **Model A** ([0000](docs/decisions/0000-gate-1-model-and-data.md)): the character-CTC head `typhoon-ai/typhoon-whisper-medium-ctc` @ `da0a5a6988bc2f5fad6435632efba487e79e986c`, on the frozen encoder `typhoon-ai/typhoon-whisper-medium` @ `945a87c38a2a6390e43dbca1d09c060fd4c00bc2`. Pinned revisions, `.safetensors` only, no `trust_remote_code`. It runs in fp32 on MPS or the CPU.
 - **Spans and candidates** ([0001](docs/decisions/0001-scoring-method.md) §3–4, [0003](docs/decisions/0003-number-formats-and-coverage.md)):
@@ -94,6 +94,12 @@ Run `20261126-fleurs-full-10b351a`. Its results are reportable because the TVSpe
 
 Neither dataset contains a phone-number span ([0003](docs/decisions/0003-number-formats-and-coverage.md)). Price and time are thin. A plan for Porjai Central (CC-BY-SA-4.0) is on file in [docs/research/datasets.md](docs/research/datasets.md) §9. The user decided not to download it for now, so nothing was downloaded and phone stays "no data" ([0005](docs/decisions/0005-gate-4-results-review.md) §7).
 
+### partial_gigaspeech2: input built, not yet scored
+
+A third dataset, provided locally by the user ([0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md)). Its manifest is built with the generic TSV + audio input: 8,305 clips, 10.7 h, 0 dropped (none is longer than 30 s), 16 kHz mono ([docs/research/datasets.md](docs/research/datasets.md) §10). Numbers are written as digits, so it takes the same span path as FLEURS. Its licence is recorded as "unknown (user-provided)".
+
+**No scoring run has been made.** Before one, these are to be decided (0006, "Deferred"): span rules for "/" (5/2), digit ranges (4-5) and "โควิด-19"; a source-group key for the group CI; and the report-format tests for a third dataset name. It will be reported on its own, never pooled.
+
 ### Listening check
 
 The listening list has 19 selected spans, and the user filled in a Heard field for each ([docs/reports/2026-11-26-listening-list.md](docs/reports/2026-11-26-listening-list.md); §10 of each report). One listener; the list was not blind.
@@ -138,7 +144,11 @@ Build the clip manifests from `data/raw/` (no network):
 uv run --frozen python -m masked_asr_alignment.data.build --dataset all
 ```
 
-A local TSV + audio folder (`id<TAB>transcript`, `<id>.wav` in `audio/` or `matched_audio/`; 0006) is built on its own, e.g. `uv run --frozen python -m masked_asr_alignment.data.build --tsv-input data/raw/partial-gigaspeech2 --name partial_gigaspeech2` (options `--license`, `--split`, `--tsv`, `--audio-dir`).
+A local TSV + audio folder (`id<TAB>transcript`, plus `<id>.wav` in `audio/` or `matched_audio/`; [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md)) is built on its own (options `--license`, `--split`, `--tsv`, `--audio-dir`):
+
+```sh
+uv run --frozen python -m masked_asr_alignment.data.build --tsv-input data/raw/partial-gigaspeech2 --name partial_gigaspeech2
+```
 
 Score a dataset manifest. One run is one dataset. Run TVSpeech first, because its prior check gates FLEURS:
 
@@ -177,7 +187,7 @@ The `masked-asr-alignment` console script in `pyproject.toml` only prints a gree
 uv run --frozen pytest
 ```
 
-- The suite has **913 items**. With the model tests off, the last check gave **884 passed, 29 skipped, 0 failed** ([docs/quality/catalog.md](docs/quality/catalog.md), "Tests"). The 29 skips are 19 `model` items and 10 animation font cases for fonts that are not installed.
+- The suite has **957 items**. With the model tests off, the last check gave **928 passed, 29 skipped, 0 failed** ([docs/quality/catalog.md](docs/quality/catalog.md), "Tests"). The 29 skips are 19 `model` items and 10 animation font cases for fonts that are not installed.
 - **Markers** (registered in `tests/conftest.py`):
   - `model` needs `models/`. It is **skipped unless `MASKED_ASR_RUN_MODEL=1`**, even when `models/` is present, because these tests load about 3 GB and peak at about 5 GB. Run them with `MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model`.
   - `data` needs `data/raw/`, and `synthetic` needs `data/synthetic/`. Both skip when their folder is absent.
@@ -202,7 +212,7 @@ See [docs/build/docker.md](docs/build/docker.md).
 
 ```
 src/masked_asr_alignment/
-  data/        manifests from the raw datasets, audio loading, TTS fixtures
+  data/        manifests from the raw datasets and from TSV + audio folders, audio loading, TTS fixtures
   numbers/     normalization, number spans, digit and cardinal candidates
   align/       model A loading, emissions, CTC forced alignment, window W
   scoring/     CTC span score and digit-leak detector, decoder span CE
@@ -211,7 +221,7 @@ src/masked_asr_alignment/
 tests/         the pytest suite
 animations/    Manim scenes
 docs/
-  decisions/   0000–0005: model, data and method decisions
+  decisions/   0000–0006: model, data and method decisions
   research/    model and dataset research
   reports/     run reports and the listening list
   quality/     test catalog and QA reports
@@ -226,6 +236,7 @@ data/, models/, media/    git-ignored, local only
 - **Model A**, as recorded in [docs/research/asr-models.md](docs/research/asr-models.md): the CTC head `typhoon-ai/typhoon-whisper-medium-ctc` is Apache-2.0, and the encoder `typhoon-ai/typhoon-whisper-medium` is MIT. No extra terms appear on either card.
 - TVSpeech (typhoon-ai/TVSpeech) is licensed CC-BY; the licence version is not stated.
 - FLEURS (google/fleurs) is licensed CC-BY-4.0.
+- partial_gigaspeech2 (user-provided, local only): the licence is recorded as "unknown (user-provided)" ([0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md)).
 - No licence is stated for this project's own code: the repository has no licence file.
 
 ## Team and process
