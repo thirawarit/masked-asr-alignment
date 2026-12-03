@@ -7,6 +7,7 @@
   - `docs/decisions/0002-decoder-scorer-for-digit-leak.md` (2026-11-21; amends 0001 §7 and answers the Phase A questions in "Clarifications of 0001")
   - `docs/decisions/0004-tvspeech-calibration-and-group-ci.md` (v2, 2026-11-25; decision 3 and §3 amend 0001 §8: a second, group-level CI)
   - `docs/decisions/0005-gate-4-results-review.md` (2026-11-26; §3 amends 0001 §4 and §8: the variant comparison rule and the `variant_best` flag; §4: the report-format markers). Accepted by the user at Gate 4; the user's answers for these two parts, verbatim: "Accept, and add a flag (Recommended)" and "Manim animations, Docker image, Report-format checks". It was not yet committed when these tests were written; they follow the Accepted text in the main checkout. Its §6 (lead decisions after qa Phase A @ 8ff33aa) closes PLAN-21 … 23 and the five Phase A questions.
+  - `docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md` (2026-12-03; decisions 2–4: the generic TSV + audio input and `partial_gigaspeech2`). Accepted by the user, verbatim: "Approve as proposed (Recommended)". Not yet committed when TSV-01 … 23 were written (branch `qa-reviewer/phase-a-0006-tsv-input`, base b636378); they follow the Accepted text in the main checkout.
 - Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); updated on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31); latest update on `qa-reviewer/phase-b-n1-n3-fix` (Phase B of the N1–N3 fix: RGRP-32 … 34 for `out` paths that are ancestors of run_dir or pass through it; then RGRP-35 … 37 and stricter RGRP-32/33 for the lead's answers on B1, PLAN-19 and PLAN-20); latest update on `qa-reviewer/phase-b-fleurs-run` (Phase B of the FLEURS run report: PLAN-02 retired; check proposals PROP-08 and PROP-10 for PLAN-08 and PLAN-10, not built); latest update on `qa-reviewer/phase-a-0005` (Phase A for 0005 §3 and §4: VAR-01 … 21, RVAR-00 … 04, RPT-00 … 09; PROP-08a/b and PROP-10a–e became tests; PLAN-08 and PLAN-10 closed, PLAN-21 … 23 opened; then, for the lead decisions of 0005 §6, VAR-22 … 25, RVAR-05 and RPT-10 … 15, closing PLAN-21 … 23); latest update on `qa-reviewer/phase-b-0005-build` (Phase B of the 0005 §3/§4/§6 build: VAR-26 for the accepted symmetric tie band, RPT-16 for printed hashes outside the Provenance run blocks); latest update on `qa-reviewer/phase-b-side-tasks-2` (Phase B of the 0005 §5 side tasks: DOCK-01 … 07, committed from the staged copy of the first run's review; then re-check round 1 and the merge of main at 12bdb66); latest update on `qa-reviewer/phase-b-verification-build` (Phase B of the Docker verification build: P1–P3, user-approved, for RUND-09, RPT-00 and the DOCK skip reason in the image; no item added); latest update on `qa-reviewer/phase-b-container-font` (Phase B of `manim-animator/container-font`: ANIM-01 and ANIM-02, the frame check of the animations, a lead decision; then the merge of `qa-reviewer/phase-b-verification-build` @ 9ff642c and the final re-check before the merge gate)
 - Status values:
   - `active`: written; it runs now and fails until the module is built.
@@ -151,6 +152,11 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 | | `build_tts_manifest` | `(data_dir=None) -> meta`. Checks `cases.json` against `CASES` and the wavs (only whitespace may differ, and the differences are listed), then writes `<root>/synthetic/tts_kanya/manifest.jsonl` and `manifest.meta.json` (wav sha256 values). The wavs and `cases.json` are not changed. |
 | | `load_tts_fixtures` | `(data_dir=None, verify=True) -> list[TtsFixture]`. `FileNotFoundError` without a manifest; with `verify`, `ValueError` if a wav's sha256, rate or length differs. The fixture manifest is **not** a `Clip` manifest; write `[f.as_clip() ...]` with `manifest.write_manifest` to run it through `eval.run`. |
 | `data.manifest` | `write_manifest_records` | `(path, records) -> int`. One JSON object per line, UTF-8 (not escaped), atomic. `write_manifest` is built on it. |
+| `data.tsv_input` (0006, proposed by qa) | `DEFAULT_LICENSE`, `DEFAULT_SPLIT`, `AUDIO_DIR_NAMES` | `"unknown (user-provided)"`; `"test"`; `("audio", "matched_audio")`. |
+| | `check_dataset_name` | `(name) -> name`. `ValueError` unless `[a-z0-9_]+` (full match), not `"tvspeech"`, not starting `"fleurs"`. |
+| | `load_tsv_input` | `(folder, name, root, license=DEFAULT_LICENSE, split=DEFAULT_SPLIT, tsv=None, audio_dir=None) -> list[Clip]`, one per TSV line in TSV order; `clip_id` the TSV id. `tsv` and `audio_dir` are paths, a relative one taken relative to `folder`; without them, the folder's single `*.tsv` and whichever of `AUDIO_DIR_NAMES` exists. `ValueError` for: a bad name; a line without exactly 2 tab-separated fields; an empty or duplicate id (named in the message); ids and `<id>.wav` files not 1:1 (the missing or extra name in the message); 2+ TSVs without `tsv`. Transcript kept byte for byte (no csv quoting, no strip). `audio_row` None, `audio_path` relative to `root`, `source_name` `<id>.wav`, `source_revision` the TSV sha256, rate / frames / duration from the WAV header, FLEURS-only fields and `gender` None. Writes nothing. |
+| `data.build` (0006) | `build_tsv_input` | `(root, folder, name, license=..., split=..., tsv=None, audio_dir=None) -> meta`, through the existing `_summarize` (dataset `name`, `source_revision` the TSV sha256). `meta["sources"] = {"tsv": {"path": <relative to root>, "sha256": …}, "wav_sha256": {<WAV file name>: <sha256>}}` with every WAV, dropped ones included. The input folder is not changed. |
+| | `main` | adds `--tsv-input FOLDER --name NAME [--license L] [--split S] [--tsv F] [--audio-dir D]`; with `--tsv-input`, only that input is built, `--name` is required, and a bad name fails with nothing written. `--dataset fleurs_th_th\|tvspeech\|all` and `BUILDERS` are unchanged. |
 
 ### Lead decisions on data (recorded 2026-11-21, Phase B of `data-curator/data-build`)
 - **Manifests** live at `<data root>/interim/manifests/<dataset>.jsonl`, one record per kept clip (`Clip` fields), plus `<dataset>.meta.json`. The meta holds the source revision, licence, counts, dropped ids with durations, and the source sha256 values.
@@ -164,7 +170,7 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 913 items in 35 files.
+Counts are collected items, with each parametrized case counted. Total: 952 items in 36 files.
 - 261 before 0002.
 - 334 after round 1.
 - 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
@@ -216,7 +222,12 @@ Counts are collected items, with each parametrized case counted. Total: 913 item
   - Without the extracted animation JSON all 20 skip.
   - The ANIM items are independent of P1–P3: `qa-reviewer/phase-b-verification-build` @ 9ff642c was merged into this branch with no change to either side's tests (catalog text only).
   - Final re-check before the merge gate (2026-12-02, report `docs/quality/reports/2026-12-02-final-recheck-merge-gate.md`): a scratch clone of 27b5dfa, plus the user's listening list (blob e4779910…), plus the six gate branches merged with `--no-ff` (this branch at eb3a633), a git checkout, with the main checkout's data, models and animation JSON, model off: **913 items, 884 passed, 0 failed, 29 skipped** (19 `model`, 10 ANIM-02 Waree and DejaVu Serif). In the image, docker.md's ANIM recipe as written: 15 passed, 5 skipped (Verdana).
-  The 35 file rows below sum to 913.
+- 952 now: +39 for 0006 Phase A (branch `qa-reviewer/phase-a-0006-tsv-input`, base b636378): TSV-01 … 23 in `tests/test_data_tsv_input.py` (TSV-02 ×9, TSV-03 ×4, TSV-06 ×2, TSV-11 ×2, TSV-20 ×4; TSV-23 `data`). On the base (worktree, model off): **887 passed, 36 failed, 29 skipped**.
+  - 34 failures are the new items that need the build (`ModuleNotFoundError` for `data.tsv_input`, or `SystemExit` from the unknown `--tsv-input` option).
+  - 5 new items pass now: TSV-21 (a guard that must keep passing) and TSV-20 ×4 (today only because `--tsv-input` is an unknown option; after the build they check the name rule and the required `--name`).
+  - 2 failures are not from this branch: MAN-07 and MAN-08 (`tests/test_data_manifests.py`) fail with `FileNotFoundError` because `data/raw/fleurs_th_th/.cache/` and `data/raw/tvspeech/.cache/` (the `hf download` metadata) are no longer in the main checkout's data folder (both folders' mtimes are 2026-12-03 09:50). They passed in the 913-item count.
+  - Checked with a scratch reference (`refimpl_0006.py`, loaded as a pytest plugin, session scratchpad, on no branch): all 39 TSV items pass, TSV-23 included on the real folder (8,305 clips, 10.71 h, 0 dropped).
+  The 36 file rows below sum to 952.
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -253,6 +264,7 @@ Counts are collected items, with each parametrized case counted. Total: 913 item
 | `test_constants.py` | constants | 10 | +2; +1 CON-09; +1 CON-10 (was PLAN-01) |
 | `test_data_loading.py` | data.* | 13 (2 `data`) | — |
 | `test_data_manifests.py` | built data vs raw sources | 11 (all `data`) | new (PLAN-13) |
+| `test_data_tsv_input.py` | data.tsv_input, data.build TSV input (0006 dec. 2–4) | 39 (1 `data`) | new (TSV-01 … 23) |
 | `test_project_limits.py` | all of src/ (static) | 22 | +1 LIM-07 |
 | `test_helpers_selfcheck.py` | test oracles and the `model` gate | 7 | +4 in round 2 (SELF-04) |
 
@@ -834,11 +846,45 @@ Added by a lead decision in Phase B of `manim-animator/container-font` (the buil
 
 ANIM-01 alone does not reproduce the container overflow on a Mac (Sukhumvit Set fits at 27b5dfa); ANIM-02 with Verdana does. The Verdana case goes beyond the lead's "matching layout is enough" for the image font; see the report's open questions. Overlap between texts, and N11 (the tie band over the 0 label), stay manual checks on rendered stills.
 
+### 0006: generic TSV + audio input (`tests/test_data_tsv_input.py`)
+Fake folders `<tmp>/raw/my-set/` with a TSV and 16 kHz mono PCM_16 noise WAVs; the data root is `tmp_path`. Five transcripts hold digits, `,`, `.`, `/`, `-`, a `"` quote, Thai digits, a double space and U+200B. No model is run.
+
+| ID | What it checks | Spec | Status |
+|---|---|---|---|
+| TSV-01 | `DEFAULT_LICENSE`, `DEFAULT_SPLIT`, `AUDIO_DIR_NAMES` values | dec. 2 | active |
+| TSV-02 (×9) | `check_dataset_name` refuses `tvspeech`, `fleurs_x`, `fleurs`, `fleurs_th_th`, `Bad-Name`, `bad name`, `""`, `x.y`, a Thai name | dec. 2 | active |
+| TSV-03 (×4) | accepts `partial_gigaspeech2`, `x`, `set_2`, `my_fleurs` (only a *leading* `fleurs` is refused) | dec. 2 | active |
+| TSV-04 | `load_tsv_input` applies the name rule (`ValueError`) | dec. 2 | active |
+| TSV-05 | 2-field lines give clips in TSV order; each transcript's UTF-8 bytes equal the TSV field's | dec. 2 "kept unchanged" | active |
+| TSV-06 (×2) | a 3-field or 1-field line is `ValueError` (its WAV exists, so the field count is the only fault) | dec. 2 | active |
+| TSV-07 | a duplicate id is `ValueError` naming the id | dec. 2 | active |
+| TSV-08 | an empty id is `ValueError` | dec. 2 | active |
+| TSV-09 | a missing `<id>.wav` is `ValueError` naming the id | dec. 2 (1:1) | active |
+| TSV-10 | an extra WAV is `ValueError` naming it | dec. 2 (1:1) | active |
+| TSV-11 (×2) | `audio/` and `matched_audio/` are both found | dec. 2 | active |
+| TSV-12 | `tsv=` and `audio_dir=` (relative to the folder) select one of two TSVs and a non-standard audio folder; `source_revision` is that TSV's sha256 | dec. 2 | active |
+| TSV-13 | two TSVs and no `tsv=` is `ValueError` | dec. 2 | active |
+| TSV-14 | Clip fields: dataset = name; `audio_row` None; `audio_path` relative and resolving to the WAV; `source_name` `<id>.wav`; `source_revision` TSV sha256; licence and split defaults; FLEURS fields and `gender` None; rate, `n_samples` and duration from the header | dec. 2 | active |
+| TSV-15 | `license=` and `split=` are passed through | dec. 2 | active |
+| TSV-16 | the `Clip` fields are still the GRP-08 set, and loading writes nothing under the root | dec. 2, GRP-08 | active |
+| TSV-17 | `build_tsv_input`: manifest at `interim/manifests/<name>.jsonl` plus meta; 30.5 s dropped and listed with its duration, exactly 30 s kept; counts 5/4/1; meta `source_revision`, `license`, `sources.tsv.sha256`, `sources.wav_sha256` (every WAV); `read_manifest` gives the loader's kept clips; the input folder is byte-identical | dec. 2 | active |
+| TSV-18 | CLI `--tsv-input/--name/--license/--split` returns 0 and writes only `<name>.jsonl` and `.meta.json` | dec. 2 | active |
+| TSV-19 | CLI `--tsv` and `--audio-dir` | dec. 2 | active |
+| TSV-20 (×4) | CLI with `--name tvspeech`, `fleurs_x`, `Bad-Name`, or no `--name`: non-zero exit or `ValueError`, and no `interim/` | dec. 2 | active (passes now only because the option is unknown) |
+| TSV-21 | `BUILDERS` is still FLEURS + TVSpeech only; `--dataset partial_gigaspeech2` is an argparse error (exit 2) | dec. 2 | active (guard; passes now) |
+| TSV-22 | the loaded clips' dataset is not `run.TVSPEECH`, does not start `fleurs`, and has `grouping_key` None; `detect_spans` finds `1,250` in a loaded transcript (existing functions only) | dec. 3 | active |
+| TSV-23 (`data`) | the real `data/raw/partial-gigaspeech2`, loaded with root = the data folder and nothing written: TSV ids = WAV stems 1:1, 8,305; clip ids in TSV order; dataset `partial_gigaspeech2`; all 16 kHz and mono; `source_revision` the TSV sha256; 0 dropped; 10.71 h (±0.01) | Evidence, dec. 3 | active |
+
+Not tested, because 0006 does not say (open questions in Phase A): an empty transcript (PLAN-24), leading or trailing spaces in a transcript (PLAN-25), both `audio/` and `matched_audio/` present (PLAN-26), and a folder outside the data root.
+
 ### Planned (not written)
-None at present. PLAN-21 … 23 were decided in 0005 §6 and became tests (see "Retired" below). Their text as planned, for the record:
+PLAN-24 … 26 are open (0006 Phase A). PLAN-21 … 23 were decided in 0005 §6 and became tests (see "Retired" below); their text as planned is kept for the record.
 
 | ID | What | Spec | Why planned |
 |---|---|---|---|
+| PLAN-24 | an empty transcript (`id<TAB>` with nothing after the tab) | 0006 dec. 2 | 0006 requires non-empty *ids* only; the Evidence says the real TSV has no empty transcript, but no rule refuses one. Needs research-lead: refuse (`ValueError`) or keep? |
+| PLAN-25 | leading or trailing whitespace in a transcript | 0006 dec. 2 "kept unchanged" | "Unchanged" implies kept as is, but a loader that splits lines with `str.strip()` would drop it. Needs research-lead to confirm "byte for byte, spaces included" before a test pins it. |
+| PLAN-26 | both `audio/` and `matched_audio/` exist and no `audio_dir` is given | 0006 dec. 2 | qa proposes `ValueError` (ambiguous, like two TSVs). Needs a ruling. |
 | PLAN-21 (retired) | the measure for a variant when only the main reading it is **not** paired with has a crossing token (e.g. a cardinal-family variant on a span where only the main digit crosses), both for its rule-1 comparison and for the flag | 0005 §3.1–3.2; 0002 cl. 16 | The rule says "the variant or the main reading it is compared with". Three readings fit: (a) the sentence CE if any of the three readings crosses (all three judged with one measure, as cl. 16 does for the main pair); (b) the measure of the variant and its paired main, used for both comparisons; (c) pairwise, each comparison by its own two readings. The FLEURS §7 table, whose rule 0005 adopts, used the span-level `bpe_cross` flag, i.e. (a) for rule 1. No test has this case, and it does not occur in the recorded runs (only the main cardinal crosses there). Needs a ruling from research-lead. |
 | PLAN-22 (retired) | the rule-1 outcome when the margin equals the threshold exactly; and a variant with no decoder score (`variant_decoder_too_long`) on a decoder-decided span | 0005 §3.1; 0002 ch. 5 | The main tie rule (\|x\| < ε is a tie) makes exactly ε a win, while 0005 §3.2 ("by more than") and the FLEURS §7 rule ("> ε") make it no win. VAR-09/10 test the flag at the threshold only. For a variant with empty decoder fields, skip it (not compared, not flagged) and count it? No record has one today. Needs a ruling. |
 | PLAN-23 (retired) | the settings in `## Provenance` (eps, eps_dec, leak threshold, resamples, seed), the verdict on the `Prior check:` line, and the provenance file hashes (the hash part of PROP-10e) | 0005 §4; 0001 §9 | 0005 §4 lists them but gives no literal form, so a test would have to match prose. qa proposes literal lines, one per run, after its `Commit:` line: `Settings: eps=0.02, eps_dec=0.5, leak_threshold=0.5, n_resamples=1000, seed=20261121`, checked against summary.json; a verdict of exactly `passed`, `flagged` or `undefined` after the gap, checked against `flag`; and `sha256 <file>: <64 hex>` lines, checked against the run folder. Needs research-lead's choice (and evaluation-analyst's agreement, since the reports change). |
