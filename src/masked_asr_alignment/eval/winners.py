@@ -24,8 +24,10 @@ Rows (0007 decision 3), one JSON line per span:
 Variants (decision 5, clarification 2): the text is always the main winner's.
 `variant_best` is the `eval.variants` rule-2 flag; `best_variant` and
 `best_variant_text` name the variant that beats both main readings by the
-largest rule-1 margin (0005 §3.1) under the deciding scorer, equal margins going
-to the earlier record, and are null when `variant_best` is false.
+largest margin under the deciding scorer, equal margins going to the earlier
+record, and are null when `variant_best` is false. The margin is taken over the
+better of the two main readings, on the measure `variants._judge` uses (lead
+decision 2026-12-04), not the rule-1 margin against the paired main reading.
 
 Guards (decision 6), as in `eval.resummarize` and with its helpers: an `out`
 equal to or inside `run_dir` (resolved) is refused with ValueError before any
@@ -105,13 +107,27 @@ def _read_jsonl(path: Path) -> list[dict]:
         return [json.loads(line) for line in f if line.strip()]
 
 
+def _margin_over_better_main(span, rec: Mapping[str, Any], measure: str) -> float:
+    """How far a variant beats the better main reading, on `measure` as `variants._judge` chose it.
+
+    CTC span score: higher is better, margin = variant - max(main). Decoder CE: lower
+    is better, margin = min(main) - variant. Positive means the variant is better.
+    """
+    v = float(rec[measure])
+    d, c = var_rule._value(span.digit, measure, span.key), var_rule._value(span.cardinal, measure, span.key)
+    if measure == var_rule.SPAN_SCORE:
+        return v - max(d, c)
+    return min(d, c) - v
+
+
 def _best_variants(records: Sequence[Mapping[str, Any]], eps: float, eps_dec: float) -> dict[tuple, dict]:
     """(dataset, clip_id, span_id) -> the variant record beating both main readings by the largest margin.
 
     Uses the `eval.variants` rules: a variant qualifies when it beats the better
     main reading by more than the threshold (rule 2); among those, the largest
-    rule-1 margin wins, equal margins going to the earlier record. Spans
-    without a qualifying variant are absent.
+    margin over the better main reading wins (lead decision on 0007, not the
+    rule-1 margin against the paired main), equal margins going to the earlier
+    record. Spans without a qualifying variant are absent.
     """
     if not records:
         return {}
@@ -122,7 +138,7 @@ def _best_variants(records: Sequence[Mapping[str, Any]], eps: float, eps_dec: fl
             judged = var_rule._judge(span, rec, eps, eps_dec)
             if judged is None or not judged.beats_both:
                 continue
-            margin = judged.comparison.margin
+            margin = _margin_over_better_main(span, rec, judged.comparison.measure)
             if best is None or margin > best_margin:  # strict: an equal margin keeps the earlier record
                 best, best_margin = rec, margin
         if best is not None:
