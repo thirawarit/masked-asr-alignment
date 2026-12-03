@@ -171,6 +171,14 @@ uv run --frozen python -m masked_asr_alignment.eval.resummarize \
   --out <main>/data/results/<name>/resummary.json
 ```
 
+Write the per-span winners file of a recorded run ([0007](docs/decisions/0007-winners-by-span-export.md)): one JSON line per span with its status (`winner`, `tie` or `excluded`), the winning text and its flags, written only to `--out`, never into the run folder:
+
+```sh
+uv run --frozen python -m masked_asr_alignment.eval.winners \
+  --run <main>/data/runs/<run-id> \
+  --out <main>/data/results/winners/<name>.jsonl
+```
+
 Write the manifest for the six synthetic TTS fixtures. They are test data, never evidence, and the audio files must already be under `data/synthetic/tts_kanya/`:
 
 ```sh
