@@ -1,3 +1,14 @@
+## Pipeline State — v47 (2026-12-03)
+Done: README v2. The user's words, verbatim:
+  - "Did you update the README to a new version?"
+  - on cost: "It's a small text-only round. Why you have to use qa-reviewer to checks this process. I think it takes unnescessary cost."
+  - "yes, go ahead without qa."
+Done: `evaluation-analyst/readme-v2` @ 8079dec (README.md only, +17/−6): 0006 references, a partial_gigaspeech2 subsection (input built, not scored), the --tsv-input code block, tests 957/928/29/0, layout, licence line
+  - checks run by the builder: the suite, and a grep for stale figures
+  - no qa review, per the user
+Done: the user, verbatim: "merge and commit". A helper merges with --no-ff and commits this file; the hashes are in git log
+Lead note: for small text-only rounds, qa may be skipped when the user agrees; the builder runs the checks itself and the user reviews the diff
+
 ## Pipeline State — v46 (2026-12-03)
 Current stage: GATE for 0006 (generic TSV + audio input; partial_gigaspeech2). The user added data/raw/partial-gigaspeech2/
 Done: user answers (verbatim):
