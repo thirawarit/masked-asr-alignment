@@ -203,6 +203,54 @@ def test_two_tsvs_without_tsv_is_refused(tmp_path):
         load(folder, tmp_path)
 
 
+# ---- lead decisions on the Phase A questions (0006 dec. 2; were PLAN-24 … 26) -------------
+def test_an_empty_transcript_is_refused_with_its_id(tmp_path):
+    # TSV-24 (lead decision 1, was PLAN-24): a clip with no text cannot be scored
+    text = "".join(f"{i}\t{t}\n" for i, t in ROWS) + "100-abc-0009\t\n"
+    folder = make_tsv_input(tmp_path, text=text, extra_wav={"100-abc-0009"})
+    with pytest.raises(ValueError, match="100-abc-0009"):
+        load(folder, tmp_path)
+
+
+def test_leading_and_trailing_spaces_are_kept(tmp_path):
+    # TSV-25 (lead decision 2, was PLAN-25): "kept unchanged" is byte for byte, spaces included
+    rows = [("100-sp-0001", "  ราคา 5 บาท"), ("100-sp-0002", "ปี 2567  "), ("100-sp-0003", " 10 นาที ")]
+    folder = make_tsv_input(tmp_path, rows=rows)
+    clips = load(folder, tmp_path)
+    assert [c.transcript.encode("utf-8") for c in clips] == [t.encode("utf-8") for _, t in rows]
+
+
+def test_both_audio_folders_without_audio_dir_is_refused(tmp_path):
+    # TSV-26 (lead decision 3, was PLAN-26): ambiguous, as with two TSVs; an explicit
+    # audio_dir resolves it
+    import shutil
+
+    folder = make_tsv_input(tmp_path)
+    shutil.copytree(folder / "matched_audio", folder / "audio")
+    with pytest.raises(ValueError):
+        load(folder, tmp_path)
+    assert len(load(folder, tmp_path, audio_dir="audio")) == len(ROWS)
+
+
+@pytest.mark.parametrize("where", ["folder", "audio_dir"])
+def test_input_outside_the_data_root_is_refused(tmp_path, where):
+    # TSV-27 (lead decision 4): audio_path must be relative to the root, so a folder or a
+    # resolved audio_dir outside it is ValueError
+    import shutil
+
+    root = tmp_path / "root"
+    root.mkdir()
+    if where == "folder":
+        folder = make_tsv_input(tmp_path / "outside")
+        with pytest.raises(ValueError):
+            load(folder, root)
+    else:
+        folder = make_tsv_input(root)
+        outside = shutil.copytree(folder / "matched_audio", tmp_path / "outside_audio")
+        with pytest.raises(ValueError):
+            load(folder, root, audio_dir=str(outside))
+
+
 # ---- the Clip fields (dec. 2; GRP-08) -----------------------------------------------------
 def test_clip_fields(tmp_path):
     # TSV-14 (dec. 2): audio_row None; audio_path relative to the root; source_name the
