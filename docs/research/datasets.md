@@ -538,3 +538,13 @@ Data-module changes needed (list only; no code written in Phase 1). All are in `
 - Porjai paper: https://www.isca-archive.org/interspeech_2023/suwanbandit23_interspeech.pdf (§2.1.1 text prompts, §2.1.2 recording, §2.1.4 tokenization, Table 2).
 - BOTNOI: Hub API https://huggingface.co/api/datasets/Botnoi/voicebot-telephony-speech ; tree @ 991fb57 ; https://github.com/OHM-Songpol/Botnoi_ASR_telephony (README, `data/README.md`) ; arXiv 2608.24916.
 - Model A training data: https://huggingface.co/typhoon-ai/typhoon-whisper-medium (card) ; `docs/research/asr-models.md`.
+
+## 10. Generic TSV + audio input and `partial_gigaspeech2` (0006), 2026-12-03
+
+- **Input format** (0006 dec. 2): a folder with one TSV of `id<TAB>transcript` (no header, exactly 2 fields, unique non-empty ids, non-empty transcripts) and `<id>.wav` in `audio/` or `matched_audio/`, matched 1:1. Code: `src/masked_asr_alignment/data/tsv_input.py`, `data/build.py --tsv-input FOLDER --name NAME [--license --split --tsv --audio-dir]`. Transcripts are kept byte for byte; no new `Clip` fields; `source_revision` is the TSV sha256 and the meta lists a sha256 per WAV. Names are `[a-z0-9_]+`, not `tvspeech`, not `fleurs*`.
+- **`partial_gigaspeech2`**: user-provided in `data/raw/partial-gigaspeech2/` (no README, licence or Hub metadata). Licence recorded as **"unknown (user-provided)"**; nothing was downloaded. Reported on its own, never pooled; no training-overlap caveat (user, 0006 dec. 3).
+  - TSV `result-sample-part100.sorted.with_digits.tsv`, sha256 `5ea2494b468bcc4716a2e7acbc8d3e418de0fb7c0930569f536af5ebff3a8d73`.
+  - 8,305 clips, 8,305 kept, 0 dropped; 10.71 h; PCM_16, 16 kHz mono, max 29.98 s; split `test`; 912 `100-<video>` id prefixes.
+  - Numbers are ASCII digits (written-digit path, `detect_spans`), like FLEURS.
+  - Manifest: `data/interim/manifests/partial_gigaspeech2.jsonl` and `.meta.json` (git-ignored).
+- **Deferred before any scoring run** (0006): span rules for "/" (house numbers such as 5/2), digit ranges ("4-5", "955-2589") and "โควิด-19" (would amend 0003); a source-group key `100-<video>` (912 groups) for the group CI (would amend 0004 §3); `tests/test_report_format.py` knows only the TVSpeech and FLEURS names.

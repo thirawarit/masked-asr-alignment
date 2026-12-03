@@ -77,6 +77,12 @@ Read-only checks (parquet read with pyarrow, audio headers with soundfile):
 
 `hf --local-dir` also creates a small `.cache/huggingface/` metadata folder in each directory.
 
+**Metadata restore, 2026-12-03.**
+- The `hf download` metadata under `data/raw/fleurs_th_th/.cache/` and `data/raw/tvspeech/.cache/` went missing around 09:50 (cause unknown).
+- It was restored at 15:32 with a metadata-only check, which the user approved verbatim as "Re-fetch metadata (Recommended)". The check made HEAD requests and a paths-info call at the pinned revisions `google/fleurs@70bb2e84…` and `typhoon-ai/TVSpeech@b5cca17e…`: about 30 KB transferred, no payload.
+- All six files matched: the LFS sha256 for `test.tar.gz`, `dev.tar.gz` and the parquet, and the git blob sha1 for `test.tsv`, `dev.tsv` and `README.md`.
+- The metadata timestamps are now the restore time. The script is in that session's scratchpad, not in the repo.
+
 ## 4. Notes for the build stage (4.1)
 
 - Gate 1 decision 4 assumed all clips are 30 s or shorter. That is **false for FLEURS**: 13 clips (10 test, 3 dev) are longer, up to 46.6 s.

@@ -138,6 +138,8 @@ Build the clip manifests from `data/raw/` (no network):
 uv run --frozen python -m masked_asr_alignment.data.build --dataset all
 ```
 
+A local TSV + audio folder (`id<TAB>transcript`, `<id>.wav` in `audio/` or `matched_audio/`; 0006) is built on its own, e.g. `uv run --frozen python -m masked_asr_alignment.data.build --tsv-input data/raw/partial-gigaspeech2 --name partial_gigaspeech2` (options `--license`, `--split`, `--tsv`, `--audio-dir`).
+
 Score a dataset manifest. One run is one dataset. Run TVSpeech first, because its prior check gates FLEURS:
 
 ```sh
