@@ -24,7 +24,27 @@ Done: user answer (verbatim) on the HF metadata: "Re-fetch metadata (Recommended
 Dispatched: data-curator restores the .cache metadata in the main checkout's data/ (it stops and reports if a payload transfer or a permission block comes up)
 Done: qa 2a44118: TSV-24..27; catalog 957 items in 36 files; the stand-in implementation passes all 44 TSV items
 Done: user, verbatim: "merge and commit". A helper merges `qa-reviewer/phase-a-0006-tsv-input` @ 2a44118 with --no-ff and commits 0006 plus this file; the hashes are in git log
-Next: data-curator builds `data-curator/tsv-input` (TSV-01..27 are its definition of done); the metadata restore is running → data-curator build → qa Phase B → merge
+Done: merged 5498f38 (0006 tests) and committed a299c11 (0006 and state); suite 957 items: 889 / 39 TSV failing as expected / 29; MAN-07/08 pass again
+Done: data-curator restored the HF metadata (6 files)
+  - metadata-only: HEAD requests and paths-info at the pinned revisions, about 30 KB, no payload
+  - all 6 local files match the remote etags; verify_file passes; suite 884 / 29 / 0 on the base before 0006
+  - the cause of the 09:50 removal is unknown; noted to the user
+  - a datasets-downloaded.md note was added to the build branch
+Done: data-curator `data-curator/tsv-input` (1002899 code, 492b540 docs)
+  - TSV 44/44; suite 957 / 928 / 29 / 0
+  - real manifest data/interim/manifests/partial_gigaspeech2.jsonl: 8,305 kept, 0 dropped, 10.71 h, TSV sha256 5ea2494b…
+Lead decisions:
+  - no mono/16 kHz check (load_audio handles it)
+  - CRLF stays an information note. Corrected per qa N2: the csv reader drops a CRLF line ending, and a bare "\r" stops the load with a field-count error, so nothing changes silently
+Done: qa Phase B: PASS (`qa-reviewer/phase-b-tsv-input` @ 2a8a5f5, report only)
+  - suite 957 / 928 / 29 / 0; the real manifest is verified read-only (8,305, sha256 matches, 3 clips spot-checked)
+  - N1: a `tsv=` outside the root fails with a bare ValueError instead of the clear message. Lead: stays a note, since it still fails
+  - N3: the restore note was asked for by the lead
+Done: user, verbatim: "merge and commit". A helper merges `data-curator/tsv-input` @ 492b540 and `qa-reviewer/phase-b-tsv-input` @ 2a8a5f5 with --no-ff and commits this file; the hashes are in git log
+After the merge:
+  - 0006 is built; the partial_gigaspeech2 manifest is local (8,305 clips)
+  - before any scoring run, decide: span rules for "/", ranges and "โควิด-19" (0003); a group key (0004); report-format tests for a third dataset; N1 (tsv= outside the root)
+Earlier: data-curator build `data-curator/tsv-input` (TSV-01..27 are its definition of done; it also builds the real manifest locally) → data-curator build → qa Phase B → merge
 
 ## Pipeline State — v45 (2026-12-02)
 Done: user (verbatim): "clear unnescessary worktrees and branch"; answers "Keep both branches" (the unmerged ones) and "Delete them all (Recommended)" (ignored files in the worktrees); approved the plan with "go"
