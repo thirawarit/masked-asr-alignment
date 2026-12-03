@@ -1,3 +1,31 @@
+## Pipeline State — v46 (2026-12-03)
+Current stage: GATE for 0006 (generic TSV + audio input; partial_gigaspeech2). The user added data/raw/partial-gigaspeech2/
+Done: user answers (verbatim):
+  - "Generic TSV + audio input (Recommended)"
+  - overlap: "This data is different. I've modified it before. Don't worry."
+  - "Build the input, no run yet (Recommended)"
+  - licence: "Record "unknown""
+  - name: "partial_gigaspeech2"
+  - plan: "go"
+Done: drafted docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md (Proposed; amends 0000 decision 3)
+Done: user approved 0006, verbatim: "Approve as proposed (Recommended)". 0006 is Accepted (uncommitted)
+Dispatched: qa Phase A `qa-reviewer/phase-a-0006-tsv-input`
+Done: qa Phase A (`qa-reviewer/phase-a-0006-tsv-input` @ 86f3342):
+  - TSV-01..23, 39 items; 34 fail as expected (no module yet)
+  - a stand-in implementation passes all of them, including the real folder (8,305 clips, 10.71 h)
+  - found that MAN-07/08 fail because data/raw/{fleurs_th_th,tvspeech}/.cache/ (HF metadata) disappeared on 2026-12-03 around 09:50
+Lead decisions (qa questions):
+  - an empty transcript → ValueError
+  - transcripts kept byte for byte, spaces included
+  - both audio folders present without audio_dir → ValueError
+  - a folder outside the data root → ValueError
+  - sent to qa as tests
+Done: user answer (verbatim) on the HF metadata: "Re-fetch metadata (Recommended)", covering metadata only at the pinned revisions with no payloads
+Dispatched: data-curator restores the .cache metadata in the main checkout's data/ (it stops and reports if a payload transfer or a permission block comes up)
+Done: qa 2a44118: TSV-24..27; catalog 957 items in 36 files; the stand-in implementation passes all 44 TSV items
+Done: user, verbatim: "merge and commit". A helper merges `qa-reviewer/phase-a-0006-tsv-input` @ 2a44118 with --no-ff and commits 0006 plus this file; the hashes are in git log
+Next: data-curator builds `data-curator/tsv-input` (TSV-01..27 are its definition of done); the metadata restore is running → data-curator build → qa Phase B → merge
+
 ## Pipeline State — v45 (2026-12-02)
 Done: user (verbatim): "clear unnescessary worktrees and branch"; answers "Keep both branches" (the unmerged ones) and "Delete them all (Recommended)" (ignored files in the worktrees); approved the plan with "go"
 Done: a helper removed all 37 linked worktrees (3 unlocked first; --force only for agent-a791f8b093013ac70, which had only __pycache__), ran prune, and deleted 80 merged branches with `git branch -d` (none refused). `.claude` went from 48G to 68K
