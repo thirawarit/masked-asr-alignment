@@ -1,3 +1,27 @@
+## Pipeline State — v48 (2026-12-03)
+Current stage: TEST_SPEC for 0007 (per-span winners file)
+Done: user request, verbatim: "I also need to use this project to find text that can use from winning by score. Can you add that file too?"
+Done: user answers, verbatim:
+  - "Per span only"
+  - "Keep, and mark it"
+  - "Main winner (Recommended)"
+  - "Full pipeline, but help me save my cost too."
+  - plan: "go" (without the optional sonnet-for-qa saving, so default models)
+Done: drafted docs/decisions/0007-winners-by-span-export.md; the user approved it, verbatim: "Approve as proposed (Recommended)". 0007 is Accepted (uncommitted)
+Dispatched: qa Phase A `qa-reviewer/phase-a-0007-winners`, lean scope (one test file plus the catalog)
+Done (2026-12-04): qa Phase A on `qa-reviewer/phase-a-0007-winners` @ 4e2f2b0:
+  - WIN-01..18, 27 items in tests/test_eval_winners.py; catalog 984 items in 37 files
+  - all 27 fail as expected (no module yet); a stand-in in the scratchpad (not committed) passes 26/27; WIN-16 can't see the plugin
+  - WIN-18 on the real TVSpeech run: 470 scored rows (463 main, 7 latin_adjacent), 316 excluded (all single_digit)
+Lead decisions on qa's 3 questions (recorded in 0007 "Clarifications"):
+  - excluded = has a span_id and no score record, one row per span
+  - best_variant = the largest margin, ties by record order
+  - excluded rows have null score, flag and variant fields
+  - the API as qa proposed
+GATE_MERGE: waiting for the user to merge the test branch
+Next: the user merges the tests → evaluation-analyst `evaluation-analyst/winners-export` → qa Phase B (short form) → the user merges
+Pending offer: clear the worktrees and branches left by the 0006 and README v2 rounds (no answer yet)
+
 ## Pipeline State — v47 (2026-12-03)
 Done: README v2. The user's words, verbatim:
   - "Did you update the README to a new version?"
