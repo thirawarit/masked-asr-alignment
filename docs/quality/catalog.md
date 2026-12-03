@@ -8,6 +8,7 @@
   - `docs/decisions/0004-tvspeech-calibration-and-group-ci.md` (v2, 2026-11-25; decision 3 and §3 amend 0001 §8: a second, group-level CI)
   - `docs/decisions/0005-gate-4-results-review.md` (2026-11-26; §3 amends 0001 §4 and §8: the variant comparison rule and the `variant_best` flag; §4: the report-format markers). Accepted by the user at Gate 4; the user's answers for these two parts, verbatim: "Accept, and add a flag (Recommended)" and "Manim animations, Docker image, Report-format checks". It was not yet committed when these tests were written; they follow the Accepted text in the main checkout. Its §6 (lead decisions after qa Phase A @ 8ff33aa) closes PLAN-21 … 23 and the five Phase A questions.
   - `docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md` (2026-12-03; decisions 2–4: the generic TSV + audio input and `partial_gigaspeech2`). Accepted by the user, verbatim: "Approve as proposed (Recommended)". Not yet committed when TSV-01 … 23 were written (branch `qa-reviewer/phase-a-0006-tsv-input`, base b636378); they follow the Accepted text in the main checkout.
+  - `docs/decisions/0007-winners-by-span-export.md` (2026-12-03; the per-span winners file from a finished run). Accepted by the user, verbatim: "Approve as proposed (Recommended)". Not yet committed when WIN-01 … 18 were written (branch `qa-reviewer/phase-a-0007-winners`, base d6940b7); they follow the Accepted text in the main checkout.
 - Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); updated on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31); latest update on `qa-reviewer/phase-b-n1-n3-fix` (Phase B of the N1–N3 fix: RGRP-32 … 34 for `out` paths that are ancestors of run_dir or pass through it; then RGRP-35 … 37 and stricter RGRP-32/33 for the lead's answers on B1, PLAN-19 and PLAN-20); latest update on `qa-reviewer/phase-b-fleurs-run` (Phase B of the FLEURS run report: PLAN-02 retired; check proposals PROP-08 and PROP-10 for PLAN-08 and PLAN-10, not built); latest update on `qa-reviewer/phase-a-0005` (Phase A for 0005 §3 and §4: VAR-01 … 21, RVAR-00 … 04, RPT-00 … 09; PROP-08a/b and PROP-10a–e became tests; PLAN-08 and PLAN-10 closed, PLAN-21 … 23 opened; then, for the lead decisions of 0005 §6, VAR-22 … 25, RVAR-05 and RPT-10 … 15, closing PLAN-21 … 23); latest update on `qa-reviewer/phase-b-0005-build` (Phase B of the 0005 §3/§4/§6 build: VAR-26 for the accepted symmetric tie band, RPT-16 for printed hashes outside the Provenance run blocks); latest update on `qa-reviewer/phase-b-side-tasks-2` (Phase B of the 0005 §5 side tasks: DOCK-01 … 07, committed from the staged copy of the first run's review; then re-check round 1 and the merge of main at 12bdb66); latest update on `qa-reviewer/phase-b-verification-build` (Phase B of the Docker verification build: P1–P3, user-approved, for RUND-09, RPT-00 and the DOCK skip reason in the image; no item added); latest update on `qa-reviewer/phase-b-container-font` (Phase B of `manim-animator/container-font`: ANIM-01 and ANIM-02, the frame check of the animations, a lead decision; then the merge of `qa-reviewer/phase-b-verification-build` @ 9ff642c and the final re-check before the merge gate)
 - Status values:
   - `active`: written; it runs now and fails until the module is built.
@@ -141,6 +142,8 @@ The pipeline is:
 | | run manifest (`extra`) | `git_dirty, dataset, data_meta, weights` (per repo: `file, revision, sha256` copied from the `hf download` record, lead decision on qa N3), `constants` (`EPS, EPS_DEC, LEAK_THRESHOLD, PRIOR_GAP_POINTS, BOOTSTRAP_SEED, N_BOOTSTRAP, CI_LEVEL, MAX_CLIP_SECONDS, MIN_DECODER_SPANS_FOR_CI`), `n_resamples, bootstrap_seed, device, dtype, selection, exclusion_counts, prior_check_flag, fleurs_report_gate, created_unix`. `dropped_clip_ids` comes from `<dataset>.meta.json`. |
 | | prior check and FLEURS gate | TVSpeech: `summary.json` `prior_check` = `metrics.prior_check` plus `by_format` and `stop` (`flag is not False`); a STOP is logged. An undefined check (`flag` None) is a STOP (lead decision on qa N1). FLEURS (dataset name starting `fleurs`): `fleurs_report_gate.reportable` is True only when `prior_check_summary` is the `summary.json` of a full TVSpeech run (`n_selected == n_manifest`) whose `prior_check.flag` is False (lead decision 3), and whose `eps`, `eps_dec`, `leak_threshold` and `git_commit` equal this run's (lead decision on qa N2; `git_dirty` is recorded, not compared). Gate keys: `tvspeech_summary, prior_check_flag, gap_points, full_tvspeech_run, tvspeech_n_selected, tvspeech_n_manifest, tvspeech_n_error` (clip errors are shown, not blocking; qa N4), `settings_match, settings_mismatches` (`{key: {"tvspeech", "this_run"}}`), `reportable, reason`. |
 | | `main` | `(argv) -> int`. `--manifest`, `--out` (required), `--data-root`, `--clip-id` (repeatable), `--limit`, `--prior-check-summary`, `--overwrite`. Returns 3 on a TVSpeech STOP, else 0. |
+| `eval.winners` (0007, proposed by qa in Phase A) | `export_winners` | `(run_dir, out, *, overwrite=False) -> Path`. Reads `scores.jsonl`, `exclusions.jsonl`, `summary.json`, `run_manifest.json` from `run_dir`; writes only `out` (tmp file, then rename) and returns its path. One JSON line per span: scored spans in record order, then the excluded spans in exclusions.jsonl order. Fields: `dataset, clip_id, span_id, format, span_text, value, status ("winner"/"tie"/"excluded"), winner ("digit"/"cardinal"/null), winner_text, winner_reading, digit_text, cardinal_text, scorer, delta, threshold, latin_adjacent, digit_leak, bpe_cross (span level, `span_bpe_cross`), multi_span, variant_best, best_variant (the variant's reading name), best_variant_text, reason`. `ValueError` for an `out` equal to or inside `run_dir` (resolved), checked first, and for eps or eps_dec absent, null or unequal between summary.json and run_manifest.json; `FileExistsError` for an existing `out` without `overwrite`. Nothing is written when it refuses. |
+| | `main` | `(argv) -> int`. `--run`, `--out` (required), `--overwrite`. Returns 0. `python -m masked_asr_alignment.eval.winners` runs it. |
 
 ### `masked_asr_alignment.data` (data-curator)
 Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extraction`, `tvspeech.load_tvspeech`. `clips.MAX_CLIP_SECONDS` is now `constants.MAX_CLIP_SECONDS` (qa N1 of the data build).
@@ -170,7 +173,7 @@ Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extract
 
 ## Tests
 
-Counts are collected items, with each parametrized case counted. Total: 957 items in 36 files.
+Counts are collected items, with each parametrized case counted. Total: 984 items in 37 files.
 - 261 before 0002.
 - 334 after round 1.
 - 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
@@ -228,7 +231,8 @@ Counts are collected items, with each parametrized case counted. Total: 957 item
   - 2 failures are not from this branch: MAN-07 and MAN-08 (`tests/test_data_manifests.py`) fail with `FileNotFoundError` because `data/raw/fleurs_th_th/.cache/` and `data/raw/tvspeech/.cache/` (the `hf download` metadata) are no longer in the main checkout's data folder (both folders' mtimes are 2026-12-03 09:50). They passed in the 913-item count.
   - Checked with a scratch reference (`refimpl_0006.py`, loaded as a pytest plugin, session scratchpad, on no branch): all 39 TSV items pass, TSV-23 included on the real folder (8,305 clips, 10.71 h, 0 dropped).
 - 957 now: +5 for the lead decisions on the 0006 Phase A questions (2026-12-03; PLAN-24 … 26 closed, plus the data-root rule): TSV-24, TSV-25, TSV-26, TSV-27 ×2. On the base (model off): **887 passed, 41 failed, 29 skipped**; the 41 failures are the 34 above, the 5 new items (`ModuleNotFoundError`) and MAN-07/08. The scratch reference, updated to the decisions, passes all 44 TSV items. MAN-07/08 go to the user (lead decision 5); the tests are unchanged.
-  The 36 file rows below sum to 957.
+- 984 now: +27 for 0007 Phase A (branch `qa-reviewer/phase-a-0007-winners`, base d6940b7): WIN-01 … 18 in `tests/test_eval_winners.py` (WIN-04 ×2, WIN-06 ×2, WIN-12 ×3, WIN-14 ×6; WIN-18 `data`). Lean round at the user's request: only the new file was run, plus a collection check of the suite (984 collected). Without the module all 27 fail (`ModuleNotFoundError`). With a scratch stand-in loaded as a pytest plugin (`refimpl_winners.py`, session scratchpad, not committed) 26 pass, WIN-18 included on the recorded TVSpeech run; WIN-16 fails there only because a plugin is not importable by `python -m`.
+  The 37 file rows below sum to 984.
 
 | File | Module | Items | Change for 0002 |
 |---|---|---|---|
@@ -266,6 +270,7 @@ Counts are collected items, with each parametrized case counted. Total: 957 item
 | `test_data_loading.py` | data.* | 13 (2 `data`) | — |
 | `test_data_manifests.py` | built data vs raw sources | 11 (all `data`) | new (PLAN-13) |
 | `test_data_tsv_input.py` | data.tsv_input, data.build TSV input (0006 dec. 2–4) | 44 (1 `data`) | new (TSV-01 … 27) |
+| `test_eval_winners.py` | eval.winners, the per-span winners file (0007) | 27 (1 `data`) | new (WIN-01 … 18) |
 | `test_project_limits.py` | all of src/ (static) | 22 | +1 LIM-07 |
 | `test_helpers_selfcheck.py` | test oracles and the `model` gate | 7 | +4 in round 2 (SELF-04) |
 
@@ -881,6 +886,32 @@ Fake folders `<tmp>/raw/my-set/` with a TSV and 16 kHz mono PCM_16 noise WAVs; t
 | TSV-27 (×2) | a folder outside the data root, or an absolute `audio_dir` outside it, is `ValueError` | lead decision 4 | active |
 
 The lead decisions are research-lead's answers of 2026-12-03 to the Phase A questions, within 0006 dec. 2.
+
+### 0007: the per-span winners file (`tests/test_eval_winners.py`)
+Hand-written fake run folders in `tmp_path`: 11 scored spans as records shaped like `eval.run._record` (CTC and decoder-decided, two ties, |Δ| = ε and |ΔDEC| = ε_dec exactly, a `bpe_cross` span, a `latin_adjacent` span, a `variant_best` span), and 8 exclusion items shaped like `_Counts.add` (3 excluded spans, 1 approximation without a span_id, 4 flag items for scored spans). The run's eps and eps_dec are 0.25 and 0.5: exact in binary, and eps is not the code default. No model, no audio.
+
+qa reading pinned here, pending research-lead (Phase A question 1): an excluded span is an exclusions.jsonl item with a span_id whose span has no score record; items that only flag a scored span (`latin_adjacent`, `bpe_cross`, `tv_arabic_digits`, `variant_decoder_too_long`) add no row.
+
+| ID | What it checks | Spec | Status |
+|---|---|---|---|
+| WIN-01 | returns the path written; one row per span (no duplicate), each with every 0007 field; no `<out>.tmp` left | dec. 1, 3, 6 | active |
+| WIN-02 | scored spans in record order (not sorted), then excluded spans in exclusions.jsonl order | dec. 3 | active |
+| WIN-03 | status, winner, scorer, signed delta and threshold per span from the run's eps/eps_dec; reason null when scored; the winner equals `metrics.winner` on `span_results_from_records` | dec. 2, 3 | active |
+| WIN-04 (×2) | CTC Δ = +ε and −ε exactly is a winner (cardinal, digit), not a tie, as `metrics.span_winner` | dec. 2 (strict) | active |
+| WIN-05 | a CTC tie and a decoder tie stay in the file: winner, winner_text, winner_reading null; both texts, delta and threshold set | dec. 3, 4 | active |
+| WIN-06 (×2) | `digit_leak` spans: scorer decoder, ΔDEC on the span CE with ε_dec, against the CTC Δ and the sentence CE; ΔDEC = −ε_dec exactly is a digit winner | dec. 2; 0002 ch. 1 | active |
+| WIN-07 | a decoder-decided `bpe_cross` span (only its cardinal record crosses) uses the sentence CE: ΔDEC +3, cardinal, though the span CE says digit; flag `bpe_cross` true | dec. 2, 3; 0002 ch. 4, cl. 16 | active |
+| WIN-08 | winner_text is the winning main record's text; winner_reading is it sliced with that record's own offsets (not the digit's, not span_text); digit_text, cardinal_text and identity fields from the records | dec. 3 | active |
+| WIN-09 | flags per span (latin_adjacent, digit_leak, bpe_cross, multi_span); the latin_adjacent span is a winner row, flagged | dec. 3, 4 | active |
+| WIN-10 | variant_best noted with best_variant (reading name) and best_variant_text; the winner and its text stay the main cardinal's; flagged spans = `variants.variant_best_spans`; others false and null | dec. 3, 5 | active |
+| WIN-11 | excluded rows: status excluded, reason, dataset from summary.json, format and span_text from the item; winner, texts and delta null; no row for an item without span_id or for a flag item | dec. 3, 4 | active |
+| WIN-12 (×3) | `out` in run_dir (a file in it; run_dir itself with overwrite; `other/../runs/run1/scores.jsonl` with overwrite) is ValueError and nothing changes under tmp_path | dec. 6 | active |
+| WIN-13 | an existing out is FileExistsError without overwrite (unchanged); replaced with overwrite | dec. 6 | active |
+| WIN-14 (×6) | eps or eps_dec absent or null in either file, or unequal between them, is ValueError and nothing is written | dec. 2, 6 | active |
+| WIN-15 | run folder byte-identical after an export and an overwriting export; the two outputs identical | dec. 1 | active |
+| WIN-16 | `python -m masked_asr_alignment.eval.winners --help` exits 0 and names `--run`, `--out`, `--overwrite` | dec. 1 | active |
+| WIN-17 | `main(argv)` returns 0 and writes the same bytes as `export_winners`; `--overwrite` accepted | dec. 1 | active |
+| WIN-18 (`data`) | recorded run `20261125-tvspeech-full-b69f3be`, output in tmp_path: 470 scored rows (= `n_spans`); 463 main rows (= `n_main`); 7 latin_adjacent; ties = `n_ties`; cardinal rate with ties as half = `win_rate_cardinal` (0.860); decoder rows = `n_decoder_decided`; 316 excluded rows, all single_digit; folder unchanged | dec. 2, 4; order of work step 3 | active |
 
 ### Planned (not written)
 None open. PLAN-24 … 26 were decided by research-lead on 2026-12-03 (TSV-24 … 26), and PLAN-21 … 23 in 0005 §6 (see "Retired" below); their text as planned is kept for the record.
