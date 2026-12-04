@@ -316,7 +316,7 @@ The `masked-asr-alignment` console script in `pyproject.toml` only prints a gree
 uv run --frozen pytest
 ```
 
-- The suite has **984 items** in 37 files ([docs/quality/catalog.md](docs/quality/catalog.md), "Tests"). With the model tests off, a run on 2026-12-04 gave **955 passed, 29 skipped, 0 failed**. The 29 skips are 19 `model` items and 10 animation font cases for fonts that are not installed.
+- The suite has **1011 items** in 37 files ([docs/quality/catalog.md](docs/quality/catalog.md), "Tests"). With the model tests off, a run on 2026-12-04 gave **982 passed, 29 skipped, 0 failed**. The 29 skips are 19 `model` items and 10 animation font cases for fonts that are not installed.
 - **Markers** (registered in `tests/conftest.py`):
   - `model` needs `models/`. It is **skipped unless `MASKED_ASR_RUN_MODEL=1`**, even when `models/` is present, because these tests load about 3 GB and peak at about 5 GB. Run them with `MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model`.
   - `data` needs `data/raw/`, and `synthetic` needs `data/synthetic/`. Both skip when their folder is absent.
