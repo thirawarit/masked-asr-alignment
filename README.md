@@ -1,16 +1,136 @@
 # masked-asr-alignment
 
-Which reading of a Thai number did the speaker use? This project scores both readings against the audio with a Thai ASR model and picks the one that fits better.
+When a Thai speaker reads a number aloud, which reading did they use? A number such as 20 can be read **digit by digit** (สองศูนย์, "two zero") or as a **cardinal** (ยี่สิบ, "twenty"). This project writes both readings into the transcript, scores each one against the audio with a Thai ASR model, and picks the one that fits the audio better. You get a per-span winners file with the winning text for every number, and per-dataset win rates by number format (price, time, phone, date, plain), with confidence intervals.
 
-## What this is
+This is non-commercial research ([0000](docs/decisions/0000-gate-1-model-and-data.md), decision 3, as amended by [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md): data the user provides locally may be used). The goal and constraints come from the user's requirements file, user_files/requirements.md, which is kept locally (git-ignored) and is not part of the repository.
 
-A number such as 20 can be read **digit by digit** (สองศูนย์, "two zero") or as a **cardinal** (ยี่สิบ, "twenty"). For each number span in a clip, the project builds both readings into the full transcript, force-aligns each one to the audio, and compares a loss that is masked to the span. The lower loss wins. It then reports win rates and mean loss differences per number format (price, time, phone, date, plain), with bootstrap confidence intervals and a sentence-level cross-check. The goal and constraints come from the user's requirements file, user_files/requirements.md, which is kept locally (git-ignored) and is not part of the repository.
+## Key results at a glance
 
-This is non-commercial research ([0000](docs/decisions/0000-gate-1-model-and-data.md), decision 3, as amended by [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md): data the user provides locally may be used).
+- **TVSpeech** (570 clips, silver labels): the cardinal reading wins on **0.860** of 463 main spans (196 clips), clip CI [0.817, 0.902].
+- **FLEURS** `th_th` (1,447 clips, no labels): the cardinal reading wins on **0.959** of 352 main spans (248 clips), clip CI [0.937, 0.979].
+- **Silver accuracy** on TVSpeech, combined rule: 455 / 461 = **98.7 %**, clip CI [97.7, 99.6].
+- **Phone numbers: no data.** Neither dataset has a phone-number span, and price and time are thin.
+- The two datasets are never pooled. Full tables, mean differences, group CIs and caveats are in [Results](#results).
 
-## Method in brief
+## Quick start
 
-The method spec is [0001](docs/decisions/0001-scoring-method.md), amended by [0002](docs/decisions/0002-decoder-scorer-for-digit-leak.md), [0004](docs/decisions/0004-tvspeech-calibration-and-group-ci.md) and [0005](docs/decisions/0005-gate-4-results-review.md), and clarified by [0003](docs/decisions/0003-number-formats-and-coverage.md). [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md) adds a generic TSV + audio input. Those records are the authority; this is a summary.
+1. **Install.** You need [uv](https://docs.astral.sh/uv/) and Python 3.13 (`.python-version`). From the repo root, run:
+
+   ```sh
+   uv sync --frozen
+   ```
+
+   Then run everything with `uv run --frozen …`. `uv.lock` pins every dependency. The code runs on MPS (Apple Silicon) or the CPU, in fp32; there is no CUDA support. Plan for about 3.18 GB of model files and about 1.5 GB for the two built-in datasets ([0000](docs/decisions/0000-gate-1-model-and-data.md)). The fp32 weights take about 3 GB of memory, and the pipeline peaked at about 4.4–5.1 GB on MPS ([docs/build/docker.md](docs/build/docker.md)).
+
+2. **Put the model and data in place.** They are not in git: `data/`, `models/` and `media/` are git-ignored.
+   - Model A goes under `models/typhoon-whisper-medium-ctc/` and `models/typhoon-whisper-medium/`. Raw datasets go under `data/raw/`.
+   - **Every download needs the user's approval first.** The model files and their pinned revisions are in [0000](docs/decisions/0000-gate-1-model-and-data.md), decision 1. The dataset downloads are recorded in [docs/research/datasets-downloaded.md](docs/research/datasets-downloaded.md).
+   - The code finds the folders through `MASKED_ASR_MODELS_DIR` and `MASKED_ASR_DATA_DIR`. If a variable is not set, it searches upwards from the package's own folder for `models/` and for a `data/` that holds `raw/`, so a clone with both folders at its root needs no variables.
+
+3. **Build the input.** This turns a dataset into a clip manifest, `data/interim/manifests/<name>.jsonl`. No network is used. Choose one:
+   - **Your own data:** a folder inside `data/` with one TSV and one audio folder.
+
+     ```
+     data/raw/my_set/
+       transcripts.tsv    one line per clip: id<TAB>transcript (UTF-8, no header)
+       audio/             or matched_audio/; one <id>.wav per TSV line
+     ```
+
+     Write numbers in the transcript as Arabic digits (for example `ราคา 20 บาท`). The ids and the WAV files must match 1:1, or the build stops. Then run:
+
+     ```sh
+     uv run --frozen python -m masked_asr_alignment.data.build --tsv-input data/raw/my_set --name my_set
+     ```
+
+     The name must match `[a-z0-9_]+`, and must not be `tvspeech` or start with `fleurs`. Options: `--license` (default "unknown (user-provided)"), `--split` (default "test"), `--tsv`, `--audio-dir`.
+   - **The built-in datasets** (TVSpeech and FLEURS, already in `data/raw/`):
+
+     ```sh
+     uv run --frozen python -m masked_asr_alignment.data.build --dataset all
+     ```
+
+4. **Score it.** Start with a smoke run on 5 clips. `<main>` is the absolute path of the checkout that holds `data/` and `models/`.
+
+   ```sh
+   MASKED_ASR_DATA_DIR=<main>/data MASKED_ASR_MODELS_DIR=<main>/models \
+   HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+     uv run --frozen python -m masked_asr_alignment.eval.run \
+       --manifest <main>/data/interim/manifests/my_set.jsonl \
+       --out <main>/data/runs/<run-id>-smoke \
+       --limit 5
+   ```
+
+   If it finishes, run the same command without `--limit 5` and with a new `--out`, such as `<main>/data/runs/<run-id>`. The recorded runs use run ids like `20261125-tvspeech-full-b69f3be` (date, dataset, scope, commit). A run refuses an `--out` that already holds a run unless you pass `--overwrite`. For the TVSpeech-then-FLEURS order, see [Running](#running).
+
+5. **Export the winners file** ([0007](docs/decisions/0007-winners-by-span-export.md)). It reads the finished run and writes one JSON line per span. It loads no model, and `--out` must be outside the run folder.
+
+   ```sh
+   uv run --frozen python -m masked_asr_alignment.eval.winners \
+     --run <main>/data/runs/<run-id> \
+     --out <main>/data/results/winners/<name>.jsonl
+   ```
+
+6. **Find the outputs.** The run files are in `data/runs/<run-id>/`, and the winners file is wherever `--out` pointed, for example `data/results/winners/`. Both folders are git-ignored. See [Outputs explained](#outputs-explained).
+
+## Outputs explained
+
+### The run folder, `data/runs/<run-id>/`
+
+| File | What it holds |
+|---|---|
+| `scores.jsonl` | One record per candidate (main `digit`, main `cardinal`, and any variant): the full candidate transcript `text`, the span offsets, the window W, the CTC and decoder scores, and the flags. |
+| `exclusions.jsonl` | One line per excluded or flagged item, with its `reason` (for example `single_digit`, `vocab_skip`, `decoder_too_long`, `latin_adjacent`, `bpe_cross`). |
+| `summary.json` | Win rates, mean differences and CIs per format and overall, the counts, the run settings (eps, eps_dec, leak threshold, git commit), the TVSpeech prior check or the FLEURS report gate, the group CI where defined, `variant_best`, and timings. |
+| `run_manifest.json` | Provenance: git commit, model revisions, weights sha256, the spec constants, the dropped clip ids, and the data manifest's sha256. |
+
+The run writes no report. The run reports in [docs/reports/](docs/reports/) were written from these files.
+
+### The winners file
+
+One JSON line per span ([0007](docs/decisions/0007-winners-by-span-export.md); code: `src/masked_asr_alignment/eval/winners.py`). Scored spans come first, in record order, then the excluded spans. Nothing is dropped. The main fields:
+
+| Field | Value |
+|---|---|
+| `dataset`, `clip_id`, `span_id`, `format`, `span_text`, `value` | Which span this is |
+| `status` | `"winner"`, `"tie"` or `"excluded"` |
+| `winner` | `"digit"` or `"cardinal"`; null on a tie or an exclusion |
+| `winner_text` | The full transcript with the winning reading; null on a tie or an exclusion |
+| `winner_reading` | The winning reading alone, cut from `winner_text` |
+| `digit_text`, `cardinal_text` | Both full candidate transcripts; null when excluded |
+| `scorer` | `"ctc"` or `"decoder"`, the scorer that decided the span |
+| `delta` | Δ (CTC) or ΔDEC (decoder); positive means cardinal |
+| `threshold` | The tie threshold used: ε (0.02) or ε_dec (0.5) |
+| Flags | `latin_adjacent`, `digit_leak`, `bpe_cross`, `multi_span` |
+| `variant_best`, `best_variant`, `best_variant_text` | Set when a format variant beats both main readings. The text fields still hold the main winner. |
+| `reason` | Why the span was excluded; null otherwise |
+
+An example line from the local TVSpeech file, with the texts cut short (…) and `delta` rounded:
+
+```json
+{"dataset": "tvspeech", "clip_id": "5c6hg2Vn43M_82976_112224", "span_id": "s4", "format": "plain", "span_text": "ร้อย", "value": "100", "status": "winner", "winner": "cardinal", "winner_text": "…เยอรมันร้อยแห่งจีน…", "winner_reading": "ร้อย", "digit_text": "…เยอรมันหนึ่งศูนย์ศูนย์แห่งจีน…", "cardinal_text": "…เยอรมันร้อยแห่งจีน…", "scorer": "ctc", "delta": 8.397, "threshold": 0.02, "latin_adjacent": false, "digit_leak": false, "bpe_cross": false, "multi_span": true, "variant_best": false, "best_variant": null, "best_variant_text": null, "reason": null}
+```
+
+**Tip:** keep rows with `status` `winner` for usable text. A tie has no winning text, and an excluded span was never scored.
+
+The row counts are not the win-rate n. The file also holds scored spans that the main win rate leaves out, such as `latin_adjacent` ones (0007, decision 4). For TVSpeech run `20261125-tvspeech-full-b69f3be`, the local file `data/results/winners/tvspeech-winners_by_span.jsonl` has 786 rows: 468 `winner`, 2 `tie` and 316 `excluded` ([docs/quality/reports/2026-12-04-phase-b-winners.md](docs/quality/reports/2026-12-04-phase-b-winners.md)).
+
+## Before running your own data
+
+- **One run is one dataset.** Results from different datasets are never pooled. Give each dataset its own run and its own `--out`.
+- **Spans come from Arabic digits.** For any dataset other than TVSpeech, the run finds number spans only where the transcript writes digits. Numbers spelled out in Thai words give no spans. Single-digit numbers are never scored; they are counted as `single_digit` exclusions.
+- **No group CI for a new dataset name.** Only the clip CI is given; `grouping_key` and `group_ci` are null in `summary.json`. A source-group key for a new dataset is not defined ([0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md), decision 3 and "Deferred").
+- **No prior check.** The prior check runs only on TVSpeech, and only FLEURS is gated by it. A new dataset gets neither, and without labels there is no check of the method on your data. Its results are reported without ground truth.
+- **Some number styles are not handled yet.** The current span rules do not cover "/" (house numbers such as 5/2), digit ranges ("4-5", "955-2589") or "โควิด-19". These are deferred in [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md) ("Deferred") and would amend [0003](docs/decisions/0003-number-formats-and-coverage.md). Check such spans before you use them.
+- **The report-format tests know only the TVSpeech and FLEURS names** (0006, "Deferred"). This matters only if you write a run report in `docs/reports/`.
+- **Audio.** Clips longer than 30 s are dropped at build time. The model expects 16 kHz mono; other rates are resampled and multi-channel audio is mixed down when the clip is loaded.
+- **Run time.** Clips without number spans are not aligned, so the time depends on the clips that have them. On MPS, the recorded runs took about 1.27 s per aligned clip: TVSpeech 198 aligned clips in about 265 s of driver time, FLEURS 264 in 340 s ([docs/reports/2026-11-26-fleurs-run.md](docs/reports/2026-11-26-fleurs-run.md), §1).
+  - `[ASSUMPTION]` At that rate, a set the size of partial_gigaspeech2 (8,305 clips) would take up to about 3 hours on MPS if every clip had a span. This is an extrapolation, not a measurement.
+  - `[ASSUMPTION]` On the CPU, expect about 3–10× longer per clip ([docs/build/docker.md](docs/build/docker.md), "MPS and CPU"; not measured).
+  - Keep the machine awake. The FLEURS run took 5,889 s of wall time against 340 s of driver time, probably because the machine slept (an `[ASSUMPTION]` in the FLEURS report).
+
+## How it works
+
+The method spec is [0001](docs/decisions/0001-scoring-method.md), amended by [0002](docs/decisions/0002-decoder-scorer-for-digit-leak.md), [0004](docs/decisions/0004-tvspeech-calibration-and-group-ci.md) and [0005](docs/decisions/0005-gate-4-results-review.md), and clarified by [0003](docs/decisions/0003-number-formats-and-coverage.md). [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md) adds a generic TSV + audio input, and [0007](docs/decisions/0007-winners-by-span-export.md) adds the per-span winners file. Those records are the authority; this is a summary.
 
 - **Model A** ([0000](docs/decisions/0000-gate-1-model-and-data.md)): the character-CTC head `typhoon-ai/typhoon-whisper-medium-ctc` @ `da0a5a6988bc2f5fad6435632efba487e79e986c`, on the frozen encoder `typhoon-ai/typhoon-whisper-medium` @ `945a87c38a2a6390e43dbca1d09c060fd4c00bc2`. Pinned revisions, `.safetensors` only, no `trust_remote_code`. It runs in fp32 on MPS or the CPU.
 - **Spans and candidates** ([0001](docs/decisions/0001-scoring-method.md) §3–4, [0003](docs/decisions/0003-number-formats-and-coverage.md)):
@@ -34,6 +154,7 @@ The method spec is [0001](docs/decisions/0001-scoring-method.md), amended by [00
   - The **clip CI** resamples clips; it is the main CI.
   - The **group CI** is a cluster bootstrap over source groups: the source video on TVSpeech, `fleurs_sentence_id` on FLEURS. It is undefined when its row has fewer than 10 groups.
 - **The `variant_best` flag** ([0005](docs/decisions/0005-gate-4-results-review.md) §3): a span is flagged when a variant beats both main readings by more than the deciding scorer's tie threshold. The flag changes no win rate, mean or CI.
+- **The winners file** ([0007](docs/decisions/0007-winners-by-span-export.md)): it uses the same winner rule as the win rates, on the run's own ε and ε_dec, and changes no figure.
 
 ## Results
 
@@ -69,6 +190,7 @@ Run `20261125-tvspeech-full-b69f3be`. Win rates from §3 of the TVSpeech report:
 - Prior check (§5): gap 0.00 points, passed.
 - `variant_best`: 0 of 463 main spans.
 - The date group CI rests on exactly 10 videos, the smallest count at which it is defined.
+- A winners file for this run exists only as a local example, `data/results/winners/tvspeech-winners_by_span.jsonl` (git-ignored, not in the repository; see [The winners file](#the-winners-file)).
 
 ### FLEURS
 
@@ -118,25 +240,11 @@ These are the fixed sentences of [0005](docs/decisions/0005-gate-4-results-revie
 - Whether the model was trained on FLEURS is not stated.
 - Decoder-alone silver accuracy is an upper bound, because training overlap with TVSpeech cannot be ruled out.
 
-## Setup
-
-You need [uv](https://docs.astral.sh/uv/) and Python 3.13 (`.python-version`). From the repo root:
-
-```sh
-uv sync --frozen
-```
-
-Then run everything with `uv run --frozen …`. `uv.lock` pins every dependency.
-
-**Model weights and data are not in git.** `data/`, `models/` and `media/` are git-ignored.
-- Model A is expected under `models/typhoon-whisper-medium-ctc/` and `models/typhoon-whisper-medium/`, and the raw datasets under `data/raw/`, in the main checkout ([0000](docs/decisions/0000-gate-1-model-and-data.md), "Conditions on the downloads").
-- The loader checks the pinned revisions against the download records in `models/<repo>/.cache/huggingface/download/` ([docs/build/docker.md](docs/build/docker.md), "Run an evaluation on a manifest").
-- **Every download needs the user's approval first.** The dataset downloads are recorded in [docs/research/datasets-downloaded.md](docs/research/datasets-downloaded.md). The model files and their pinned revisions are in [0000](docs/decisions/0000-gate-1-model-and-data.md), decision 1.
-- The code finds the folders through `MASKED_ASR_MODELS_DIR` and `MASKED_ASR_DATA_DIR`. If a variable is not set, the code (`align/model.py`, `data/paths.py`) and the tests search upwards for `models/` and `data/`, so a worktree inside the main checkout finds them.
-
 ## Running
 
-All commands below were checked with `--help`. `<main>` is the absolute path of the main checkout, which holds `data/` and `models/`. The recorded runs were made offline, with the environment shown below.
+The full command reference. All commands below were checked with `--help`. `<main>` is the absolute path of the main checkout, which holds `data/` and `models/`. The recorded runs were made offline, with the environment shown below.
+
+**Where the code looks for models and data.** Model A is expected under `models/typhoon-whisper-medium-ctc/` and `models/typhoon-whisper-medium/`, and the raw datasets under `data/raw/`, in the main checkout ([0000](docs/decisions/0000-gate-1-model-and-data.md), "Conditions on the downloads"). The loader checks the pinned revisions against the download records in `models/<repo>/.cache/huggingface/download/` ([docs/build/docker.md](docs/build/docker.md), "Run an evaluation on a manifest"). Set `MASKED_ASR_MODELS_DIR` and `MASKED_ASR_DATA_DIR`, or leave them unset: the code (`align/model.py`, `data/paths.py`) and the tests then search upwards for `models/` and `data/`, so a worktree inside the main checkout finds them.
 
 Build the clip manifests from `data/raw/` (no network):
 
@@ -144,7 +252,7 @@ Build the clip manifests from `data/raw/` (no network):
 uv run --frozen python -m masked_asr_alignment.data.build --dataset all
 ```
 
-A local TSV + audio folder (`id<TAB>transcript`, plus `<id>.wav` in `audio/` or `matched_audio/`; [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md)) is built on its own (options `--license`, `--split`, `--tsv`, `--audio-dir`):
+A local TSV + audio folder (`id<TAB>transcript`, plus `<id>.wav` in `audio/` or `matched_audio/`; [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md)) is built on its own (options `--license`, `--split`, `--tsv`, `--audio-dir`). The folder must be inside the data root:
 
 ```sh
 uv run --frozen python -m masked_asr_alignment.data.build --tsv-input data/raw/partial-gigaspeech2 --name partial_gigaspeech2
@@ -171,7 +279,7 @@ uv run --frozen python -m masked_asr_alignment.eval.resummarize \
   --out <main>/data/results/<name>/resummary.json
 ```
 
-Write the per-span winners file of a recorded run ([0007](docs/decisions/0007-winners-by-span-export.md)): one JSON line per span with its status (`winner`, `tie` or `excluded`), the winning text and its flags, written only to `--out`, never into the run folder:
+Write the per-span winners file of a recorded run ([0007](docs/decisions/0007-winners-by-span-export.md)): one JSON line per span with its status (`winner`, `tie` or `excluded`), the winning text and its flags, written only to `--out`, never into the run folder. It refuses an existing `--out` unless you pass `--overwrite`:
 
 ```sh
 uv run --frozen python -m masked_asr_alignment.eval.winners \
@@ -195,7 +303,7 @@ The `masked-asr-alignment` console script in `pyproject.toml` only prints a gree
 uv run --frozen pytest
 ```
 
-- The suite has **957 items**. With the model tests off, the last check gave **928 passed, 29 skipped, 0 failed** ([docs/quality/catalog.md](docs/quality/catalog.md), "Tests"). The 29 skips are 19 `model` items and 10 animation font cases for fonts that are not installed.
+- The suite has **984 items** in 37 files ([docs/quality/catalog.md](docs/quality/catalog.md), "Tests"). With the model tests off, a run on 2026-12-04 gave **955 passed, 29 skipped, 0 failed**. The 29 skips are 19 `model` items and 10 animation font cases for fonts that are not installed.
 - **Markers** (registered in `tests/conftest.py`):
   - `model` needs `models/`. It is **skipped unless `MASKED_ASR_RUN_MODEL=1`**, even when `models/` is present, because these tests load about 3 GB and peak at about 5 GB. Run them with `MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model`.
   - `data` needs `data/raw/`, and `synthetic` needs `data/synthetic/`. Both skip when their folder is absent.
@@ -224,12 +332,12 @@ src/masked_asr_alignment/
   numbers/     normalization, number spans, digit and cardinal candidates
   align/       model A loading, emissions, CTC forced alignment, window W
   scoring/     CTC span score and digit-leak detector, decoder span CE
-  eval/        run driver, metrics, bootstrap and group CIs, variants, re-summary
+  eval/        run driver, metrics, bootstrap and group CIs, variants, re-summary, winners export
   constants.py
 tests/         the pytest suite
 animations/    Manim scenes
 docs/
-  decisions/   0000–0006: model, data and method decisions
+  decisions/   0000–0007: model, data, method and export decisions
   research/    model and dataset research
   reports/     run reports and the listening list
   quality/     test catalog and QA reports
