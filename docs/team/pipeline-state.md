@@ -1,3 +1,38 @@
+## Pipeline State — v50 (2026-12-04)
+Done: the user, verbatim: "remove worktrees". A helper removed the README v3 worktree (status clean); no branch was deleted. Main checkout clean at c09055f
+Current stage: GATE for 0008 (the per-clip winners file replaces the per-span file of 0007)
+Done: the user, verbatim:
+  - "Last time I said find winner by span right?"
+  - "I want a per-clip version instead of the current version."
+  - "JSONL only"
+  - "Keep, and flag it to the user"
+  - "Write the Thai word (Recommended)"
+  - "Include unchanged (Recommended)"
+Done: drafted docs/decisions/0008-winners-by-clip-export.md (Proposed)
+  - [ASSUMPTION] "flag it to the user" = keep the span as written, mark it in the file, and print a summary of the unclear clips; to confirm at the gate
+Done: the user at the gate, verbatim: "Add "span_start" and "span_duration" fields in seconds with three decimal places"
+  - added to 0008 as decision 3a: taken from W (the records' `window`) through frames_to_seconds, rounded to 3 decimals, null for single-digit and excluded spans
+  - re-asked for approval
+Done: the user, verbatim: "Check whether the "duration" field exists. If not, add it to each record."
+  - check: the per-clip line had none and the run files have none; the manifest has `duration_s`
+  - added to 0008 as decision 3b: `duration` on every clip line, from duration_s, rounded to 3 decimals
+  - re-asked for approval
+Done: the user approved 0008, verbatim: "Approve as proposed (Recommended)"
+  - 0008 is Accepted, including 3a, 3b and the printed summary
+  - 0007 is marked partly superseded (its output); both uncommitted
+Dispatched: qa Phase A `qa-reviewer/phase-a-0008-winners-by-clip`, lean scope
+Done: qa Phase A @ 0dd1f75, then a139de8
+  - WINC-01..36, 54 items in tests/test_eval_winners.py; WIN-01..18 (0007) are retired
+  - catalog 1011 items in 37 files
+  - all fail against the per-span build, as expected; a stand-in in the scratchpad passes 53/54 (WINC-27 can't see the plugin)
+Lead decisions on qa's 3 questions (0008 "Clarifications" 1–4), pinned by WINC-33..36:
+  - single digits with a unit or decimal use make_candidates' reading
+  - partial run "in the run files" = in scores or exclusions; a missing span → ValueError
+  - single-digit field values
+  - the single_digit_mismatch case is not testable without faking make_candidates
+Done: the user, verbatim: "merge and commit". A helper commits 0008, the 0007 status and this file, then merges `qa-reviewer/phase-a-0008-winners-by-clip` @ a139de8 with --no-ff; the hashes are in git log
+Next: evaluation-analyst `evaluation-analyst/winners-by-clip` (WINC-01..36 are its definition of done) → qa Phase B short → the user merges
+
 ## Pipeline State — v49 (2026-12-04)
 Current stage: README v3 for new users (text-only side task)
 Done: the user, verbatim: "Recheck README and update to a new version for a new user."

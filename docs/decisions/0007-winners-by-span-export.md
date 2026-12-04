@@ -1,6 +1,7 @@
 # 0007: Per-span winners file (`winners_by_span.jsonl`) from a finished run
 
 - Status: **Accepted** on 2026-12-03. The user's answer, verbatim: "Approve as proposed (Recommended)"
+- **Partly superseded on 2026-12-04 by [0008](0008-winners-by-clip-export.md).** The per-span output file (decision 3) is replaced by a per-clip file. Decisions 2 (the winner rule), 5 (variants) and 6 (guards), and the clarifications, still apply.
 - Date: 2026-12-03
 - Author: research-lead
 - The user's request and answers, verbatim:
