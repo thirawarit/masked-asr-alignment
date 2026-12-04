@@ -93,6 +93,11 @@ These are lead decisions, made on 2026-12-04, within the accepted text.
    - each unclear clip takes one line in the printed summary;
    - a partial run's summary contains the word "partial".
 
+5. **Spaces inside a span** (raised by the build). `reading_text` is the winner's spoken form exactly as the candidate builder wrote it, and that is the text the model scored. So a space inside a span is not kept: on TVSpeech, "แสนล้าน ปี" becomes "แสนล้านปี", which affects 5 spans. Spaces outside spans are unchanged.
+6. **A single digit with no single reading** (the two readings differ, or `make_candidates` gives none). The span gets `status` `excluded` with reason `single_digit_mismatch`. It is kept as written, and the clip is `unclear`.
+7. **Unknown selection count.** If neither `summary.json` nor `run_manifest.json` records `n_selected`, the run is treated as partial, which is the safer reading of decision 5.
+8. **An extra refusal from the build is adopted.** A span id that is in the run files but not found in the manifest text is refused with ValueError. This is the counterpart of clarification 2.
+
 ## Order of work (lean, per the user's review choice)
 1. The user approves this record.
 2. qa-reviewer Phase A: rewrite `tests/test_eval_winners.py` for the per-clip output, keeping the rule checks that still apply, and add one `data`-marked check on the real TVSpeech run. Update the catalog (retired IDs stay listed as `retired`). → The user merges.

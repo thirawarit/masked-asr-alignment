@@ -31,7 +31,27 @@ Lead decisions on qa's 3 questions (0008 "Clarifications" 1–4), pinned by WINC
   - single-digit field values
   - the single_digit_mismatch case is not testable without faking make_candidates
 Done: the user, verbatim: "merge and commit". A helper commits 0008, the 0007 status and this file, then merges `qa-reviewer/phase-a-0008-winners-by-clip` @ a139de8 with --no-ff; the hashes are in git log
-Next: evaluation-analyst `evaluation-analyst/winners-by-clip` (WINC-01..36 are its definition of done) → qa Phase B short → the user merges
+Done: committed 6ec97bd (0008, 0007 status, state v50); merged 1ad5563 (0008 tests); 54/54 fail as expected; 1011 items collected
+Dispatched (BUILD): evaluation-analyst `evaluation-analyst/winners-by-clip` (WINC-01..36 are its definition of done) → qa Phase B short → the user merges
+Done: build @ 6cde224 (code), 44b62d0 (README winners), 9746202 (README test totals)
+  - WINC 54/54; suite 1011 = 982 passed / 29 skipped / 0 failed
+  - real file data/results/winners/tvspeech-winners_by_clip.jsonl: 570 clips (clear 295, unclear 2 ties, no_numbers 273); spans 468 / 2 / 316
+Lead decisions on the build's questions (0008 Clarifications 5–8):
+  - spaces inside a span follow the scored text
+  - a single digit with no single reading → excluded, single_digit_mismatch
+  - unknown n_selected → partial
+  - the extra refusal is adopted
+Dispatched: qa Phase B short on `evaluation-analyst/winners-by-clip` @ 9746202
+Done: qa Phase B short: PASS (`qa-reviewer/phase-b-winners-by-clip` @ 4d8e26e, report only)
+  - WINC 54/54; suite 982 / 29 / 0
+  - clarifications 5–8 checked by reading the code; 3 real clips verified
+  - Notes:
+    - N1: no tests for clarifications 6–8 (cases that can't occur with current run files)
+    - N2: README layout still says decisions 0000–0007
+    - N3: `s01` parses as `s1`; make_candidates raising on a single digit propagates (can't occur now)
+Done: the user, verbatim: "Fix the line, then merge (Recommended)"; "Skip for now (Recommended)" (no tests for clarifications 6–8; noted for later)
+Dispatched: evaluation-analyst fixes the README layout line (0000–0008); then a helper merges `evaluation-analyst/winners-by-clip` and `qa-reviewer/phase-b-winners-by-clip` @ 4d8e26e with --no-ff and commits 0008 (Clarifications 5–8) and this file; the hashes are in git log
+Later (optional): tests for 0008 clarifications 6–8 (qa N1); qa N3 edge cases
 
 ## Pipeline State — v49 (2026-12-04)
 Current stage: README v3 for new users (text-only side task)
