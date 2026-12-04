@@ -1,6 +1,6 @@
 # masked-asr-alignment
 
-When a Thai speaker reads a number aloud, which reading did they use? A number such as 20 can be read **digit by digit** (สองศูนย์, "two zero") or as a **cardinal** (ยี่สิบ, "twenty"). This project writes both readings into the transcript, scores each one against the audio with a Thai ASR model, and picks the one that fits the audio better. You get a per-span winners file with the winning text for every number, and per-dataset win rates by number format (price, time, phone, date, plain), with confidence intervals.
+When a Thai speaker reads a number aloud, which reading did they use? A number such as 20 can be read **digit by digit** (สองศูนย์, "two zero") or as a **cardinal** (ยี่สิบ, "twenty"). This project writes both readings into the transcript, scores each one against the audio with a Thai ASR model, and picks the one that fits the audio better. You get a per-clip winners file with the winning readings put into each clip's text, and per-dataset win rates by number format (price, time, phone, date, plain), with confidence intervals.
 
 This is non-commercial research ([0000](docs/decisions/0000-gate-1-model-and-data.md), decision 3, as amended by [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md): data the user provides locally may be used). The goal and constraints come from the user's requirements file, user_files/requirements.md, which is kept locally (git-ignored) and is not part of the repository.
 
@@ -62,11 +62,12 @@ This is non-commercial research ([0000](docs/decisions/0000-gate-1-model-and-dat
 
    If it finishes, run the same command without `--limit 5` and with a new `--out`, such as `<main>/data/runs/<run-id>`. The recorded runs use run ids like `20261125-tvspeech-full-b69f3be` (date, dataset, scope, commit). A run refuses an `--out` that already holds a run unless you pass `--overwrite`. For the TVSpeech-then-FLEURS order, see [Running](#running).
 
-5. **Export the winners file** ([0007](docs/decisions/0007-winners-by-span-export.md)). It reads the finished run and writes one JSON line per span. It loads no model, and `--out` must be outside the run folder.
+5. **Export the winners file** ([0008](docs/decisions/0008-winners-by-clip-export.md)). It reads the finished run and the clip manifest the run used, and writes one JSON line per clip with the winning readings put into the text. It loads no model, `--out` must be outside the run folder, and a manifest whose sha256 differs from the run's record is refused. After writing it prints the clip counts by status and the unclear clips.
 
    ```sh
    uv run --frozen python -m masked_asr_alignment.eval.winners \
      --run <main>/data/runs/<run-id> \
+     --manifest <main>/data/interim/manifests/<dataset>.jsonl \
      --out <main>/data/results/winners/<name>.jsonl
    ```
 
@@ -87,32 +88,43 @@ The run writes no report. The run reports in [docs/reports/](docs/reports/) were
 
 ### The winners file
 
-One JSON line per span ([0007](docs/decisions/0007-winners-by-span-export.md); code: `src/masked_asr_alignment/eval/winners.py`). Scored spans come first, in record order, then the excluded spans. Nothing is dropped. The main fields:
+One JSON line per clip, in manifest order ([0008](docs/decisions/0008-winners-by-clip-export.md); code: `src/masked_asr_alignment/eval/winners.py`). The text starts from the transcript as the run scored it. Each number span is replaced by the winning reading, a single digit by its Thai reading, and a tie or an excluded span is kept as written and flagged. Clips with no number are included unchanged. Nothing is dropped. (The per-span file of [0007](docs/decisions/0007-winners-by-span-export.md) is retired; its winner rule, variant rule and guards still apply.) The clip fields:
 
 | Field | Value |
 |---|---|
-| `dataset`, `clip_id`, `span_id`, `format`, `span_text`, `value` | Which span this is |
-| `status` | `"winner"`, `"tie"` or `"excluded"` |
-| `winner` | `"digit"` or `"cardinal"`; null on a tie or an exclusion |
-| `winner_text` | The full transcript with the winning reading; null on a tie or an exclusion |
-| `winner_reading` | The winning reading alone, cut from `winner_text` |
-| `digit_text`, `cardinal_text` | Both full candidate transcripts; null when excluded |
+| `dataset`, `clip_id` | From the manifest |
+| `duration` | The clip's length in seconds, from the manifest, 3 decimals |
+| `text` | The clip text with the replacements |
+| `source_text` | The text before any replacement |
+| `status` | `"clear"`: every span has a winner or is a single digit. `"unclear"`: at least one tie or excluded span. `"no_numbers"`: no span. |
+| `unclear_spans` | The span ids kept as written, e.g. `["s1"]` |
+| `spans` | One object per span (below) |
+
+Each object in `spans`:
+
+| Field | Value |
+|---|---|
+| `span_id`, `format`, `span_text` | Which span this is (ids `s0, s1, …`, as in the run) |
+| `span_start`, `span_duration` | The span's scoring window W in seconds, 3 decimals. W can include short pauses around the number. Null for single-digit and excluded spans. |
+| `status` | `"winner"`, `"tie"`, `"excluded"` or `"single_digit"` |
+| `reading` | `"digit"` or `"cardinal"` for a winner; null otherwise |
+| `reading_text` | What went into `text`: the winning reading, the single digit's Thai reading, or `span_text` for a tie or an excluded span |
+| `reason` | Why the span was excluded; null otherwise |
 | `scorer` | `"ctc"` or `"decoder"`, the scorer that decided the span |
 | `delta` | Δ (CTC) or ΔDEC (decoder); positive means cardinal |
 | `threshold` | The tie threshold used: ε (0.02) or ε_dec (0.5) |
-| Flags | `latin_adjacent`, `digit_leak`, `bpe_cross`, `multi_span` |
-| `variant_best`, `best_variant`, `best_variant_text` | Set when a format variant beats both main readings. The text fields still hold the main winner. |
-| `reason` | Why the span was excluded; null otherwise |
+| Flags | `latin_adjacent`, `digit_leak`, `bpe_cross` |
+| `variant_best`, `best_variant`, `best_variant_text` | Set when a format variant beats both main readings. The text still holds the main winner. |
 
-An example line from the local TVSpeech file, with the texts cut short (…) and `delta` rounded:
+An example line from the local TVSpeech file, with `delta` rounded:
 
 ```json
-{"dataset": "tvspeech", "clip_id": "5c6hg2Vn43M_82976_112224", "span_id": "s4", "format": "plain", "span_text": "ร้อย", "value": "100", "status": "winner", "winner": "cardinal", "winner_text": "…เยอรมันร้อยแห่งจีน…", "winner_reading": "ร้อย", "digit_text": "…เยอรมันหนึ่งศูนย์ศูนย์แห่งจีน…", "cardinal_text": "…เยอรมันร้อยแห่งจีน…", "scorer": "ctc", "delta": 8.397, "threshold": 0.02, "latin_adjacent": false, "digit_leak": false, "bpe_cross": false, "multi_span": true, "variant_best": false, "best_variant": null, "best_variant_text": null, "reason": null}
+{"dataset": "tvspeech", "clip_id": "5c6hg2Vn43M_1431872_1435648", "duration": 3.776, "text": "ในปีพันเก้าร้อยเก้าสิบเจ็ด เก้าสิบแปดเนี่ย", "source_text": "ในปีพันเก้าร้อยเก้าสิบเจ็ด เก้าสิบแปดเนี่ย", "status": "clear", "unclear_spans": [], "spans": [{"span_id": "s0", "format": "date", "span_text": "ปีพันเก้าร้อยเก้าสิบเจ็ด", "span_start": 0.22, "span_duration": 1.84, "status": "winner", "reading": "cardinal", "reading_text": "ปีพันเก้าร้อยเก้าสิบเจ็ด", "reason": null, "scorer": "ctc", "delta": 0.873, "threshold": 0.02, "latin_adjacent": false, "digit_leak": false, "bpe_cross": false, "variant_best": false, "best_variant": null, "best_variant_text": null}, {"span_id": "s1", "format": "plain", "span_text": "เก้าสิบแปด", "span_start": 2.0, "span_duration": 0.76, "status": "winner", "reading": "cardinal", "reading_text": "เก้าสิบแปด", "reason": null, "scorer": "ctc", "delta": 0.305, "threshold": 0.02, "latin_adjacent": false, "digit_leak": false, "bpe_cross": false, "variant_best": false, "best_variant": null, "best_variant_text": null}]}
 ```
 
-**Tip:** keep rows with `status` `winner` for usable text. A tie has no winning text, and an excluded span was never scored.
+**Tip:** keep clips with `status` `clear` for fully usable text. An unclear clip still holds a tie or an excluded span as written, so that number's reading is not decided.
 
-The row counts are not the win-rate n. The file also holds scored spans that the main win rate leaves out, such as `latin_adjacent` ones (0007, decision 4). For TVSpeech run `20261125-tvspeech-full-b69f3be`, the local file `data/results/winners/tvspeech-winners_by_span.jsonl` has 786 rows: 468 `winner`, 2 `tie` and 316 `excluded` ([docs/quality/reports/2026-12-04-phase-b-winners.md](docs/quality/reports/2026-12-04-phase-b-winners.md)).
+The span counts are not the win-rate n. The file also holds scored spans that the main win rate leaves out, such as `latin_adjacent` ones (0007, decision 4). For TVSpeech run `20261125-tvspeech-full-b69f3be`, the local file `data/results/winners/tvspeech-winners_by_clip.jsonl` has 570 clips: 295 `clear`, 2 `unclear` (one tie each) and 273 `no_numbers`. Its spans are 468 `winner`, 2 `tie` and 316 `single_digit`.
 
 ## Before running your own data
 
@@ -130,7 +142,7 @@ The row counts are not the win-rate n. The file also holds scored spans that the
 
 ## How it works
 
-The method spec is [0001](docs/decisions/0001-scoring-method.md), amended by [0002](docs/decisions/0002-decoder-scorer-for-digit-leak.md), [0004](docs/decisions/0004-tvspeech-calibration-and-group-ci.md) and [0005](docs/decisions/0005-gate-4-results-review.md), and clarified by [0003](docs/decisions/0003-number-formats-and-coverage.md). [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md) adds a generic TSV + audio input, and [0007](docs/decisions/0007-winners-by-span-export.md) adds the per-span winners file. Those records are the authority; this is a summary.
+The method spec is [0001](docs/decisions/0001-scoring-method.md), amended by [0002](docs/decisions/0002-decoder-scorer-for-digit-leak.md), [0004](docs/decisions/0004-tvspeech-calibration-and-group-ci.md) and [0005](docs/decisions/0005-gate-4-results-review.md), and clarified by [0003](docs/decisions/0003-number-formats-and-coverage.md). [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md) adds a generic TSV + audio input, [0007](docs/decisions/0007-winners-by-span-export.md) adds a winners file, and [0008](docs/decisions/0008-winners-by-clip-export.md) makes it per clip. Those records are the authority; this is a summary.
 
 - **Model A** ([0000](docs/decisions/0000-gate-1-model-and-data.md)): the character-CTC head `typhoon-ai/typhoon-whisper-medium-ctc` @ `da0a5a6988bc2f5fad6435632efba487e79e986c`, on the frozen encoder `typhoon-ai/typhoon-whisper-medium` @ `945a87c38a2a6390e43dbca1d09c060fd4c00bc2`. Pinned revisions, `.safetensors` only, no `trust_remote_code`. It runs in fp32 on MPS or the CPU.
 - **Spans and candidates** ([0001](docs/decisions/0001-scoring-method.md) §3–4, [0003](docs/decisions/0003-number-formats-and-coverage.md)):
@@ -154,7 +166,7 @@ The method spec is [0001](docs/decisions/0001-scoring-method.md), amended by [00
   - The **clip CI** resamples clips; it is the main CI.
   - The **group CI** is a cluster bootstrap over source groups: the source video on TVSpeech, `fleurs_sentence_id` on FLEURS. It is undefined when its row has fewer than 10 groups.
 - **The `variant_best` flag** ([0005](docs/decisions/0005-gate-4-results-review.md) §3): a span is flagged when a variant beats both main readings by more than the deciding scorer's tie threshold. The flag changes no win rate, mean or CI.
-- **The winners file** ([0007](docs/decisions/0007-winners-by-span-export.md)): it uses the same winner rule as the win rates, on the run's own ε and ε_dec, and changes no figure.
+- **The winners file** ([0007](docs/decisions/0007-winners-by-span-export.md), per clip since [0008](docs/decisions/0008-winners-by-clip-export.md)): it uses the same winner rule as the win rates, on the run's own ε and ε_dec, and changes no figure.
 
 ## Results
 
@@ -190,7 +202,7 @@ Run `20261125-tvspeech-full-b69f3be`. Win rates from §3 of the TVSpeech report:
 - Prior check (§5): gap 0.00 points, passed.
 - `variant_best`: 0 of 463 main spans.
 - The date group CI rests on exactly 10 videos, the smallest count at which it is defined.
-- A winners file for this run exists only as a local example, `data/results/winners/tvspeech-winners_by_span.jsonl` (git-ignored, not in the repository; see [The winners file](#the-winners-file)).
+- A winners file for this run exists only as a local example, `data/results/winners/tvspeech-winners_by_clip.jsonl` (git-ignored, not in the repository; see [The winners file](#the-winners-file)).
 
 ### FLEURS
 
@@ -279,11 +291,12 @@ uv run --frozen python -m masked_asr_alignment.eval.resummarize \
   --out <main>/data/results/<name>/resummary.json
 ```
 
-Write the per-span winners file of a recorded run ([0007](docs/decisions/0007-winners-by-span-export.md)): one JSON line per span with its status (`winner`, `tie` or `excluded`), the winning text and its flags, written only to `--out`, never into the run folder. It refuses an existing `--out` unless you pass `--overwrite`:
+Write the per-clip winners file of a recorded run ([0008](docs/decisions/0008-winners-by-clip-export.md)): one JSON line per clip with its text, the winning readings put in, its status (`clear`, `unclear` or `no_numbers`) and its spans, written only to `--out`, never into the run folder. `--manifest` must be the clip manifest the run used (its sha256 is checked). For a run made with `--limit` or `--clip-id`, the file covers only the clips in the run files, and the printed summary says the run is partial. It refuses an existing `--out` unless you pass `--overwrite`:
 
 ```sh
 uv run --frozen python -m masked_asr_alignment.eval.winners \
   --run <main>/data/runs/<run-id> \
+  --manifest <main>/data/interim/manifests/<dataset>.jsonl \
   --out <main>/data/results/winners/<name>.jsonl
 ```
 
@@ -303,7 +316,7 @@ The `masked-asr-alignment` console script in `pyproject.toml` only prints a gree
 uv run --frozen pytest
 ```
 
-- The suite has **984 items** in 37 files ([docs/quality/catalog.md](docs/quality/catalog.md), "Tests"). With the model tests off, a run on 2026-12-04 gave **955 passed, 29 skipped, 0 failed**. The 29 skips are 19 `model` items and 10 animation font cases for fonts that are not installed.
+- The suite has **1011 items** in 37 files ([docs/quality/catalog.md](docs/quality/catalog.md), "Tests"). With the model tests off, a run on 2026-12-04 gave **982 passed, 29 skipped, 0 failed**. The 29 skips are 19 `model` items and 10 animation font cases for fonts that are not installed.
 - **Markers** (registered in `tests/conftest.py`):
   - `model` needs `models/`. It is **skipped unless `MASKED_ASR_RUN_MODEL=1`**, even when `models/` is present, because these tests load about 3 GB and peak at about 5 GB. Run them with `MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model`.
   - `data` needs `data/raw/`, and `synthetic` needs `data/synthetic/`. Both skip when their folder is absent.
@@ -337,7 +350,7 @@ src/masked_asr_alignment/
 tests/         the pytest suite
 animations/    Manim scenes
 docs/
-  decisions/   0000–0007: model, data, method and export decisions
+  decisions/   0000–0008: model, data, method and export decisions
   research/    model and dataset research
   reports/     run reports and the listening list
   quality/     test catalog and QA reports
