@@ -28,10 +28,17 @@ exclusion items, `make_candidates` for the records, with hand-chosen synthetic
 scores and windows. The expected clip texts are hand-written. eps and eps_dec are
 0.25 and 0.5 (exact in binary; eps is not the code default). No model, no audio.
 
-qa readings pinned here (0008 gives no literal form; see the catalog):
+The lead's "Clarifications after qa Phase A" in 0008 (2026-12-04) are pinned by
+WINC-33 … 36: a single digit takes `make_candidates`' reading with its unit
+(cl. 1); "in the run files" means the clip id is in scores.jsonl or
+exclusions.jsonl, and a span the run files lack is refused (cl. 2); the
+single-digit span fields (cl. 3). The `single_digit_mismatch` case of cl. 1 is
+not tested: it cannot be built without faking `make_candidates`.
+
+qa readings, adopted by the lead in cl. 4:
 - `unclear_spans` lists span ids in span order;
 - on a tie and a winner `reason` is null (0007 dec. 3); excluded spans carry
-  their exclusion reason; a single-digit span's `reason` and flags are not pinned;
+  their exclusion reason;
 - a tie and an excluded span have `reading` null and `reading_text` equal to
   their `span_text` (what went into `text`);
 - the printed summary is matched loosely: each status with its count, one line
@@ -217,6 +224,16 @@ TV_PLAN = {
     ("t1", "s0"): ctc(-0.25, -1.0, [10, 40]),   # digit
     ("t2", "s1"): ctc(-0.25, -1.0, [30, 50]),   # digit; s0 ห้า is a single digit
 }
+
+# Single digits with a unit, a decimal, a leading zero, and next to a Latin word (clarifications 1, 3):
+# clip -> (transcript, span_text, Thai reading with its unit, expected text, latin_adjacent)
+SINGLE_DIGIT_CASES = {
+    "g1": ("จ่าย 5 บาท", "5 บาท", "ห้าบาท", "จ่าย ห้าบาท", False),
+    "g2": ("ยาว 2.4 เมตร", "2.4", "สองจุดสี่", "ยาว สองจุดสี่ เมตร", False),
+    "g3": ("รุ่น iPhone 7", "7", "เจ็ด", "รุ่น iPhone เจ็ด", True),
+    "g4": ("ห้อง 05", "05", "ศูนย์ห้า", "ห้อง ศูนย์ห้า", False),
+}
+SD_CLIPS = [_clip(cid, FLEURS, case[0], 1.0) for cid, case in SINGLE_DIGIT_CASES.items()]
 
 
 # --------------------------------------------------------------------------- #
@@ -925,6 +942,75 @@ def test_printed_summary_says_when_the_run_is_partial(tmp_path, capsys, caplog):
     text = _printed(capsys, caplog, ["--run", str(run), "--manifest", str(manifest), "--out",
                                      str(tmp_path / "p.jsonl")])
     assert "partial" in text.lower(), text
+
+
+# --------------------------------------------------------------------------- #
+# Lead clarifications after qa Phase A (0008, 2026-12-04)
+# --------------------------------------------------------------------------- #
+def test_a_single_digit_with_a_unit_or_decimal_uses_the_candidate_reading(tmp_path):
+    # WINC-33 (cl. 1): the text takes the reading make_candidates builds for the span, with its
+    # unit, as a scored target is written: "5 บาท" -> ห้าบาท, "2.4" -> สองจุดสี่, "05" -> ศูนย์ห้า;
+    # every clip is clear
+    run, manifest = _build(tmp_path, SD_CLIPS, {})
+    rows = _rows(w().export_winners(run, manifest, tmp_path / "sd.jsonl"))
+    got = {r["clip_id"]: (r["status"], r["text"], [(sp["status"], sp["span_text"], sp["reading_text"])
+                                                    for sp in r["spans"]]) for r in rows}
+    assert got == {cid: ("clear", text, [("single_digit", span_text, reading)])
+                   for cid, (_, span_text, reading, text, _) in SINGLE_DIGIT_CASES.items()}
+
+
+def test_single_digit_span_fields(rows, tmp_path):
+    # WINC-34 (cl. 3): status single_digit; reading and reason null; reading_text the Thai
+    # reading; latin_adjacent the detected value (True next to "iPhone"); score, timing and
+    # variant fields, digit_leak and bpe_cross null
+    sd_run, sd_manifest = _build(tmp_path / "sd", SD_CLIPS, {})
+    sd_rows = _rows(w().export_winners(sd_run, sd_manifest, tmp_path / "sd.jsonl"))
+    got = {**_spans(rows), **_spans(sd_rows)}
+    cases = {key: (word, False) for key, (_, word) in EXPECTED_SINGLE_DIGIT.items()}
+    cases.update({(cid, "s0"): (c[2], c[4]) for cid, c in SINGLE_DIGIT_CASES.items()})
+    for key, (word, latin) in cases.items():
+        sp = got[key]
+        assert (sp["status"], sp["reading"], sp["reason"], sp["reading_text"]) == (
+            "single_digit", None, None, word), key
+        assert sp["latin_adjacent"] is latin, key
+        for field in ("scorer", "delta", "threshold", "span_start", "span_duration", "digit_leak",
+                      "bpe_cross", "variant_best", "best_variant", "best_variant_text"):
+            assert sp[field] is None, (key, field)
+
+
+def test_a_partial_run_writes_an_approximation_only_clip_as_no_numbers(tmp_path):
+    # WINC-35 (cl. 2; dec. 5): "in the run files" = the clip id is in scores.jsonl or
+    # exclusions.jsonl. Selected t3 has only an `approximation` item, so it is written as
+    # no_numbers; selected t4 has no item and is not written
+    run, manifest = _build(tmp_path, TV_CLIPS, TV_PLAN, selected=["t1", "t3", "t4"])
+    rows = _rows(w().export_winners(run, manifest, tmp_path / "tvp.jsonl"))
+    assert [(r["clip_id"], r["status"]) for r in rows] == [("t1", "clear"), ("t3", "no_numbers")]
+    t3 = rows[1]
+    assert (t3["text"], t3["source_text"], t3["spans"]) == ("สามสี่คน", "สามสี่คน", [])
+
+
+def _drop_score_records(run):
+    _jsonl(run / "scores.jsonl", [r for r in _rows(run / "scores.jsonl")
+                                  if (r["clip_id"], r["span_id"]) != ("f04", "s1")])
+
+
+def _drop_exclusion_item(run):
+    _jsonl(run / "exclusions.jsonl", [x for x in _rows(run / "exclusions.jsonl")
+                                      if (x["clip_id"], x["span_id"]) != ("f14", "s0")])
+
+
+@pytest.mark.parametrize("patch", [_drop_score_records, _drop_exclusion_item],
+                         ids=["scored_span_missing", "single_digit_item_missing"])
+def test_a_span_missing_from_the_run_files_is_refused(main_run, tmp_path, patch):
+    # WINC-36 (cl. 2; dec. 2): a span found in the manifest text that the run files lack (f04/s1
+    # with no records while f04/s0 has them; f14/s0 with no single_digit item) is ValueError;
+    # nothing written
+    run, manifest = main_run
+    patch(run)
+    before = _snapshot(tmp_path)
+    with pytest.raises(ValueError):
+        w().export_winners(run, manifest, tmp_path / "winners.jsonl")
+    assert _snapshot(tmp_path) == before
 
 
 # --------------------------------------------------------------------------- #
