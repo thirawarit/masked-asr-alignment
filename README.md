@@ -350,7 +350,7 @@ src/masked_asr_alignment/
 tests/         the pytest suite
 animations/    Manim scenes
 docs/
-  decisions/   0000–0007: model, data, method and export decisions
+  decisions/   0000–0008: model, data, method and export decisions
   research/    model and dataset research
   reports/     run reports and the listening list
   quality/     test catalog and QA reports
