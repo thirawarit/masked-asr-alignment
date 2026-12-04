@@ -1,3 +1,14 @@
+## Pipeline State — v49 (2026-12-04)
+Current stage: README v3 for new users (text-only side task)
+Done: the user, verbatim: "Recheck README and update to a new version for a new user."
+Done: the user's answers, verbatim: "Restructure for new users (Recommended)"; "Skip qa (Recommended)"
+Dispatched: evaluation-analyst on `evaluation-analyst/readme-v3`, checking its own work (no qa); the user reviews the diff before merging
+Done: `evaluation-analyst/readme-v3` @ 8292a99 (README.md only, +136/−28)
+  - new order: overview, key results, quick start, outputs explained, before running your own data, then method, results and reference
+  - builder's checks: every command checked with --help; the Results figures are unchanged (checked with a script); 57 links resolve; no stray glyphs; suite 984 / 955 / 29 / 0
+  - lead check: "spelled-out numbers give no spans outside TVSpeech" matches eval/run.py:283,293 (detect_spans takes Arabic digits)
+Done: the user, verbatim: "merge and commit". A helper merges `evaluation-analyst/readme-v3` @ 8292a99 with --no-ff and commits this file; the hashes are in git log
+
 ## Pipeline State — v48 (2026-12-03)
 Current stage: TEST_SPEC for 0007 (per-span winners file)
 Done: user request, verbatim: "I also need to use this project to find text that can use from winning by score. Can you add that file too?"
