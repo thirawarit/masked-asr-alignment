@@ -34,7 +34,14 @@ Done: qa Phase B, short form: PASS (`qa-reviewer/phase-b-winners` @ 30aa848, rep
   - Notes (non-blocking): N1 single_digit spans are not skipped in _best_variants (no effect today); N2 relies on private helpers in variants and resummarize; N3 commit the refined 0007 with the merge
 Done: the user, verbatim: "merge and commit". A helper merges `evaluation-analyst/winners-export` @ fb0518c and `qa-reviewer/phase-b-winners` @ 30aa848 with --no-ff and commits 0007 (the refined clarifications) and this file; the hashes are in git log
 After the merge: 0007 is built. `eval.winners` works on any finished run; the TVSpeech file is local at data/results/winners/tvspeech-winners_by_span.jsonl
-Pending offer: clear the worktrees and branches left by the 0006, README v2 and 0007 rounds
+Done (2026-12-04): the user, verbatim: "clear unnecessary worktrees and branches that have a prefix "worktree"."
+  - a helper deleted 7 merged `worktree-agent-*` branches with `git branch -d`
+  - no worktree was removed: the 7 linked worktrees under .claude/worktrees/ have `<agent>/<task>` branches checked out, so they were out of scope
+  - main checkout clean at 908d951
+Done: the user, verbatim: "remove worktrees". A helper removed all 7 linked worktrees, all with a clean status and no --force
+  - the qa-reviewer/phase-b-winners worktree had a stale lock (the pid was the lead session, not working in it); it was unlocked, then removed
+  - no branches were deleted; the 7 merged `<agent>/<task>` branches remain
+  - `git worktree list` shows only the main checkout at 908d951
 Earlier: the user merges the tests → evaluation-analyst `evaluation-analyst/winners-export` → qa Phase B (short form) → the user merges
 Pending offer: clear the worktrees and branches left by the 0006 and README v2 rounds (no answer yet)
 
