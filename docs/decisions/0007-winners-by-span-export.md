@@ -58,7 +58,8 @@ These are lead decisions, made on 2026-12-04, within the accepted text.
    - Items about spans that *were* scored (`latin_adjacent`, `bpe_cross`, `tv_arabic_digits`, `variant_decoder_too_long`) add no rows; the scored row already carries those flags.
    - Items with no `span_id` (for example `approximation`) add no rows.
 2. **`best_variant` when several variants qualify.** Among the variants that beat both main readings, the one with the largest margin wins. The margin is measured under the span's deciding scorer, as in 0005 §3.1. Equal margins go to the earlier record.
-3. **The fields on excluded rows.** Nothing was scored, so all of these are null rather than false: `winner`, the texts, `delta`, `scorer`, `threshold`, `best_variant`, `best_variant_text`, the four flags and `variant_best`.
+   - *Refined on 2026-12-04, after the build asked.* "Largest margin" means the margin over the **better of the two main readings**, measured with the deciding scorer's measure. This is the same baseline for every variant, so the variant that scores best wins. It is not the rule-1 margin against each variant's own paired main reading, because when a `digit_o` and a `cardinal_*` variant both qualify, that margin could pick the worse-scoring one.
+3. **The fields on excluded rows.** Nothing was scored, so all of these are null rather than false: `winner`, the texts, `delta`, `scorer`, `threshold`, `best_variant`, `best_variant_text`, the four flags and `variant_best`. `value` is null when the exclusion item has none, which is the case for `single_digit` items; `span_text` is still given.
 4. **The API** follows qa's proposal:
    - `export_winners(run_dir, out, *, overwrite=False) -> Path`, and `main(argv) -> int`.
    - ValueError for an `out` inside `run_dir` (checked first) and for an eps or eps_dec problem; FileExistsError for an existing `out` when `overwrite` isn't given.

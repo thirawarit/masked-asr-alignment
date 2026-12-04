@@ -18,8 +18,24 @@ Lead decisions on qa's 3 questions (recorded in 0007 "Clarifications"):
   - best_variant = the largest margin, ties by record order
   - excluded rows have null score, flag and variant fields
   - the API as qa proposed
-GATE_MERGE: waiting for the user to merge the test branch
-Next: the user merges the tests → evaluation-analyst `evaluation-analyst/winners-export` → qa Phase B (short form) → the user merges
+Done: user, verbatim: "merge and commit". Committed e459199 (0007 and state v48); merged 60cdc50 (0007 tests); 27/27 fail as expected (no module); 984 items collected
+Dispatched (BUILD): evaluation-analyst `evaluation-analyst/winners-export`; WIN-01..18 are its definition of done
+Done: evaluation-analyst `evaluation-analyst/winners-export` @ 56f19db, then fb0518c
+  - adds eval/winners.py and a README Running entry
+  - WIN 27/27 passed; full suite 955 / 0 failed / 29 skipped (run once at 56f19db)
+  - real file data/results/winners/tvspeech-winners_by_span.jsonl (git-ignored): 786 rows = 468 winner (402 cardinal, 66 digit), 2 tie, 316 excluded (single_digit)
+Lead decisions on the builder's questions (recorded in 0007 Clarifications):
+  - best_variant = the largest margin over the better main reading (fixed in fb0518c)
+  - value null on excluded single_digit rows is accepted
+Done: qa Phase B, short form: PASS (`qa-reviewer/phase-b-winners` @ 30aa848, report only, on top of fb0518c)
+  - WIN 27/27; suite 984 / 955 / 29 / 0
+  - clarifications 2 and 3, the reuse and the README checked by reading the code
+  - 3 real rows match scores.jsonl and exclusions.jsonl
+  - Notes (non-blocking): N1 single_digit spans are not skipped in _best_variants (no effect today); N2 relies on private helpers in variants and resummarize; N3 commit the refined 0007 with the merge
+Done: the user, verbatim: "merge and commit". A helper merges `evaluation-analyst/winners-export` @ fb0518c and `qa-reviewer/phase-b-winners` @ 30aa848 with --no-ff and commits 0007 (the refined clarifications) and this file; the hashes are in git log
+After the merge: 0007 is built. `eval.winners` works on any finished run; the TVSpeech file is local at data/results/winners/tvspeech-winners_by_span.jsonl
+Pending offer: clear the worktrees and branches left by the 0006, README v2 and 0007 rounds
+Earlier: the user merges the tests → evaluation-analyst `evaluation-analyst/winners-export` → qa Phase B (short form) → the user merges
 Pending offer: clear the worktrees and branches left by the 0006 and README v2 rounds (no answer yet)
 
 ## Pipeline State — v47 (2026-12-03)
