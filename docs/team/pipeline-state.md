@@ -1,3 +1,16 @@
+## Pipeline State — v51 (2026-12-04)
+Done: 0008 is built and merged:
+  - 5199e19 (0008 clarifications 5–8 and state), 2914f82 (the per-clip build), ce1b7aa (qa Phase B report)
+  - suite 1011 = 982 / 29 / 0
+  - local file data/results/winners/tvspeech-winners_by_clip.jsonl: 570 clips (295 clear, 2 unclear, 273 no_numbers)
+Done: the user, verbatim: "remove worktrees". A helper removed 3 linked worktrees (status clean, no --force); no branch deleted
+Done: the user, verbatim: "remove worktree branches". A helper deleted 4 merged `worktree-agent-*` branches with `git branch -d`
+  - 14 branches remain: the current branch, 11 merged `<agent>/<task>` branches, and the 2 kept by the user (alignment-engineer/model-a-smoke-test, evaluation-analyst/tvspeech-run-2)
+Current stage: idle; nothing waiting for the user
+Open for later:
+  - before a partial_gigaspeech2 scoring run: the 0006 deferred items
+  - optional: tests for 0008 clarifications 6–8 and qa N3
+
 ## Pipeline State — v50 (2026-12-04)
 Done: the user, verbatim: "remove worktrees". A helper removed the README v3 worktree (status clean); no branch was deleted. Main checkout clean at c09055f
 Current stage: GATE for 0008 (the per-clip winners file replaces the per-span file of 0007)
