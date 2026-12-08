@@ -1,0 +1,1072 @@
+# Test catalog: 0001 scoring method, amended by 0002
+
+- Owner: qa-reviewer
+- Source specs (all Accepted):
+  - `docs/decisions/0000-gate-1-model-and-data.md`
+  - `docs/decisions/0001-scoring-method.md` (Gate 2, 2026-11-21)
+  - `docs/decisions/0002-decoder-scorer-for-digit-leak.md` (2026-11-21; amends 0001 §7 and answers the Phase A questions in "Clarifications of 0001")
+  - `docs/decisions/0004-tvspeech-calibration-and-group-ci.md` (v2, 2026-11-25; decision 3 and §3 amend 0001 §8: a second, group-level CI)
+  - `docs/decisions/0005-gate-4-results-review.md` (2026-11-26; §3 amends 0001 §4 and §8: the variant comparison rule and the `variant_best` flag; §4: the report-format markers). Accepted by the user at Gate 4; the user's answers for these two parts, verbatim: "Accept, and add a flag (Recommended)" and "Manim animations, Docker image, Report-format checks". It was not yet committed when these tests were written; they follow the Accepted text in the main checkout. Its §6 (lead decisions after qa Phase A @ 8ff33aa) closes PLAN-21 … 23 and the five Phase A questions.
+  - `docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md` (2026-12-03; decisions 2–4: the generic TSV + audio input and `partial_gigaspeech2`). Accepted by the user, verbatim: "Approve as proposed (Recommended)". Not yet committed when TSV-01 … 23 were written (branch `qa-reviewer/phase-a-0006-tsv-input`, base b636378); they follow the Accepted text in the main checkout.
+  - `docs/decisions/0007-winners-by-span-export.md` (2026-12-03; the per-span winners file from a finished run). Accepted by the user, verbatim: "Approve as proposed (Recommended)". Not yet committed when WIN-01 … 18 were written (branch `qa-reviewer/phase-a-0007-winners`, base d6940b7); they follow the Accepted text in the main checkout.
+  - `docs/decisions/0008-winners-by-clip-export.md` (2026-12-04; the per-clip winners file, replacing 0007's per-span output; 0007 decisions 2, 5, 6 and its clarifications still apply). Accepted by the user, verbatim: "Approve as proposed (Recommended)", including decisions 3a, 3b and 4. Not yet committed when WINC-01 … 32 were written (branch `qa-reviewer/phase-a-0008-winners-by-clip`, base c09055f); they follow the Accepted text in the main checkout. Its "Clarifications after qa Phase A" (lead decisions of 2026-12-04, on the three Phase A questions) are pinned by WINC-33 … 36, and its clarification 4 adopts the qa readings below.
+- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); updated on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31); latest update on `qa-reviewer/phase-b-n1-n3-fix` (Phase B of the N1–N3 fix: RGRP-32 … 34 for `out` paths that are ancestors of run_dir or pass through it; then RGRP-35 … 37 and stricter RGRP-32/33 for the lead's answers on B1, PLAN-19 and PLAN-20); latest update on `qa-reviewer/phase-b-fleurs-run` (Phase B of the FLEURS run report: PLAN-02 retired; check proposals PROP-08 and PROP-10 for PLAN-08 and PLAN-10, not built); latest update on `qa-reviewer/phase-a-0005` (Phase A for 0005 §3 and §4: VAR-01 … 21, RVAR-00 … 04, RPT-00 … 09; PROP-08a/b and PROP-10a–e became tests; PLAN-08 and PLAN-10 closed, PLAN-21 … 23 opened; then, for the lead decisions of 0005 §6, VAR-22 … 25, RVAR-05 and RPT-10 … 15, closing PLAN-21 … 23); latest update on `qa-reviewer/phase-b-0005-build` (Phase B of the 0005 §3/§4/§6 build: VAR-26 for the accepted symmetric tie band, RPT-16 for printed hashes outside the Provenance run blocks); latest update on `qa-reviewer/phase-b-side-tasks-2` (Phase B of the 0005 §5 side tasks: DOCK-01 … 07, committed from the staged copy of the first run's review; then re-check round 1 and the merge of main at 12bdb66); latest update on `qa-reviewer/phase-b-verification-build` (Phase B of the Docker verification build: P1–P3, user-approved, for RUND-09, RPT-00 and the DOCK skip reason in the image; no item added); latest update on `qa-reviewer/phase-b-container-font` (Phase B of `manim-animator/container-font`: ANIM-01 and ANIM-02, the frame check of the animations, a lead decision; then the merge of `qa-reviewer/phase-b-verification-build` @ 9ff642c and the final re-check before the merge gate); latest update on `qa-reviewer/phase-a-0008-winners-by-clip` (Phase A for 0008: WINC-01 … 32; the 0007 items WIN-01 … 18 retired; then WINC-33 … 36 for the lead's clarifications)
+- Status values:
+  - `active`: written; it runs now and fails until the module is built.
+  - `planned`: not written; a number or a rule is missing.
+  - `retired`: no longer applies.
+  - `proposal`: a check qa proposes for a planned item; not written until research-lead answers the question it lists.
+
+## How to run
+
+```
+uv sync --frozen
+uv run --frozen pytest
+```
+
+- **pytest and pyarrow** (`pytest>=9.2.0` in the dev group, `pyarrow>=26.0.1`) are in `pyproject.toml` and `uv.lock` since f2b44a7. Plain `uv run --frozen pytest` works.
+- **Markers** (registered in `tests/conftest.py`):
+  - `model`: needs `models/` (the CTC head and the Typhoon Whisper checkpoint). **Skipped unless `MASKED_ASR_RUN_MODEL=1`**, even when `models/` is present (0002 cl. 11).
+  - `data`: needs `data/raw/`.
+  - `synthetic`: needs `data/synthetic/`.
+- **Running the model tests.** Use `MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model`. They load about 3 GB and peak at about 5 GB.
+- **Finding the folders.** Marked tests are also skipped when their folders are absent. The tests find the folders by searching upwards from the repo root, so a worktree inside the main checkout finds them. Override the search with `MASKED_ASR_MODELS_DIR` or `MASKED_ASR_DATA_DIR`. The real-model loaders under test get `MASKED_ASR_MODELS_DIR` set to that folder.
+- **Offline.** An autouse fixture blocks every internet socket during tests and sets `HF_HUB_OFFLINE=1`.
+- **Lazy imports.** The package under test is imported inside each test, so a missing module shows up as a failing test, not as a collection error.
+- **Import mode.** `tests/` relies on pytest's default `prepend` import mode (`from _helpers import ...`, no `__init__.py`). Setting `--import-mode=importlib` would break that import.
+
+## Public interface (accepted in 0002 clarification 6, extended for 0002)
+
+Builders follow these names and signatures; anything not listed is private.
+- Offsets are half-open `[start, end)`.
+- Frames are 20 ms.
+- The blank id is 0.
+- Real-model loaders read the models folder from `MASKED_ASR_MODELS_DIR` (default: `<repo>/models`).
+
+### `masked_asr_alignment.constants` (alignment-engineer; read by all)
+| Constant | Value |
+|---|---|
+| `ENCODER_ID`, `ENCODER_REVISION`, `HEAD_ID`, `HEAD_REVISION` | the 0000 pins |
+| `VOCAB_SIZE` | 80 |
+| `FRAME_SECONDS` | 0.02 |
+| `MAX_CLIP_SECONDS` | 30.0 |
+| `EPS` | starts at 0.02 nats per frame |
+| `EPS_DEC` | starts at 0.5 nats per span (0002 change 5) |
+| `LEAK_THRESHOLD` | 0.5 |
+| `PRIOR_GAP_POINTS` | 10.0 (0002 change 6) |
+| `N_BOOTSTRAP` | 1000 |
+| `CI_LEVEL` | 0.95 |
+| `BOOTSTRAP_SEED` | `20261121` (lead answer 1, accepted 2026-11-22) |
+
+Function defaults must use these constants.
+
+### `masked_asr_alignment.numbers` (thai-number-builder)
+The pipeline is:
+1. `prenormalize`
+2. span detection
+3. candidate generation (which calls `finalize_target` on the context)
+
+| Module | Name | Signature / contract |
+|---|---|---|
+| `numbers.normalize` | `prenormalize` | `(text) -> str`. Implements §3.1–3.3: ํ+า→ำ, **ฌ→ช**, **ฯ expanded from a table** (e.g. กรุงเทพฯ→กรุงเทพมหานคร; anything else dropped), Thai→Arabic digits, ๆ expansion, the พ.ศ./ค.ศ. table. Keeps spaces, punctuation and Latin words. |
+| | `finalize_target` | `(text) -> str`. Strips punctuation, spaces and **Latin words** (0002 cl. 3). |
+| `numbers.spans` | `FORMATS` | `("price", "time", "phone", "date", "plain")` |
+| | `Span` | frozen dataclass: `start, end, text, format, value, latin_adjacent, label, multi_span, single_digit`. `latin_adjacent` means the word right next to the span, on either side, is Latin. `multi_span` means the transcript has more than one span. `single_digit` means a one-digit number. |
+| | `detect_spans` | `(text) -> list[Span]`, sorted and disjoint. "15 มกราคม 2567" gives **two** spans. |
+| | `recover_spoken_spans` | `(text) -> list[Span]`. For TVSpeech; `label` is the reading as transcribed. |
+| | `spoken_approximations` | `(text) -> list[tuple[int, int]]` (0003 decision 4). TVSpeech: the offsets of excluded approximations such as สามสี่, which are counted, not spans. With a date cue (ปี, an era word, วันที่, a month name) right before, the pair is one digit-read date number instead. Also exported from `numbers`. |
+| | `tv_arabic_digits` | `(text) -> bool` (0003 decision 3). TVSpeech: the prenormalized transcript still has Arabic digits (พระราม 9). Those digits stay as transcribed in every candidate; the clip is flagged and counted. Also exported from `numbers`. |
+| `numbers.candidates` | `digit_reading` | `(digits) -> str`. 0 → ศูนย์. |
+| | `Candidate` | frozen dataclass: `reading, main, text, span_start, span_end` |
+| | `make_candidates` | `(text, span, other_spans=()) -> list[Candidate]`. Returns one main `digit`, one main `cardinal`, and variants with `main=False`. Each **other** span is written in its cardinal reading, or kept as transcribed if it has a `label` (TVSpeech). The context is identical across all candidates. The phone cardinal reads each dash or space group as a cardinal, with a leading 0 → ศูนย์. |
+
+### `masked_asr_alignment.align` (alignment-engineer)
+| Module | Name | Signature / contract |
+|---|---|---|
+| `align.vocab` | `VocabError`, `load_vocab`, `encode_target`, `targets_in_vocab` | unchanged, except that `encode_target` also raises `VocabError` on whitespace, even though " " is a head symbol (0001 §3.5; lead answer 4, accepted 2026-11-22) |
+| `align.model` | `models_dir` | `() -> Path`. `$MASKED_ASR_MODELS_DIR`, else `<repo>/models` found upwards. `FileNotFoundError` if the env var names a missing folder. (Public for evaluation-analyst, lead answer 3.) |
+| | `head_symbols` | `() -> list[str]`. The head's 80 symbols from the pinned `ctc_vocab.json`; no weights are loaded. |
+| | `load_tokenizer` | `()`. The fast Whisper tokenizer of the pinned encoder; no weights are loaded. |
+| | `load_model_a` | `() -> ModelA` (`whisper, head, feature_extractor, tokenizer, symbols, device`). Loaded once per process, fp32, on MPS when available. `proj_out` is tied to the decoder embedding (0002 ch. 3). |
+| | loading rules | Every file is checked against the pinned revision in its `hf download` metadata (a `RuntimeError` otherwise). Weights come from safetensors only, and `from_pretrained` always uses `local_files_only=True`. The CTC head is re-implemented from its state dict, and `standalone_align.py` is never imported or run. |
+| `align.ctc` | `force_align`, `char_frame_ranges`, `sentence_ctc_loss` | unchanged |
+| `align.window` | `candidate_window`, `common_window`, `frames_to_seconds`, `n_clip_frames` | unchanged. W never includes the padding. |
+| `align.emissions` | `clip_log_probs` | `(audio: np.ndarray, sr: int) -> Tensor[T_clip, 80]`. fp32 log-softmax, padded to 30 s and cropped to `n_clip_frames`. Raises `ValueError` for audio over 30 s. |
+
+### `masked_asr_alignment.scoring` (alignment-engineer)
+| Module | Name | Signature / contract |
+|---|---|---|
+| `scoring.span_score` | `CandidateScore` | The CTC fields as before, plus decoder fields that default to `None`/`False`: `dec_span_ce, dec_n_tokens, dec_mean_ce, dec_sentence_ce, dec_prior_subtracted, bpe_cross` |
+| | `window_stats`, `score_span`, `digit_leak` | as before. Variants are scored on the **main pair's** W and never widen it. |
+| `scoring.decoder_score` | `span_token_indices` | `(token_offsets, span_start, span_end) -> list[int]`. A token is a span token if it overlaps the span (`s < span_end and e > span_start`). |
+| | `DecoderScore` | frozen dataclass: `reading, main, span_ce, n_span_tokens, mean_ce, sentence_ce, prior_subtracted, bpe_cross` |
+| | `decoder_span_score` | `(candidate, token_logprobs, token_offsets, silent_token_logprobs=None) -> DecoderScore`. `span_ce` is −Σ log p over the span tokens. `prior_subtracted` is `span_ce` minus `span_ce` with 1 s of silent input. Raises `ValueError` on a length mismatch. |
+| | `decoder_delta` | `(digit, cardinal) -> float`. ΔDEC = CE(digit) − CE(cardinal). Uses `sentence_ce` if either candidate is `bpe_cross`. Raises `ValueError` unless it gets the main `digit` and `cardinal` scores, in that order (lead answer 4). |
+| | `attach_decoder` | `(score: CandidateScore, dec: DecoderScore) -> CandidateScore`. Raises `ValueError` if `reading` or `main` differ. |
+| | `token_char_offsets` | `(text) -> list[(s, e)]`. Real tokenizer; offsets into the normalized text, ordered, covering it. |
+| | `decoder_token_logprobs` | `(audio, sr, text) -> (list[float], list[(s, e)])`. Real model, teacher-forced. The prompt `<\|startoftranscript\|><\|th\|><\|transcribe\|><\|notimestamps\|>` is excluded. **`<\|endoftext\|>` is not scored either**, so the decoder sentence CE covers the text tokens only (lead answer 2; the 0002 smoke-test numbers are not comparable on this point). |
+
+### `masked_asr_alignment.eval` (evaluation-analyst)
+| Module | Name | Signature / contract |
+|---|---|---|
+| `eval.metrics` | `SpanResult` | Adds the fields `multi_span=False`, `single_digit=False`, `scorer="ctc"`, `dec_ce_digit`, `dec_ce_cardinal`, `dec_sentence_ce_digit`, `dec_sentence_ce_cardinal`, `dec_mean_ce_digit`, `dec_mean_ce_cardinal`, `bpe_cross=False`. Raises `ValueError` unless `scorer == ("decoder" if digit_leak else "ctc")`. |
+| | `delta`, `span_winner`, `sentence_winner` | unchanged |
+| | `decoder_sentence_winner` | `(r)`. The lower decoder sentence CE wins (cl. 7). |
+| | `decoder_vs_ctc_sentence` | `(results, eps, eps_dec) -> (rate, [(clip, span)])`. Information only: decoder-decided winners vs the CTC sentence-loss winner (cl. 7). |
+| | `decoder_mean_flip_share` | `(results, eps_dec)`. Decoder-decided spans; the mean-per-token winner goes by sign only, no ε; decoder ties excluded (cl. 10). |
+| | `decoder_delta` | `(r) -> float`. ΔDEC, with the sentence-CE fallback when `bpe_cross`. |
+| | `winner` | `(r, eps, eps_dec) -> str`. Uses the span's own scorer. |
+| | **left-out spans** | `latin_adjacent` and `single_digit` spans are never in win rates, agreement, the flip share or silver accuracy. |
+| | `win_rates` | `(results, eps, eps_dec, scorer=None)`. `scorer=None` gives the combined main win rate; `"ctc"` or `"decoder"` gives one scorer. Ties count half. **digit_leak spans are included** (decided by the decoder). |
+| | `mean_delta`, `mean_decoder_delta` | `(results)`. CTC Δ over CTC-decided spans, and ΔDEC over decoder-decided spans. |
+| | `agreement` | `(results, eps, eps_dec) -> (rate, [(clip, span)])`. The span winner vs the sentence winner **of the same scorer**: CTC sentence loss for CTC-decided spans, decoder sentence CE for decoder-decided spans (cl. 7). The deciding scorer's ties and left-out spans are excluded. |
+| | `scorer_agreement` | `(results, eps, eps_dec) -> (rate, [(clip, span)])`. CTC vs decoder on clean spans; leaves out spans where **either** scorer ties (cl. 10), and left-out spans. |
+| | `per_char_flip_share` | `(results, eps)`. CTC-decided spans only. Main ties are excluded. The per-character winner goes by sign only, with no ε. |
+| | `silver_accuracy` | `(results, eps, eps_dec)`. Uses each span's scorer; ties and left-out spans excluded. |
+| | `prior_check` | `(results, eps_dec, max_gap_points=PRIOR_GAP_POINTS) -> dict`. Keys: `accuracy_digit_spoken`, `accuracy_cardinal_spoken`, `n_digit_spoken`, `n_cardinal_spoken`, `gap_points`, `flag`, and (as built) `max_gap_points`. Uses the decoder's decision for every span; `flag` is `gap_points > max_gap_points`. If either group is empty, `gap_points` and `flag` are `None` (undefined), and the run driver treats that as a STOP (lead decision on qa N1; RUND-22). Raises `ValueError` on unlabelled rows. |
+| | `MIN_DECODER_SPANS_FOR_CI` | `10` (0002 cl. 14). Below it, in a format or overall, `mean_decoder_delta_ci` is `None`. |
+| | `summarize` | `(results, eps, eps_dec, n_resamples=1000, seed=...)`. Keys per format and `overall`: `n_spans, n_digit_leak, n_latin_adjacent, n_single_digit, n_multi_span, n_ties, n_bpe_cross, win_rate_cardinal, win_rate_digit, win_rate_cardinal_ci, win_rate_cardinal_ctc, win_rate_cardinal_decoder, mean_delta, mean_delta_ci, mean_decoder_delta, mean_decoder_delta_ci, agreement, disagreements, info_decoder_vs_ctc_sentence, scorer_agreement, scorer_disagreements, bpe_cross_share_all, bpe_cross_share_decoder, per_char_flip_share, decoder_mean_flip_share, latin_adjacent_win_rate_cardinal`. Each mean Δ has its own bootstrap CI, and the two are never combined (cl. 8). `bpe_cross` is reported over all scored spans and over decoder-decided spans (cl. 9). Raises `ValueError` on mixed datasets. `n_single_digit` counts only the single-digit rows it is given; the run driver never scores them (see `eval.run`). |
+| | `summarize`, extra keys (as built) | counts: `n_clips, n_main, n_main_clips, n_ctc_decided, n_decoder_decided, n_ties_ctc, n_ties_decoder, n_scored_by_decoder, n_latin_adjacent_scored, n_silver, n_agreement, n_scorer_agreement, n_info_decoder_vs_ctc_sentence, n_per_char_flip, n_decoder_mean_flip, n_decoder_mean_flip_bpe_cross_excluded`; medians: `median_delta, median_decoder_delta`; bootstrap: `win_rate_cardinal_ci_skipped, mean_delta_ci_skipped, mean_decoder_delta_ci_skipped` (resamples skipped and counted, cl. 14), `mean_decoder_delta_ci_defined`; lists: `info_decoder_vs_ctc_sentence_disagreements`; `silver_accuracy`. |
+| `eval.bootstrap` | `bootstrap_replicates`, `bootstrap_ci` | A statistic may return `None`; that replicate is NaN, and `bootstrap_ci` skips it (raises only if none has a value). |
+| | `count_skipped` | `(replicates) -> int`. The NaN replicates (cl. 14). |
+| | `percentile_ci` | `(replicates, level=CI_LEVEL) -> (lo, hi) \| None`. Percentile interval over the non-NaN replicates; `None` if there are none. In `bootstrap.__all__` since 5800114 (qa N3). |
+| `eval.run_io` | `REQUIRED_RECORD_KEYS` | adds `scorer, dec_span_ce, dec_n_tokens, dec_sentence_ce, dec_prior_subtracted, bpe_cross` |
+| | `write_run_manifest` | adds `eps_dec`; `data_manifests: Mapping[str, Path] \| None = None` stores `{dataset: {"path", "sha256"}}` (PLAN-16); `extra: Mapping \| None = None` adds fields and raises `ValueError` if one would overwrite a spec field. |
+| | `SCORES_FILENAME`, `MANIFEST_FILENAME` | `"scores.jsonl"`, `"run_manifest.json"` |
+| | `sha256_file` | `(path) -> str` (hex) |
+| | `read_score_records` | `(path) -> list[dict]`. `ValueError` if a record lacks a required key. |
+| | `span_results_from_records` | `(records) -> list[SpanResult]`. One per span from its main digit and cardinal records (variants ignored); needs the driver's span fields `span_score, per_char, dec_mean_ce, digit_leak, latin_adjacent, multi_span, single_digit, label, span_bpe_cross`. `ValueError` unless each span has exactly one main pair. |
+| `eval.run` | `run_dataset` | `(manifest, out_dir, *, data_root=None, clip_ids=None, limit=None, eps=EPS, eps_dec=EPS_DEC, leak_threshold=LEAK_THRESHOLD, n_resamples=N_BOOTSTRAP, seed=BOOTSTRAP_SEED, prior_check_summary=None, max_clip_errors=10, overwrite=False, progress=None) -> RunOutcome`. One run is one dataset (`ValueError` otherwise). `out_dir` has no default. Writes `scores.jsonl`, `exclusions.jsonl`, `summary.json` and `run_manifest.json` there, and nowhere else. `FileExistsError` if `out_dir` already holds a run, unless `overwrite`. |
+| | `RunOutcome` | `out_dir, dataset, results, summary, exclusions, prior_check, report_gate, timing, files, reported_summary`. `summary` is the plain `metrics.summarize` output. `reported_summary` is what `summary.json` holds under `"summary"`: the same, except each group's `n_single_digit` is the true count from `exclusions.counts.single_digit` (fix (a) of qa B1), with `n_single_digit_source`. `n_spans` still counts scored spans only. |
+| | `summary.json` top level | `dataset, n_results, leak_threshold, git_commit, git_dirty, eps, eps_dec, n_resamples, seed, summary, exclusions, prior_check, fleurs_report_gate, timing` |
+| | counted exclusions | `exclusions.counts[reason][format or "n/a"]` plus `overall`, for `single_digit` (never scored), `latin_adjacent` (scored), `approximation` (`"n/a"`), `vocab_skip`, `decoder_too_long` (a main candidate over the decoder limit: span excluded, run continues), `candidate_error`, `clip_error` (more than `max_clip_errors` stops the run with `RuntimeError`), `bpe_cross` (scored), `tv_arabic_digits` (scored). `exclusions.clips` holds the clip counts. A variant over the limit keeps its CTC values with empty decoder fields (`n_variant_decoder_too_long`). |
+| | run manifest (`extra`) | `git_dirty, dataset, data_meta, weights` (per repo: `file, revision, sha256` copied from the `hf download` record, lead decision on qa N3), `constants` (`EPS, EPS_DEC, LEAK_THRESHOLD, PRIOR_GAP_POINTS, BOOTSTRAP_SEED, N_BOOTSTRAP, CI_LEVEL, MAX_CLIP_SECONDS, MIN_DECODER_SPANS_FOR_CI`), `n_resamples, bootstrap_seed, device, dtype, selection, exclusion_counts, prior_check_flag, fleurs_report_gate, created_unix`. `dropped_clip_ids` comes from `<dataset>.meta.json`. |
+| | prior check and FLEURS gate | TVSpeech: `summary.json` `prior_check` = `metrics.prior_check` plus `by_format` and `stop` (`flag is not False`); a STOP is logged. An undefined check (`flag` None) is a STOP (lead decision on qa N1). FLEURS (dataset name starting `fleurs`): `fleurs_report_gate.reportable` is True only when `prior_check_summary` is the `summary.json` of a full TVSpeech run (`n_selected == n_manifest`) whose `prior_check.flag` is False (lead decision 3), and whose `eps`, `eps_dec`, `leak_threshold` and `git_commit` equal this run's (lead decision on qa N2; `git_dirty` is recorded, not compared). Gate keys: `tvspeech_summary, prior_check_flag, gap_points, full_tvspeech_run, tvspeech_n_selected, tvspeech_n_manifest, tvspeech_n_error` (clip errors are shown, not blocking; qa N4), `settings_match, settings_mismatches` (`{key: {"tvspeech", "this_run"}}`), `reportable, reason`. |
+| | `main` | `(argv) -> int`. `--manifest`, `--out` (required), `--data-root`, `--clip-id` (repeatable), `--limit`, `--prior-check-summary`, `--overwrite`. Returns 3 on a TVSpeech STOP, else 0. |
+| `eval.winners` (0008, proposed by qa in Phase A; replaces the 0007 rows below) | `export_winners` | `(run_dir, manifest, out, *, overwrite=False) -> Path`. Reads `scores.jsonl`, `exclusions.jsonl`, `summary.json`, `run_manifest.json` from `run_dir` and the clip manifest; writes only `out` (tmp file, then rename) and returns its path. One JSON line per clip in manifest order: every manifest clip when the run's `exclusions.clips.n_selected` equals the manifest's clip count, otherwise only the clips in the run files, i.e. whose id appears in `scores.jsonl` or `exclusions.jsonl` (0008 dec. 5, cl. 2). Clip fields: `dataset, clip_id, duration (round(duration_s, 3)), text, source_text (prenormalize(transcript)), status ("clear"/"unclear"/"no_numbers"), unclear_spans (span ids, span order), spans`. Span fields: `span_id, format, span_text, span_start, span_duration (seconds from W by frames_to_seconds, 3 decimals; null for single_digit and excluded), status ("winner"/"tie"/"excluded"/"single_digit"), reading ("digit"/"cardinal"/null), reading_text (what went into text), reason, scorer, delta, threshold, latin_adjacent, digit_leak, bpe_cross, variant_best, best_variant, best_variant_text`. `ValueError` for an `out` equal to or inside `run_dir` (resolved, checked first), for eps or eps_dec absent, null or unequal, for a manifest of another dataset or whose sha256 is not the one recorded in `run_manifest.json`, and for a span text that differs from the run's `span_text` or a span the run files lack (cl. 2). A single-digit span: `reading_text` is `make_candidates`' reading with its unit; `reading` and `reason` null; `latin_adjacent` the detected value; score, timing, variant fields, `digit_leak` and `bpe_cross` null (cl. 1, 3). `FileExistsError` for an existing `out` without `overwrite`. Nothing is written when it refuses. |
+| | `main` | `(argv) -> int`. `--run`, `--manifest`, `--out` (all required), `--overwrite`. Returns 0. After writing, shows the clip counts by status, up to 20 unclear clips with their span ids and reasons, the output path, and says so for a partial run. `python -m masked_asr_alignment.eval.winners` runs it. |
+| `eval.winners` (0007, retired by 0008) | `export_winners` | `(run_dir, out, *, overwrite=False) -> Path`. Reads `scores.jsonl`, `exclusions.jsonl`, `summary.json`, `run_manifest.json` from `run_dir`; writes only `out` (tmp file, then rename) and returns its path. One JSON line per span: scored spans in record order, then the excluded spans in exclusions.jsonl order. Fields: `dataset, clip_id, span_id, format, span_text, value, status ("winner"/"tie"/"excluded"), winner ("digit"/"cardinal"/null), winner_text, winner_reading, digit_text, cardinal_text, scorer, delta, threshold, latin_adjacent, digit_leak, bpe_cross (span level, `span_bpe_cross`), multi_span, variant_best, best_variant (the variant's reading name), best_variant_text, reason`. `ValueError` for an `out` equal to or inside `run_dir` (resolved), checked first, and for eps or eps_dec absent, null or unequal between summary.json and run_manifest.json; `FileExistsError` for an existing `out` without `overwrite`. Nothing is written when it refuses. |
+| | `main` | `(argv) -> int`. `--run`, `--out` (required), `--overwrite`. Returns 0. `python -m masked_asr_alignment.eval.winners` runs it. |
+
+### `masked_asr_alignment.data` (data-curator)
+Unchanged: `clips.drop_long_clips`, `fleurs.safe_extract`, `fleurs.check_extraction`, `tvspeech.load_tvspeech`. `clips.MAX_CLIP_SECONDS` is now `constants.MAX_CLIP_SECONDS` (qa N1 of the data build).
+
+| Module | Name | Signature / contract |
+|---|---|---|
+| `data.fixtures` | `DATASET`, `READINGS`, `CASES` | `"tts_kanya"`; `("digit", "cardinal")`; `{case: (transcript, number as written, format)}` for `room20` (plain), `year2567` (date), `min20` (time). The min20 text keeps its spaces, "ใช้เวลา 20 นาที" (lead decision 4). |
+| | `TtsFixture` | frozen: `clip_id, path, audio_path, transcript, truth, span_text, span_start, span_end, format, sample_rate, n_samples, duration_s, dataset, license`; `path` is absolute and `audio_path` relative to the data root; `transcript[span_start:span_end] == span_text`. `.as_clip() -> Clip` (split `fixture`). |
+| | `build_tts_manifest` | `(data_dir=None) -> meta`. Checks `cases.json` against `CASES` and the wavs (only whitespace may differ, and the differences are listed), then writes `<root>/synthetic/tts_kanya/manifest.jsonl` and `manifest.meta.json` (wav sha256 values). The wavs and `cases.json` are not changed. |
+| | `load_tts_fixtures` | `(data_dir=None, verify=True) -> list[TtsFixture]`. `FileNotFoundError` without a manifest; with `verify`, `ValueError` if a wav's sha256, rate or length differs. The fixture manifest is **not** a `Clip` manifest; write `[f.as_clip() ...]` with `manifest.write_manifest` to run it through `eval.run`. |
+| `data.manifest` | `write_manifest_records` | `(path, records) -> int`. One JSON object per line, UTF-8 (not escaped), atomic. `write_manifest` is built on it. |
+| `data.tsv_input` (0006, proposed by qa) | `DEFAULT_LICENSE`, `DEFAULT_SPLIT`, `AUDIO_DIR_NAMES` | `"unknown (user-provided)"`; `"test"`; `("audio", "matched_audio")`. |
+| | `check_dataset_name` | `(name) -> name`. `ValueError` unless `[a-z0-9_]+` (full match), not `"tvspeech"`, not starting `"fleurs"`. |
+| | `load_tsv_input` | `(folder, name, root, license=DEFAULT_LICENSE, split=DEFAULT_SPLIT, tsv=None, audio_dir=None) -> list[Clip]`, one per TSV line in TSV order; `clip_id` the TSV id. `tsv` and `audio_dir` are paths, a relative one taken relative to `folder`; without them, the folder's single `*.tsv` and the one of `AUDIO_DIR_NAMES` that exists. `ValueError` for: a bad name; a line without exactly 2 tab-separated fields; an empty or duplicate id (named in the message); an empty transcript (the id named); ids and `<id>.wav` files not 1:1 (the missing or extra name in the message); 2+ TSVs without `tsv`; both `audio/` and `matched_audio/` without `audio_dir`; a `folder` or resolved audio folder outside `root`. Transcript kept byte for byte, leading and trailing spaces included (no csv quoting, no strip). `audio_row` None, `audio_path` relative to `root`, `source_name` `<id>.wav`, `source_revision` the TSV sha256, rate / frames / duration from the WAV header, FLEURS-only fields and `gender` None. Writes nothing. |
+| `data.build` (0006) | `build_tsv_input` | `(root, folder, name, license=..., split=..., tsv=None, audio_dir=None) -> meta`, through the existing `_summarize` (dataset `name`, `source_revision` the TSV sha256). `meta["sources"] = {"tsv": {"path": <relative to root>, "sha256": …}, "wav_sha256": {<WAV file name>: <sha256>}}` with every WAV, dropped ones included. The input folder is not changed. |
+| | `main` | adds `--tsv-input FOLDER --name NAME [--license L] [--split S] [--tsv F] [--audio-dir D]`; with `--tsv-input`, only that input is built, `--name` is required, and a bad name fails with nothing written. `--dataset fleurs_th_th\|tvspeech\|all` and `BUILDERS` are unchanged. |
+
+### Lead decisions on data (recorded 2026-11-21, Phase B of `data-curator/data-build`)
+- **Manifests** live at `<data root>/interim/manifests/<dataset>.jsonl`, one record per kept clip (`Clip` fields), plus `<dataset>.meta.json`. The meta holds the source revision, licence, counts, dropped ids with durations, and the source sha256 values.
+- **FLEURS spans are built on TSV column 3** (`transcript`, the raw transcription). Column 4 (`fleurs_transcription`) is kept as an extra field.
+  - Measured by qa-reviewer (Phase B report N5) and accepted by research-lead:
+    - Column 4 also removes `" ( ) . , ' :` and U+200B: 278 of 1,460 rows differ from `col3.lower()`.
+    - The number tokens, separators included, are identical in all rows.
+    - **293 rows have digits: 286 kept, 98 unique sentence ids.**
+  - The lead's earlier "137" counted only the clips whose two columns differ, so it is superseded.
+- **TVSpeech audio stays inside the parquet file**, addressed by `audio_row`. `audio_path` points at the parquet file relative to the data root.
+
+## Tests
+
+Counts are collected items, with each parametrized case counted. Total: 1011 items in 37 files.
+- 261 before 0002.
+- 334 after round 1.
+- 348 after round 2 (+14: EVM-35 … 44 and SELF-04).
+- 369 after PLAN-13/15 (+10 NORM-21 … 24, +11 MAN-01 … 10).
+- 411 after the 0003 tests (+42 F3-00 … 20).
+- 425 after the ที่ clarification (+14 F3-21 … 24).
+- 445 after the Phase B review of the align/scoring build (+20: MOD-01 … 08, VOC-11 ×4, EMI-04 ×4, DEC-14 ×2, CON-09 and LIM-07).
+- 501 now: +56 for the Phase B review of the eval build and the fixture manifest (branch `qa-reviewer/phase-b-eval-build`). That is EVM-45 ×3, 45b, 45c, 46; BOOT-09 … 11; RUN-07 … 12; RUND-01 … 21; E2E-01 … 03; FIX-01, FIX-02 ×3, FIX-03 … 12, MAN-W1/2 and DATA-12. EVM-44 keeps its assertions, and its table changed (lead decision 1).
+- 509 after the re-check of fix round 1 (5800114): +8, RUND-22 … 24, RUND-25 ×3, RUND-26 and 27.
+- 579 after the first 0004 round (167a856): +70 for decision 3, GRP-01 … 11 (19 items), CBOOT-01 … 12 (13), GCI-01 … 14 (24), RGRP-01 … 14 (14).
+- 601 after 0004 §5 (the answers to the qa questions): +22, GRP-12 ×10, GCI-15 … 19 (8 items), RGRP-15 … 18 (4). GCI-03 … 12 and RGRP-14 were changed for the cut-off of 10 groups. On b69f3be, the 92 items for 0004 give 89 failures on missing functionality and 3 passes (GRP-08, RGRP-05, RGRP-06: guards that hold today and must keep holding).
+- 610 after the Phase B review of the 0004 decision 3 build: +9 (lead decisions 1, 2 and 4 on the builder's declared deviations): RGRP-19, RGRP-20 ×4, RGRP-21 ×2, RGRP-22, RGRP-23. All pass on 707feb9.
+- 653 after the first pass of the hardening round before FLEURS (lead decisions on qa notes N1–N3, 2026-11-26): GRP-12 +9 (non-ASCII digit ids), RGRP-24 ×10, RGRP-25 ×2, RGRP-26, RGRP-27 ×10, RGRP-28 ×10, RGRP-29. On 5c6ea1c (model off): 594 passed, 40 failed, 19 skipped. The 40 failures are exactly the new items that need the fix (GRP-12 ×9, RGRP-24 ×10, RGRP-27 ×10, RGRP-28 ×10, RGRP-29); RGRP-25 ×2 (controls) and RGRP-26 (a guard) pass now and must keep passing. RGRP-14 still passes on the real run folder.
+- 665 after the lead's answers to the hardening questions Q1–Q3 (2026-11-26): RGRP-30 ×2 (Q3: the containment check comes before the existence check) and RGRP-31 ×10 (Q2: a setting missing from summary.json). Q1 confirmed RGRP-28 as written. On 5c6ea1c (model off): 594 passed, 52 failed, 19 skipped. The 52 failures are the 40 above plus RGRP-30 ×2 (`FileExistsError` instead of `ValueError`) and RGRP-31 ×10 (`KeyError` for an absent eps, eps_dec, n_resamples or seed; `TypeError` for a null one; no error for leak_threshold, absent or null).
+- 678 after the Phase B review of the N1–N3 fix (dccb66e): RGRP-32 ×4, RGRP-33 ×2, RGRP-34 ×7 (`tests/test_eval_resummarize_paths.py`). On a merged extract of dccb66e and these tests (model off): 651 passed, 7 failed, 20 skipped (the extra skip is RUND-09, not a git checkout; a real merge gives 652 / 7 / 19); model on: 670 passed, 7 failed, 1 skipped. The 7 failures are RGRP-34 (blocking finding B1 of `docs/quality/reports/2026-11-26-evaluation-analyst-n1-n3-fix.md`); RGRP-32 and RGRP-33 pin behaviour that is safe today and must stay safe.
+- 702 after the lead's answers to the Phase B questions (2026-11-26: B1 blocking; PLAN-19 and PLAN-20 decided, in this round). RGRP-33 grows from 2 to 4 ancestors, and RGRP-32 and RGRP-33 now require `ValueError` before any computation with nothing written anywhere (stricter, not looser: they used to accept `ValueError` or `OSError`, and RGRP-33 pinned only the runs area). New: RGRP-35 ×8 (PLAN-19), RGRP-36 ×12 and RGRP-37 ×2 (PLAN-20). PLAN-19 and PLAN-20 move from the planned list to these items. Counts with model off: on the base be1e70d, 594 passed, 89 failed, 19 skipped (the 52 hardening items plus all 37 in `test_eval_resummarize_paths.py`). On a merged extract of dccb66e and these tests, 645 passed, 37 failed, 20 skipped (all 37 path items fail; the extra skip is RUND-09). With a scratch reference fix (`refimpl_round1.py`), 682 passed, 20 skipped. On the merged extract of 1a7ea14 (fix round 1) and these tests: 682 passed, 20 skipped (model off); 701 passed, 1 skipped (model on).
+- 703 after CON-10 (+1, was PLAN-01: the fixed ε, ε_dec and leak threshold of 0004 decisions 1 and 2). It passes on be1e70d and on 1a7ea14.
+- 795 after the first 0005 round: +92 for 0005 §3 and §4 (branch `qa-reviewer/phase-a-0005`): VAR-01 … 21 (57 items, `tests/test_eval_variants.py`, 2 `data`), RVAR-00 … 04 (9, `tests/test_eval_run_variants.py`), RPT-00 … 09 (26, `tests/test_report_format.py`, 7 `data`). On the base 68dcbe4 (model off): **687 passed, 89 failed, 19 skipped**. The 89 failures are exactly the new items that need the build or the report markers:
+  - 57 VAR items and RVAR-01 … 04 (8): `masked_asr_alignment.eval.variants` does not exist (`ModuleNotFoundError`), and summary.json has no `variant_best`;
+  - 24 RPT items: both run reports lack the 0005 §4 markers (`### Provenance` instead of `## Provenance`; no `Run id:` / `Commit:` / `Prior check:` line; no `## Dropped clips`; the caveats in other words). evaluation-analyst adds them after the merge (0005 §4).
+  - The 3 new passes are guards that must keep passing: RVAR-00 (the fake run's spans, as the expected table assumes), RPT-00 and RPT-00b (which files are run reports).
+- How these were checked (scratch files in the session scratchpad, on no branch):
+  - `refimpl_0005.py`, a reference for 0005 §3 loaded as a pytest plugin: all 769 items outside `test_report_format.py` pass or skip (750 passed, 19 skipped), including VAR-20 and VAR-21 on the recorded runs. It passed too under all three readings of the crossing rule that PLAN-21 then left open, because no test had the disputed case (since §6.1, VAR-22 has it, and only reading (a) passes).
+  - Five mutants of it are each caught: flag at exactly the threshold (VAR-09 ×4, VAR-10 ×2 fail), beating the paired main only (10 fail), sentence CE only for span-level `bpe_cross` (VAR-07, VAR-13 ×2), a share over main + latin spans (VAR-15 ×3, VAR-20, RVAR-02 ×2), and no flag in summary.json (RVAR-01 … 04).
+  - `check_reports.py` runs the RPT tests on scratch copies of both reports with the markers added: both pass; nine broken copies are each caught (a `Commit:` line before its `Run id:`, a wrong commit, a gap of 2.50, an extra and a missing dropped id, a bold caveat, a `Run id:` line with extra text, no gate run in the FLEURS report, a variant_best clip id without `.wav`, a missing caveat).
+- 820 after the 0005 §6 round: +25 for the lead decisions of 0005 §6 (PLAN-21 … 23): VAR-22 ×4, VAR-23, VAR-24 ×6, VAR-25 (12 items), RVAR-05 (1), RPT-10 … 15 (12, 6 of them `data`). VAR-20 and VAR-21 also assert a skip count of 0 (stricter). On the base 68dcbe4 (model off): **687 passed, 114 failed, 19 skipped**. The 114 failures are the 89 above plus all 25 new items:
+  - VAR-22 … 25 and RVAR-05 (13): `eval.variants` does not exist, and summary.json has no `variant_best`;
+  - RPT-10 … 15 (12): the reports have no `## Provenance` section and no `Prior check:` line, so no `Settings:`, verdict or `sha256` line can be found.
+- How these were checked (scratch, session scratchpad, on no branch):
+  - `refimpl_0005.py`, updated to §6: all 782 items outside `test_report_format.py` pass or skip (763 passed, 19 skipped).
+  - Five mutants, each reversing one §6 ruling, are each caught: the paired-main reading of the crossing rule (VAR-22 ×4), the pairwise reading (VAR-22 ×4), exactly the threshold as a variant win (VAR-24 ×3), no skipping of variants without a decoder score (VAR-25, RVAR-05), and counting such variants on CTC-decided spans too (VAR-25, RVAR-05).
+  - `check_reports.py`: both marked-up copies, now with `Settings:`, verdict and `sha256` lines, pass every RPT item. All 18 broken copies are caught, 9 of them new: two verdict words, a wrong verdict, the settings in another order, a wrong seed, no `Settings:` line, a wrong hash, a 60-character hash, an elided hash left in Provenance, no `sha256` lines.
+- 885 on the side-task branch (based on 292a002, before the 0005 build): +65 for the Phase B review of the 0005 §5 side tasks (branch `qa-reviewer/phase-b-side-tasks-2`, committed from the staged copy of the first run's review): DOCK-01 ×35, DOCK-02 ×10, DOCK-03 (3 items), DOCK-04 (14 items: 3 single, ×10 for the download patterns, 1 for secrets), DOCK-05, DOCK-06, DOCK-07 (`tests/test_docker_static.py`). On the base 292a002 (model off, no `Dockerfile`, `.dockerignore` or `animations/`): **687 passed, 114 failed, 84 skipped**. The 114 failures are the same items as at 820; all 65 DOCK items skip.
+  - Results on the builders' trees, from the first run (`docs/quality/reports/2026-11-26-side-tasks-manim-docker.md` §4): on `devops-builder/docker` 64 passed, 1 skipped (DOCK-07); with the animator's `animations/` added, DOCK-07 fails (B1); with `label_constructor=Text` on a scratch copy, it passes. A scratch mutant (no `data/` or `**/.env` rule, `COPY . /app`, `USER root`) fails 6 items, as intended.
+  - Re-check round 1, in a merged scratch copy of 292a002 + af1a180 + b35d5b8 + these tests (not a git checkout, so RUND-09 skips), with the main checkout's data and models: model off 751 passed, 114 failed, 20 skipped; model on (MPS) 770 passed, 114 failed, 1 skipped. All 65 DOCK items pass, and the 114 failures are the unbuilt 0005 §3/§4 items.
+- 828 on main after Phase B of the 0005 build: +8 (`evaluation-analyst/variants-and-report-format` @ 3820799, branch `qa-reviewer/phase-b-0005-build`): VAR-26 ×6 (the lead accepted the builder's symmetric tie band, \|margin\| ≤ threshold, so −ε is a tie) and RPT-16 ×2 (`data`; every printed hash belongs to a local file). On a merged extract of 3820799 and these tests: model off 808 passed, 20 skipped; model on 827 passed, 1 skipped. The extra skip is RUND-09 (an extract is not a git checkout; it passes in the builder's worktree), so a real merge gives 809 / 19 and 828 / 0.
+  - Mutants on scratch copies: a tie band closed at +ε only (`-thr < margin <= thr`) fails VAR-26 ×3 and nothing else; FLEURS v3 with the v2 hash `a0b60d9a…5715` put back fails RPT-16 (and RPT-14, since that line sits in Provenance); a one-character typo in the TVSpeech §1 manifest hash, outside Provenance, fails RPT-16 only.
+- 893 on main at 27b5dfa: main's 828 plus the 65 DOCK items, after merging main at 12bdb66 (with the 0005 build, `animations/` and the Docker files) into `qa-reviewer/phase-b-side-tasks-2`. On the merge (model off): **874 passed, 0 failed, 19 skipped** (the 19 `model` items). All 65 DOCK items pass, because the `Dockerfile`, `.dockerignore` and `animations/` are now on main.
+- 893, unchanged, after the Phase B review of the Docker verification build (branch `qa-reviewer/phase-b-verification-build`, 2026-12-02). P1–P3 were approved by the user ("P1: RUND-09 git check, P2: RPT-00 reports check, P3: DOCK skip wording"). They change no item count:
+  - RUND-09 gains an environment branch: with no `git` binary and no `.git` in the tree, it asserts `git_commit == "unknown"`, then skips.
+  - RPT-00 skips only when the whole `docs/` is absent.
+  - The DOCK-01 … 06 skip reason is reworded; the condition is unchanged.
+  - Host (model off): **874 passed, 0 failed, 19 skipped**, as before.
+  - In the image `masked-asr-alignment:dev` (`--network none`, these tests mounted read-only): no mounts 747 / 124 / 0 (871 items); data, models and repo tree mounted read-only 872 / 21 / 0; the same with `MASKED_ASR_RUN_MODEL=1` 891 / 2 / 0 (report `docs/quality/reports/2026-12-02-devops-builder-verification-build.md` §7).
+- 913 now: +20 for the Phase B review of `manim-animator/container-font` @ ded0d28 (branch `qa-reviewer/phase-b-container-font`, base 27b5dfa; report `docs/quality/reports/2026-12-02-manim-animator-container-font.md`): ANIM-01 ×5 and ANIM-02 ×15 (`tests/test_animation_frame.py`, all `data`, with the helper `tests/_anim_frame_runner.py`). On the Mac only Verdana of the three ANIM-02 fonts is installed, so 10 items skip there; in the image Verdana is missing, so 5 skip.
+  - Base 27b5dfa (this branch's worktree, a git checkout, model off): **879 passed, 5 failed, 29 skipped**. The 5 failures are ANIM-02 with Verdana; ANIM-01 passes on the Mac (Sukhumvit Set).
+  - Merged extract of ded0d28 and these tests (model off): **884 passed, 0 failed, 29 skipped** (19 `model`, 10 ANIM-02 fonts not installed).
+  - In the image `masked-asr-alignment:dev` (`--network none`, read-only mounts): at 27b5dfa all 15 runnable items fail (ANIM-01 with Pango's default, ANIM-02 with Waree and DejaVu Serif); at ded0d28 all 15 pass.
+  - Without the extracted animation JSON all 20 skip.
+  - The ANIM items are independent of P1–P3: `qa-reviewer/phase-b-verification-build` @ 9ff642c was merged into this branch with no change to either side's tests (catalog text only).
+  - Final re-check before the merge gate (2026-12-02, report `docs/quality/reports/2026-12-02-final-recheck-merge-gate.md`): a scratch clone of 27b5dfa, plus the user's listening list (blob e4779910…), plus the six gate branches merged with `--no-ff` (this branch at eb3a633), a git checkout, with the main checkout's data, models and animation JSON, model off: **913 items, 884 passed, 0 failed, 29 skipped** (19 `model`, 10 ANIM-02 Waree and DejaVu Serif). In the image, docker.md's ANIM recipe as written: 15 passed, 5 skipped (Verdana).
+- 952 after the first 0006 Phase A commit (86f3342): +39 for 0006 Phase A (branch `qa-reviewer/phase-a-0006-tsv-input`, base b636378): TSV-01 … 23 in `tests/test_data_tsv_input.py` (TSV-02 ×9, TSV-03 ×4, TSV-06 ×2, TSV-11 ×2, TSV-20 ×4; TSV-23 `data`). On the base (worktree, model off): **887 passed, 36 failed, 29 skipped**.
+  - 34 failures are the new items that need the build (`ModuleNotFoundError` for `data.tsv_input`, or `SystemExit` from the unknown `--tsv-input` option).
+  - 5 new items pass now: TSV-21 (a guard that must keep passing) and TSV-20 ×4 (today only because `--tsv-input` is an unknown option; after the build they check the name rule and the required `--name`).
+  - 2 failures are not from this branch: MAN-07 and MAN-08 (`tests/test_data_manifests.py`) fail with `FileNotFoundError` because `data/raw/fleurs_th_th/.cache/` and `data/raw/tvspeech/.cache/` (the `hf download` metadata) are no longer in the main checkout's data folder (both folders' mtimes are 2026-12-03 09:50). They passed in the 913-item count.
+  - Checked with a scratch reference (`refimpl_0006.py`, loaded as a pytest plugin, session scratchpad, on no branch): all 39 TSV items pass, TSV-23 included on the real folder (8,305 clips, 10.71 h, 0 dropped).
+- 957 now: +5 for the lead decisions on the 0006 Phase A questions (2026-12-03; PLAN-24 … 26 closed, plus the data-root rule): TSV-24, TSV-25, TSV-26, TSV-27 ×2. On the base (model off): **887 passed, 41 failed, 29 skipped**; the 41 failures are the 34 above, the 5 new items (`ModuleNotFoundError`) and MAN-07/08. The scratch reference, updated to the decisions, passes all 44 TSV items. MAN-07/08 go to the user (lead decision 5); the tests are unchanged.
+- 984 now: +27 for 0007 Phase A (branch `qa-reviewer/phase-a-0007-winners`, base d6940b7): WIN-01 … 18 in `tests/test_eval_winners.py` (WIN-04 ×2, WIN-06 ×2, WIN-12 ×3, WIN-14 ×6; WIN-18 `data`). Lean round at the user's request: only the new file was run, plus a collection check of the suite (984 collected). Without the module all 27 fail (`ModuleNotFoundError`). With a scratch stand-in loaded as a pytest plugin (`refimpl_winners.py`, session scratchpad, not committed) 26 pass, WIN-18 included on the recorded TVSpeech run; WIN-16 fails there only because a plugin is not importable by `python -m`.
+- 1006 now: 0008 Phase A (branch `qa-reviewer/phase-a-0008-winners-by-clip`, base c09055f) rewrites `tests/test_eval_winners.py` for the per-clip file: the 27 WIN items (0007) are retired and replaced by 49 WINC items, WINC-01 … 32 (WINC-06 ×2, WINC-07 ×2, WINC-13 ×5, WINC-21 ×4, WINC-22 ×2, WINC-23 ×3, WINC-25 ×6; WINC-32 `data`), so +22. Lean round at the user's request: only the rewritten file was run, plus a collection check of the suite (1006 collected). Against the per-span build on the base all 49 fail (27 failed, 22 errors: the shared fixture calls the new signature). With a scratch stand-in loaded as a pytest plugin (`refimpl_winners_clip.py`, session scratchpad, not committed) 48 pass, WINC-32 included on the recorded TVSpeech run; WINC-27 fails there only because a plugin is not importable by `python -m`.
+- 1011 now: +5 for the lead's "Clarifications after qa Phase A" in 0008: WINC-33, WINC-34, WINC-35, WINC-36 ×2. Against the per-span build all 54 items fail (31 failed, 23 errors); with the updated scratch stand-in 53 pass (WINC-27 as above). The `single_digit_mismatch` case of cl. 1 is not tested: it cannot be built without faking `make_candidates`.
+  The 37 file rows below sum to 1011.
+
+| File | Module | Items | Change for 0002 |
+|---|---|---|---|
+| `test_numbers_normalize.py` | numbers.normalize | 53 (1 `data`) | +7; +10 for PLAN-15 (0002 cl. 17) |
+| `test_numbers_spans.py` | numbers.spans | 35 | +7 (SPAN-05 rewritten) |
+| `test_numbers_candidates.py` | numbers.candidates | 51 | +7 |
+| `test_numbers_recover.py` | TVSpeech recovery | 14 | +1 |
+| `test_numbers_0003.py` | numbers (0003 span rules) | 56 | new (0003 decisions 1–6 and the lead clarifications; +14 for the ที่ rule) |
+| `test_align_vocab.py` | align.vocab | 20 (3 `model`) | +4 VOC-11 |
+| `test_align_model.py` | align.model | 8 (3 `model`) | new (MOD-01 … 08) |
+| `test_align_ctc.py` | align.ctc | 12 | — |
+| `test_align_window.py` | align.window | 12 | — |
+| `test_align_emissions.py` | align.emissions | 8 (all `model`) | new; +4 EMI-04 |
+| `test_scoring_span_score.py` | scoring.span_score | 21 | +2 |
+| `test_scoring_decoder_score.py` | scoring.decoder_score | 19 (2 `model`) | new; +2 DEC-14 |
+| `test_eval_metrics.py` | eval.metrics | 65 | rewritten (was 25); +10 in round 2; +6 EVM-45/46 (cl. 14) |
+| `test_eval_bootstrap.py` | eval.bootstrap | 11 | +3 BOOT-09 … 11 (cl. 14) |
+| `test_eval_run_io.py` | eval.run_io | 13 | +2 (RUN-03 parametrized); +6 RUN-07 … 12 (PLAN-16) |
+| `test_eval_run.py` | eval.run, fake model | 29 | new (RUND-01 … 21); +8 RUND-22 … 27 (fix round 1) |
+| `test_eval_run_model.py` | eval.run end to end | 3 (all `model`; 2 `synthetic`, 1 `data`) | new (E2E-01 … 03; E2E-01 is PLAN-03) |
+| `test_eval_groups.py` | eval.groups (0004 §3, §5.2) | 39 (2 `data`) | new (GRP-01 … 12); +9 GRP-12 cases (lead decision N3) |
+| `test_eval_cluster_bootstrap.py` | eval.bootstrap, cluster bootstrap (0004 dec. 3) | 13 | new (CBOOT-01 … 12) |
+| `test_eval_group_ci.py` | eval.metrics.group_cis (0004 dec. 3, §3 (b), §5.1) | 31 | new (GCI-01 … 19) |
+| `test_eval_run_groups.py` | eval.run group CI, eval.resummarize | 18 (1 `data`) | new (RGRP-01 … 18). In `test_eval_run.py`, `Fake.manifest` now gives FLEURS clips a `fleurs_sentence_id` (default `sent-<clip_id>`), as the real manifest has, and the fake TVSpeech ids follow the real pattern (§5.2). No assertion changed meaning. |
+| `test_eval_group_ci_lead_decisions.py` | eval.resummarize, eval.run (0004 dec. 3 lead decisions 1, 2, 4) | 9 | new (RGRP-19 … 23, Phase B) |
+| `test_eval_resummarize_hardening.py` | eval.resummarize, eval.run (lead decisions on qa notes N1–N3 and questions Q1–Q3) | 46 | new (RGRP-24 … 31, hardening round) |
+| `test_eval_resummarize_paths.py` | eval.resummarize, `out` paths outside run_dir that are its ancestors or pass through it (0004 consequences, step 4) | 37 | new (RGRP-32 … 37, Phase B of the N1–N3 fix and the lead's answers on B1, PLAN-19, PLAN-20) |
+| `test_eval_variants.py` | eval.variants (0005 §3, §6) | 75 (2 `data`) | new (VAR-01 … 26) |
+| `test_eval_run_variants.py` | eval.run, summary.json `variant_best` (0005 §3.2, §6.2), fake model | 10 | new (RVAR-00 … 05) |
+| `test_report_format.py` | docs/reports/*-run.md markers (0005 §4, §6.5) | 40 (15 `data`) | new (RPT-00 … 16; PROP-10a–e, PROP-08b) |
+| `test_docker_static.py` | `Dockerfile`, `.dockerignore`, `animations/` (0005 §5, static; no Docker daemon) | 65 (all skip without the `Dockerfile` and `.dockerignore`) | new (DOCK-01 … 07, Phase B of the side tasks) |
+| `test_animation_frame.py` | `animations/` scenes, Manim dry run (0005 §5; Phase B of `manim-animator/container-font`) | 20 (all `data`; all skip without `media/animation_data`; ANIM-02 skips per font not installed) | new (ANIM-01, ANIM-02) |
+| `test_data_fixtures.py` | data.fixtures, data.manifest | 17 (2 `synthetic`) | new (FIX-01 … 12, MAN-W1/2, DATA-12) |
+| `test_constants.py` | constants | 10 | +2; +1 CON-09; +1 CON-10 (was PLAN-01) |
+| `test_data_loading.py` | data.* | 13 (2 `data`) | — |
+| `test_data_manifests.py` | built data vs raw sources | 11 (all `data`) | new (PLAN-13) |
+| `test_data_tsv_input.py` | data.tsv_input, data.build TSV input (0006 dec. 2–4) | 44 (1 `data`) | new (TSV-01 … 27) |
+| `test_eval_winners.py` | eval.winners, the per-clip winners file (0008; was the per-span file of 0007) | 54 (1 `data`) | new (WIN-01 … 18, 27 items); rewritten for 0008 (WINC-01 … 36; WIN-01 … 18 retired) |
+| `test_project_limits.py` | all of src/ (static) | 22 | +1 LIM-07 |
+| `test_helpers_selfcheck.py` | test oracles and the `model` gate | 7 | +4 in round 2 (SELF-04) |
+
+### numbers.normalize (§3; 0002 cl. 3–4)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| NORM-01 | ํ+า folds to ำ | §3.1 | active |
+| NORM-02 | ๐–๙ → 0–9 | §3.1 | active |
+| NORM-03 | Thai digits inside text become Arabic | §3.1 | active |
+| NORM-04 | ฌ and ฯ do not survive; the output is in the vocabulary | §3.1 | active |
+| NORM-05 | ๆ repeats the previous word | §3.2 | active |
+| NORM-06 | no ๆ survives | §3.2 | active |
+| NORM-07 | พ.ศ. → พุทธศักราช | §3.3 | active |
+| NORM-08 | ค.ศ. → คริสต์ศักราช | §3.3 | active |
+| NORM-09 | punctuation outside spans is stripped | §3.4 | active |
+| NORM-10 | each punctuation mark is stripped | §3.4 | active |
+| NORM-11 | spaces are removed | §3.5 | active |
+| NORM-12 | `prenormalize` keeps spaces | §3.5, §4 | active |
+| NORM-13 | number-free sentences end up in the vocabulary | §3.6 | active |
+| NORM-14 | `finalize_target` is idempotent | §3.4–3.5 | active |
+| NORM-15 | `prenormalize` leaves Arabic digits alone | §3.1, §4 | active |
+| NORM-16 | ฌ → ช | 0002 cl. 4 | active |
+| NORM-17 | กรุงเทพฯ → กรุงเทพมหานคร | 0002 cl. 4 | active |
+| NORM-18 | ฯ that is not in the table is dropped | 0002 cl. 4 | active |
+| NORM-19 | Latin words are removed from the target | 0002 cl. 3 | active |
+| NORM-20 | `prenormalize` keeps Latin words for the flag | 0002 cl. 3 | active |
+| NORM-21 (×4) | `finalize_target` removes U+200B, U+200C, U+200D and U+FEFF | 0002 cl. 17 | active |
+| NORM-22 (×4) | each zero-width character is removed by the whole normalizer, mixed with spaces, ๆ and punctuation | 0002 cl. 17 | active |
+| NORM-23 | ๆ after U+200B repeats the word, not the zero-width character | 0002 cl. 17, §3.2 | active |
+| NORM-24 | the 9 kept FLEURS clips with U+200B normalize into the vocabulary and pass §3.6. They have no digits, so the whole transcript is the target; 3 contain the Latin word "AI". (`data`) | 0002 cl. 17, §3.6 | active |
+
+### numbers.spans (§3.7, §4; 0002 cl. 1, 3, 4)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| SPAN-01 | the `FORMATS` constant | §4 | active |
+| SPAN-02 | price, time, and date spans with their unit words | §4 | active |
+| SPAN-03 | a price span is exactly the number plus บาท | §4 | active |
+| SPAN-04 | a phone span | §4 | active |
+| SPAN-05 | "15 มกราคม 2567" is **two** date spans (values 15 and 2567); the month is in exactly one; both are `multi_span` | 0002 cl. 1 | active (rewritten) |
+| SPAN-06 | a year after พ.ศ. is a date span | §3.3, §4 | active |
+| SPAN-07 | a plain number | §4 | active |
+| SPAN-08 | spans written in Thai digits | §3.1 | active |
+| SPAN-09 | a phone number in Thai digits | §3.1 | active |
+| SPAN-10 | offsets point at the span text | §4 | active |
+| SPAN-11 | spans are sorted and disjoint | §4 | active |
+| SPAN-12 | detected spans have no label | §2 | active |
+| SPAN-13 | no number means no span | §4 | active |
+| SPAN-14 | `latin_adjacent` is set when a Latin word sits directly before or after the span | §3.7 | active |
+| SPAN-15 | `latin_adjacent` is clear with no Latin word | §3.7 | active |
+| SPAN-16 | `latin_adjacent` is clear when the Latin word is far away | §3.7 | active |
+| SPAN-17 | one Thai word between the span and the Latin word means not adjacent, on either side and after the unit word | 0002 cl. 3 | active |
+| SPAN-18 | the `multi_span` flag | 0002 cl. 1 | active |
+| SPAN-19 | the `single_digit` flag | 0002 cl. 4 | active |
+
+### numbers.candidates (§3.4–3.6, §4; 0002 cl. 1, 3, 4)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| CAND-01 … CAND-12 | as before (digit table, main pair, hand-written targets, offsets, context, vocabulary, phone ศูนย์, โอ and สิบโมง variants, `num_to_thaiword`) | §3–4 | active |
+| CAND-13 | with several spans in FLEURS, the other span is written as cardinal in both candidates | 0002 cl. 1 | active |
+| CAND-14 | with several spans in TVSpeech, the other span is kept as transcribed | 0002 cl. 1 | active |
+| CAND-15 | the day and the year are scored separately; the other one is cardinal in the context | 0002 cl. 1 | active |
+| CAND-16 | the phone cardinal reads each group, with a leading 0 → ศูนย์ (dash and space forms) | 0002 cl. 4 | active |
+| CAND-17 | Latin words are removed from the candidates; the clip is kept; targets are in the vocabulary | 0002 cl. 3 | active |
+| CAND-18 | a single-digit span has identical main readings | 0002 cl. 4 | active |
+
+### numbers recovery (§4)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| REC-01 … REC-05 | as before | §2, §4 | active |
+| REC-06 | two recovered spans keep their own labels; both are `multi_span` | 0002 cl. 1 | active |
+
+### numbers: 0003 span rules (`tests/test_numbers_0003.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| F3-00 | `spoken_approximations` and `tv_arabic_digits` are exported from `numbers` | 0003 dec. 3–4 | active |
+| F3-01 (×2) | "N ปี" after the number is `plain`, with ปี in the span | dec. 1 | active |
+| F3-02 (×4) | ปี before the number, พ.ศ., a month name, and วันที่ N stay `date` | dec. 1, lead clarification | active |
+| F3-03 | a recovered age (ยี่สิบเก้าปี) is `plain` | dec. 1 | active |
+| F3-04 (×3) | the clock main pair for 08:30 น. / 08.30 นาฬิกา / 08:30 นาฬิกา: digit ศูนย์แปดจุดสามศูนย์นาฬิกา, cardinal แปดนาฬิกาสามสิบนาที | dec. 2 | active |
+| F3-05 | the minute is omitted at 00 (สิบนาฬิกา) | dec. 2 | active |
+| F3-06 | with no written unit, the digit reading has no นาฬิกา (23:35) | dec. 2 | active |
+| F3-07 | ":" is read as จุด | lead clarification | active |
+| F3-08 | the โมง and จุด forms are variants, never main | dec. 2 | active |
+| F3-09 (×3) | the `tv_arabic_digits` flag, including for Thai digits after prenormalize | dec. 3 | active |
+| F3-10 | Arabic digits stay as transcribed in every candidate | dec. 3 | active |
+| F3-11 | สามสี่ is not a span; `spoken_approximations` returns its offsets | dec. 4 | active |
+| F3-12 (×3) | after ปี, a month name or an era word, the pair is one digit-read date (67, 34, 23) | dec. 4 | active |
+| F3-13 | after วันที่, the pair is one digit-read date (วันที่สองสาม = 23) | dec. 4 | active (failed on 862d973: newmm splits วัน\|ที่สอง\|สาม; passes on cd2ace2) |
+| F3-14 | a day after วันที่ is not split by an ordinal token (วันที่สามสิบเอ็ดธันวาคม = 31) | lead clarification "วันที่ N stays date" | active (failed on 862d973 with 11; passes on cd2ace2) |
+| F3-15 | a single-digit day after วันที่ is detected and flagged `single_digit` (real TVSpeech case) | dec. 4, 0002 cl. 4 | active (failed on 862d973 with no span; passes on cd2ace2) |
+| F3-16 | an approximation stays as transcribed context | dec. 4 | active |
+| F3-17 (×5) | a bare 4-digit year is a date only with no unit, classifier, % or comma after it | dec. 5 | active |
+| F3-18 (×7) | ดอลลาร์, ยูโร, เยน, ปอนด์, ฟรังก์, หยวน and เหรียญสหรัฐ are `price` | dec. 6 | active |
+| F3-19 (×2) | เหรียญ alone (medals) is not a price | dec. 6 | active |
+| F3-20 | ½ and ¾ are not spans and survive normalization, so §3.6 skips the clip | dec. 6 | active |
+| F3-21 (×3) | ที่ is split off a glued number word, and the word joins the following run unless a space separates them: อยู่ที่สี่พันเหรียญ = 4000; ปีที่สี่ สิบล้าน = 4 and 10,000,000; อยู่ที่หนึ่งจุดสามหนึ่ง = 1.31 (single-digit) | lead clarification "ที่ glued to a number word" | active |
+| F3-22 (×2) | ordinals after ปีที่ and ครั้งที่ are `plain` (ปีที่สามสิบ = 30, ครั้งที่สามสิบห้า = 35) | lead clarification "Ordinals after ปีที่ and ครั้งที่" | active |
+| F3-23 (×6) | regression guard: สามารถ, สี่แยก, หกล้ม, ห้าม, เก้าอี้ and สองแง่สองง่าม after ที่ are not numbers | lead clarification "ที่ glued …" | active |
+| F3-24 (×3) | ที่ inside a word (เจ้าหน้าที่, สถานที่, ได้ที่หนึ่ง) yields only single-digit spans, which are left out | lead clarification "ที่ glued …", 0002 cl. 4 | active |
+
+### align.vocab, align.ctc, align.window
+VOC-01 … VOC-10, CTC-01 … CTC-11 and WIN-01 … WIN-10 are unchanged and `active`. WIN-03 (W ends at the clip's real last frame) now has its rule confirmed by 0002 cl. 5.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| VOC-11 (×4) | `encode_target` raises `VocabError` on a space, tab or newline anywhere in the target, although " " is a head symbol | §3.5, lead answer 4 | active |
+
+### align.model (`tests/test_align_model.py`; lead answer 3)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| MOD-01 | `models_dir()` reads `MASKED_ASR_MODELS_DIR` | 0002 cl. 11 | active |
+| MOD-02 | a missing env folder raises `FileNotFoundError` | 0002 cl. 11 | active |
+| MOD-03 | `head_symbols()` accepts a file whose download metadata names the pinned head revision (fake models folder) | 0000 pinned revisions | active |
+| MOD-04 | `head_symbols()` refuses a file downloaded at another commit (`RuntimeError`) | 0000 | active |
+| MOD-05 | `head_symbols()` refuses a file with no download record | 0000 | active |
+| MOD-06 | `head_symbols()` on the real head equals the 80 symbols (`model`) | §3 | active |
+| MOD-07 | `load_tokenizer()` is a fast tokenizer that knows `<\|th\|>` (`model`) | 0002 ch. 3 | active |
+| MOD-08 | `load_model_a()` is cached, the symbols are right, `proj_out` is tied to the decoder embedding, and the whisper and head weights are fp32 (`model`) | §5.1, 0002 ch. 3 | active (replaces PLAN-14) |
+
+### align.emissions (§5.1; 0002 cl. 5–6), all `model`
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| EMI-01 | T equals `n_clip_frames` (1 s → 50, 2 s → 100), not 1500: the padding is cropped | §5.1, 0002 cl. 5 | active |
+| EMI-02 | fp32, finite, each frame is a log-softmax | §5.1 | active |
+| EMI-03 | audio over 30 s raises `ValueError` | §2 | active |
+| EMI-04 (×4) | for lengths that aren't whole frames (1.013 s, 7.777 s, 29.99 s) and for exactly 30 s, T equals `n_clip_frames` and is ≤ 1500 | §5.1, 0002 cl. 5 | active |
+
+### scoring.span_score (§5.3–§7; 0002 cl. 5)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| SCO-01 … SCO-17 | as before | §5–7 | active |
+| SCO-18 | a variant whose own window would be (3,5) is scored on the main pair's W (2,5) | 0002 cl. 5 | active |
+| SCO-19 | a variant never changes the main W | 0002 cl. 5 | active |
+
+### scoring.decoder_score (0002 changes 2–5)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| DEC-01 | span tokens are the tokens that overlap the span; touching the span at an edge does not count | ch. 2 | active |
+| DEC-02 | hand-computed summed span CE (main), mean per token, and sentence CE | ch. 2 | active |
+| DEC-03 | a token crossing the left or right edge sets `bpe_cross` | ch. 4 | active |
+| DEC-04 | prior-subtracted score = span CE − span CE on silence | ch. 2 | active |
+| DEC-05 | a length mismatch raises | — | active |
+| DEC-06 | ΔDEC = CE(digit) − CE(cardinal); positive means cardinal | ch. 2 | active |
+| DEC-07 | with `bpe_cross`, the decision uses the sentence CE (and the result flips here) | ch. 4 | active |
+| DEC-08 | ε_dec ties are strict (`EPS_DEC`) | ch. 5 | active |
+| DEC-09 | `CandidateScore` decoder fields default to empty | cl. 6 | active |
+| DEC-10 | `attach_decoder` fills the decoder fields and keeps the CTC values | cl. 6 | active |
+| DEC-11 | `attach_decoder` refuses a different candidate | cl. 6 | active |
+| DEC-12 | real tokenizer offsets are ordered and cover the text (`model`) | ch. 3 | active |
+| DEC-13 | real decoder log-probs on silence: one finite value ≤ 0 per token, offsets match (`model`) | ch. 3 | active |
+| DEC-14 (×2) | `decoder_delta` raises `ValueError` for swapped arguments or a variant | lead answer 4 | active |
+
+### eval.metrics (§6, §8; 0002 ch. 1, 4–6, cl. 2)
+The toy tables are hand-computed in the test docstrings.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| EVM-01 | the sign of Δ | §6 | active |
+| EVM-02 | the strict ε tie rule | §6 | active |
+| EVM-03 | sentence winner: the lower loss | §6 | active |
+| EVM-04 | combined win rate on the toy table: 0.7 / 0.3 | 0002 ch. 1 | active (was 0.625) |
+| EVM-05 | win rates sum to 1 | §6 | active |
+| EVM-06 | all ties (CTC and decoder) give 0.5 / 0.5 | §6, ch. 5 | active |
+| EVM-07 | digit_leak spans are scored, not dropped (0.7 with them, 0.625 without) | 0002 ch. 1 | active (was "excluded") |
+| EVM-08 | mean CTC Δ 0.09; mean ΔDEC 4.0 | §8, ch. 1 | active |
+| EVM-09 | span-vs-sentence agreement 2/3, `[(c3, s4)]` | §6 | active |
+| EVM-10 | all agree | §6 | active |
+| EVM-11 | flip share 3/5: no ε on the per-character winner; main ties and latin_adjacent spans excluded | cl. 2 | active |
+| EVM-12 | silver accuracy 0.75 using each span's scorer, with the exclusions | cl. 2, ch. 1 | active |
+| EVM-13 | `summarize` keys | §8 | active |
+| EVM-14 | counts per format and overall: spans, digit_leak, latin, single-digit, multi_span, ties, bpe_cross | §8, ch. 4, cl. 2/4 | active |
+| EVM-15 | combined and per-scorer win rates per format and overall | ch. 1 | active |
+| EVM-16 | CIs are present and ordered | §8 | active |
+| EVM-17 | disagreements listed with clip ids | §6 | active |
+| EVM-18 | reproducible with a fixed seed | §8–9 | active |
+| EVM-19 | FLEURS and TVSpeech are never pooled | §8 | active |
+| EVM-20 | the sign of ΔDEC | ch. 2 | active |
+| EVM-21 | ΔDEC falls back to the sentence CE under `bpe_cross` | ch. 4 | active |
+| EVM-22 | the strict ε_dec tie rule | ch. 5 | active |
+| EVM-23 | the winner comes from the span's scorer | ch. 1 | active |
+| EVM-24 | `scorer` must match `digit_leak` | ch. 1 | active |
+| EVM-25 | latin_adjacent and single-digit spans are left out of the win rate | cl. 2, 4 | active |
+| EVM-26 | per-scorer win rates: 0.625 (ctc), 1.0 (decoder) | ch. 1 | active |
+| EVM-27 | agreement excludes ties and left-out spans | cl. 2 | active |
+| EVM-28 | CTC–decoder agreement on clean spans: 2/3, `[(c1, s2)]` | ch. 1 | active |
+| EVM-29 | prior check: a gap of exactly 10 points is not flagged | ch. 6 | active |
+| EVM-30 | prior check: a 20-point gap is flagged | ch. 6 | active |
+| EVM-31 | prior check needs labels | ch. 6 | active |
+| EVM-32 | mean Δ and mean ΔDEC per format and overall | ch. 1 | active |
+| EVM-33 | CTC–decoder agreement per format and overall | ch. 1 | active |
+| EVM-34 | the latin_adjacent win rate is reported separately | cl. 2 | active |
+| EVM-35 | decoder sentence winner: the lower decoder sentence CE | cl. 7 | active |
+| EVM-36 | agreement checks a decoder-decided span against the decoder's own sentence CE (3/4; against CTC it would be 2/4) | cl. 7 | active |
+| EVM-37 | decoder-decided spans vs the CTC sentence winner, reported as information: 0.0, `[(c3, s5)]` | cl. 7 | active |
+| EVM-38 | CTC–decoder agreement leaves out a clean span where the decoder ties | cl. 10 | active |
+| EVM-39 | decoder mean-per-token flip share is 2/4: no ε; decoder ties, latin_adjacent and CTC-decided spans excluded | cl. 10 | active |
+| EVM-40 | the CTC per-character flip share ignores decoder-decided spans | cl. 10 | active |
+| EVM-41 | `summarize` agreement per scorer (price 3/4, time 1, overall 5/6), plus the CTC-sentence information line | cl. 7 | active |
+| EVM-42 | `bpe_cross` share over all scored spans and over decoder-decided spans | cl. 9 | active |
+| EVM-43 | `summarize` reports both flip shares | cl. 10 | active |
+| EVM-44 | mean CTC Δ and mean ΔDEC each have their own CI, inside their own range; never combined | cl. 8 | active. The table now has 10 clips (the 5 pairs twice), so it has 10 decoder-decided spans. The 5-span table conflicted with cl. 14 (lead decision 1, eval-build Phase B). The assertions are unchanged. |
+| EVM-45 (×3) | with 1, 5 or 9 decoder-decided spans the mean ΔDEC CI is `None` and `mean_decoder_delta_ci_defined` is False; the mean and the CTC CI are still given | cl. 14 | active |
+| EVM-45b | exactly 10 decoder-decided spans give a defined CI | cl. 14 | active |
+| EVM-45c | a latin_adjacent decoder span does not count toward the 10 | cl. 2, 14 | active |
+| EVM-46 | resamples with no decoder-decided span are skipped and counted (`mean_decoder_delta_ci_skipped`); none are skipped when every clip has one | cl. 14 | active |
+
+Round 2 also changed `toy_table` s5 and `report_table` s8 and s9. Each gained explicit sentence losses so that the cl. 7 cross-check has hand-computed answers. EVM-01 … 34 give the same results as before.
+
+### eval.run driver with a fake model (`tests/test_eval_run.py`)
+No model and no data. The test replaces the public functions `align.model.load_model_a` / `head_symbols`, `data.audio.load_audio`, `align.emissions.clip_log_probs` and `scoring.decoder_score.token_char_offsets` / `decoder_token_logprobs`. Its emissions are uniform, so every CTC Δ is 0; a "leak" clip has digit 2 at 0.6. Its decoder uses one token per character with log p = −1, so the shorter reading wins. A fake models folder holds the two weight download records. Every output goes to `tmp_path`.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RUND-01 | the run writes exactly its 4 files in `out_dir` and changes nothing else | §9 | active |
+| RUND-02 | the right spans are scored; one record per candidate with the required keys; the leak span is decoder-decided | §6, ch. 1 | active |
+| RUND-03 | `scores.jsonl` rebuilds the results and `summarize` gives the same summary | §9 | active |
+| RUND-04 | the leak span winner comes from the decoder (CTC ties) | ch. 1 | active |
+| RUND-05 | exclusion counts per format: single-digit (never scored), latin_adjacent (scored), vocabulary skip; clip counts | cl. 4, 13; §3.6–3.7; lead decision 2 | active |
+| RUND-06 | `summary.json` reports the true single-digit count wherever it gives `n_single_digit` | cl. 4; lead decision 2 | active (failed on 68baf0a with 0, B1; passes on 5800114) |
+| RUND-07 | TVSpeech: an approximation is counted under "n/a"; a tv_arabic_digits span is scored and counted | 0003 dec. 3–4; lead decision 2 | active |
+| RUND-08 | run manifest: pinned revisions, ε / ε_dec / leak threshold, dropped ids from the meta, data manifest sha256 (PLAN-16), weights sha256 from the download records, constants | §9; lead decision on qa N3 | active |
+| RUND-09 | the manifest's `git_commit` is the code checkout's HEAD. Skips if `git rev-parse` exits nonzero (not a git checkout). With no `git` binary: fails if the tree has a `.git`; otherwise asserts `git_commit == "unknown"` (the driver's fallback), then skips (P1, user-approved 2026-12-02; the Docker image) | §9; 0005 §7 | active |
+| RUND-10 | `decoder_too_long` is counted under its format and the run continues; a variant over the limit keeps its CTC values with empty decoder fields | lead decisions on qa N4 and 3 | active |
+| RUND-11 | 10 clip errors are counted and the run finishes | lead decision 3 | active |
+| RUND-12 | the 11th clip error stops the run | lead decision 3 | active |
+| RUND-13 | TVSpeech prior check passes (gap 0): not flagged, recorded in the summary and the manifest; `main` returns 0 | ch. 6 | active |
+| RUND-14 | a 50-point gap is flagged, the run says STOP, and `main` returns 3 | ch. 6; lead decision 3 | active |
+| RUND-15 … 18 | the FLEURS gate: not reportable without a TVSpeech summary, after a flagged one, or after a partial one; reportable after a full unflagged one; recorded in the summary and the manifest | ch. 6; lead decision 3 | active |
+| RUND-19 | an existing run is not overwritten unless asked | §9 | active |
+| RUND-20 | a manifest mixing datasets is refused | §8 | active |
+| RUND-21 | `out_dir` has no default and the CLI requires `--out` (no default under `data/runs/`) | §9 | active |
+| RUND-22 | an undefined prior check (no digit-spoken span) is a STOP: `stop` True, `main` returns 3, and FLEURS after it is not reportable | ch. 6; lead decision on qa N1 | active |
+| RUND-23 | `summary.json` records eps, eps_dec, the leak threshold, the git commit and the dirty flag (equal to the run manifest's) | §9; lead decision on qa N2 | active |
+| RUND-24 | the gate after a matching TVSpeech run: `settings_match` True, no mismatches, and the TVSpeech `n_selected`, `n_manifest` and `n_error` shown | lead decisions on qa N2, N4 | active |
+| RUND-25 (×3) | a passing, full TVSpeech run made with another ε, ε_dec or leak threshold leaves FLEURS not reportable, naming the mismatch | §6; lead decision on qa N2 | active |
+| RUND-26 | a TVSpeech summary from another git commit leaves FLEURS not reportable, with `git_commit` as the only mismatch | lead decision on qa N2 | active |
+| RUND-27 | `RunOutcome.summary` is the plain summarize output; `reported_summary` equals `summary.json`'s summary and differs only in `n_single_digit` (true count) and `n_single_digit_source` | lead decision 2 (B1 fix (a)) | active |
+
+### eval.run end to end with the real model (`tests/test_eval_run_model.py`, all `model`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| E2E-01 | **PLAN-03** (`synthetic`): the 6 TTS fixtures through `eval.run`. Each is scored once with the fixture's format; nothing is counted except `bpe_cross`; the combined scorer is right on 6/6 with no tie; CTC alone misses only on `digit_leak` spans, and on at most 1. **[DECIDE]** criterion proposed in the Phase B report. On 68baf0a + 74e07da: combined 6/6, CTC 5/6 (miss `year2567_cardinal`, leak-flagged), decoder 6/6. | §2, 0002 evidence | active (replaces PLAN-03) |
+| E2E-02 | (`synthetic`) the same run: 4 files in `out_dir`, nothing under the data root changes, weights sha256 and revisions equal the real download records, the data manifest sha256 matches | §9; PLAN-16; lead decision on qa N3 | active |
+| E2E-03 | (`data`) the first 12 TVSpeech clips (not a full run): `summary.json` single-digit counts are the true counts, approximations are under "n/a", the prior check has `flag` and `stop`, and nothing under the data root changes | cl. 4, ch. 6; lead decision 2 | active (failed on 68baf0a: plain and overall showed 0, true count 24, B1; passes on 5800114) |
+
+### data.fixtures and data.manifest (`tests/test_data_fixtures.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| FIX-01 | `CASES` holds the 3 sanity texts (min20 spaced) and their formats | lead decision 4 | active |
+| FIX-02 (×3) | `detect_spans` finds one span per case, of the fixture's format, holding the written number | lead decision 4; 0003 dec. 1 | active |
+| FIX-03 | build then load on a fake folder: 6 fixtures, truths, offsets, relative paths, wav sha256 in the meta | 0001 dec. 5 | active |
+| FIX-04 | the meta lists exactly the 2 min20 spacing differences, and the ignored FLEURS entries | lead decision 4 | active |
+| FIX-05 | building does not change the wavs or `cases.json` and adds only the 2 manifest files | 0001 dec. 5 | active |
+| FIX-06, 07 | building refuses a missing wav, or a text that differs beyond whitespace | — | active |
+| FIX-08, 09 | loading refuses a missing manifest and a changed wav (`verify`) | — | active |
+| FIX-10 | `as_clip()` is a `Clip` that `data.audio.load_audio` reads | — | active |
+| FIX-11 | (`synthetic`) the real manifest loads and verifies | 0001 dec. 5 | active |
+| FIX-12 | (`synthetic`) a rebuild from a copy of the real wavs gives the same records | — | active |
+| MAN-W1 | `write_manifest_records`: one UTF-8 object per line, count returned | — | active |
+| MAN-W2 | `write_manifest` and `read_manifest` still round-trip | — | active |
+| DATA-12 | `data.clips.MAX_CLIP_SECONDS is constants.MAX_CLIP_SECONDS` | qa N1 (data build) | active |
+
+### Built data vs raw sources (`tests/test_data_manifests.py`, all `data`; PLAN-13)
+These tests read the build outputs without changing them, and import nothing from `src/`. They split the raw TSVs on tab characters, independently of the loader.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| MAN-01 (×2) | each extracted split folder holds exactly the TSV's file names, all regular files, with no symlinks | §2 | active |
+| MAN-02 | `interim/fleurs_th_th/` holds only the split folders (markers allowed), with no `.partial-*` left behind | §2 | active |
+| MAN-03 | the kept and dropped sets partition the TSV: 1,447 kept; the 13 dropped are exactly the rows over 30 s, with their durations | §2 decision 4 | active |
+| MAN-04 | FLEURS meta: total and per-split counts, pinned revision `70bb2e8…`, licence `CC-BY-4.0`, maximum kept ≤ 30 s | §2, §9 | active |
+| MAN-05 | the FLEURS transcript is TSV column 3 byte for byte; `fleurs_transcription` is column 4 | lead decision | active |
+| MAN-06 | every FLEURS record: the audio path resolves to a regular file inside the data root, and samples, rate, mono and duration agree with the TSV and the WAV header; licence and revision are set | §2, §9 | active |
+| MAN-07 | FLEURS sources: recorded revision = `hf download` metadata = pin; sizes match; tar sha256 = LFS oid; TSV sha256 recomputed | §9, 0000 | active |
+| MAN-08 | TVSpeech meta: 570 / 570 / 0, licence `CC-BY, version unknown`, pinned revision `b5cca17…`, parquet sha256 = LFS oid | §2, §9 | active |
+| MAN-09 | each TVSpeech record addresses its own parquet row; the id and transcript equal `audio_id` and `sentence`; the path is the parquet file | lead decision | active |
+| MAN-10 | TVSpeech samples, rate, mono and duration agree with each embedded WAV header; all ≤ 30 s | §2 | active |
+
+### eval.bootstrap, eval.run_io, constants, data, project limits, oracle self-checks
+- BOOT-01 … BOOT-08, DATA-01 … DATA-11, LIM-00 … LIM-06 and SELF-01 … SELF-03 are unchanged.
+- LIM-07 is new: every `from_pretrained` call in `src/` passes `local_files_only=True` (0000; hard safety rule).
+- SELF-04 (4 cases) is new: `model` tests run only with `MASKED_ASR_RUN_MODEL=1`, not with it unset, `0` or empty (0002 cl. 11).
+- The 19 `model` items are VOC-08 … 10, EMI-01 … 04, DEC-12 … 13, MOD-06 … 08 and E2E-01 … 03.
+- BOOT-09 … 11 are new (cl. 14): a `None` statistic is a NaN replicate and `count_skipped` counts it; `percentile_ci` skips NaN and is `None` when nothing is left; `bootstrap_ci` skips such resamples and raises only when none has a value.
+- RUN-01 … RUN-05 are unchanged, with these additions:
+  - RUN-03 now covers missing `scorer` and `dec_span_ce`;
+  - RUN-04 checks `eps_dec`;
+  - RUN-06 (inside RUN-01) requires the decoder keys (0002 ch. 1–2, 4).
+- RUN-07 … 12 are new: the data manifest sha256 (PLAN-16), recomputed independently; `extra=` cannot overwrite a spec field; the public file names; `read_score_records` and `span_results_from_records` round-trip and refuse incomplete records.
+- CON-01 … CON-06 are unchanged, with these additions:
+  - CON-07 `EPS_DEC` is a positive float;
+  - CON-08 `PRIOR_GAP_POINTS` is 10;
+  - CON-06 also checks the default of `prior_check`;
+  - CON-09 `BOOTSTRAP_SEED` is 20261121 (lead answer 1);
+  - CON-10 (was PLAN-01; active since 2026-11-26) `EPS == 0.02` (nats per frame), `EPS_DEC == 0.5` (nats per span) and `LEAK_THRESHOLD == 0.5`, all floats, exact values (0004 decision 2, "Fix as is (Recommended)": fixed and not changed after any FLEURS run; 0004 decision 1, "Keep 0.5 (Recommended)"). CON-03, CON-04 and CON-07 stay as they are; CON-10 is the stricter check on top of them. Passes on be1e70d and 1a7ea14.
+
+### 0004: group-level CI (decision 3, §3, §5)
+**Interface, built on `evaluation-analyst/group-ci-build` @ 707feb9 (Phase B, 2026-11-26).** The names were qa's proposal for evaluation-analyst. The rules come from 0004 §5 (the user's answer to Q1 and the lead's decisions on Q2–Q5, 2026-11-26). Three declared deviations were accepted by research-lead and are now part of the contract (RGRP-19 … 23):
+- lead decision 1: the re-summary document also has `manifest, manifest_sha256, run_git_commit, git_commit, git_dirty, min_groups_for_ci, min_decoder_spans_for_ci`;
+- lead decision 2: `resummarize` raises `ValueError` when `run_manifest.json` records no sha256 for the run's dataset (no `data_manifests`, no entry, or no / null `sha256`);
+- lead decision 4: `run_dataset` derives the group keys from the whole clip manifest before `clip_ids` / `limit` and before the model loads, so a bad id anywhere stops the run.
+
+| Module | Name | Signature / contract |
+|---|---|---|
+| `eval.groups` (new) | `TVSPEECH_GROUPING`, `FLEURS_GROUPING` | `'clip_id.rsplit("_", 2)[0]'`, `"fleurs_sentence_id"`: the strings recorded in summary.json |
+| | `grouping_key` | `(dataset) -> str \| None`. `"tvspeech"` → `TVSPEECH_GROUPING`; a name starting `fleurs` → `FLEURS_GROUPING`; anything else (the `tts_kanya` fixture) → `None`, and that dataset gets no group CI (§5.2) |
+| | `tvspeech_video_id` | `(clip_id) -> str`. Exactly `clip_id.rsplit("_", 2)[0]`; **`ValueError` if the id does not match `^(.+)_(\d+)_(\d+)$`** (§5.2), **with ASCII digits only** in the two offsets (`re.ASCII` or `[0-9]`; lead decision N3): Thai or any other Unicode digit raises |
+| | `group_key` | `(clip: Clip) -> str`. TVSpeech: the video id; FLEURS: `fleurs_sentence_id`. `ValueError` for a FLEURS clip with no sentence id (`None` or `""`) and for a dataset with no grouping. Uses only `clip_id` and `fleurs_sentence_id`; no manifest field is added (rule (a)) |
+| | `group_keys` | `(clips) -> dict[clip_id, key]` |
+| `eval.bootstrap` | `cluster_bootstrap_replicates` | `(results, statistic, groups: Mapping[clip_id, key], n_resamples=N_BOOTSTRAP, seed=BOOTSTRAP_SEED) -> ndarray`. Each resample draws as many groups as `results` has, with replacement, and keeps every span of every clip of each drawn group. **Groups are taken in order of first appearance in `results`**, as the clip bootstrap takes clips. So with one clip per group the replicates are identical to `bootstrap_replicates` with the same seed and `n_resamples`. Clips in `groups` but not in `results` are ignored. A `None` statistic is a NaN replicate. `ValueError` for a scored clip with no group, an empty table, or `n_resamples <= 0`. In `__all__`. |
+| | `cluster_bootstrap_ci` | `(results, statistic, groups, n_resamples, seed, level=CI_LEVEL) -> (lo, hi)`. Skips NaN; `ValueError` only if no resample has a value. In `__all__`. |
+| `eval.metrics` | `MIN_GROUPS_FOR_CI` | `10` (0004 §5.1). In `__all__`. |
+| | `group_cis` | `(results, groups, eps, eps_dec, n_resamples=N_BOOTSTRAP, seed=BOOTSTRAP_SEED) -> dict[str, dict]`. The same keys as `summarize` (each format, plus `overall`), each row resampled over its own kept spans, like the clip CI. Group counts, **always given**: `n_groups` (groups with a kept span: the clusters resampled), `n_groups_ctc` and `n_groups_decoder` (groups with a kept CTC- or decoder-decided span). For every `<name>_ci` that `summarize` reports (now `win_rate_cardinal`, `mean_delta`, `mean_decoder_delta`), three keys: `<name>_group_ci`, `<name>_group_ci_skipped` and `<name>_group_ci_defined` (True exactly when the CI is not `None`). Rules (§5.1, cl. 14): a group CI is `None` (skipped 0) when its row has fewer than `MIN_GROUPS_FOR_CI` groups. The mean ΔDEC group CI also needs ≥ 10 kept decoder-decided spans **and** ≥ 10 groups holding such spans (`n_groups_decoder`). A group CI is always `None` when the clip CI is. `ValueError` for a scored clip with no group, mixed datasets, or no rows. In `__all__`. |
+| | `summarize` | **Unchanged**: same signature and output, with no group key. The clip CI stays the main CI. |
+| `eval.run` | `summary.json` | Adds `grouping_key` (`groups.grouping_key(dataset)`) and `group_ci` (`group_cis(results, group_keys(manifest clips), eps, eps_dec, n_resamples, seed)`). Both are `None` for a dataset with no key. `summary` (the clip table) is unchanged, so RUND-03 and RUND-27 still hold. It is a separate section, not keys merged into each row (§5.2). A TVSpeech id off the pattern, or a FLEURS clip with no sentence id, makes the run raise `ValueError`. |
+| | `RunOutcome` | Adds `group_ci: dict \| None = None` (equal to summary.json's `group_ci`). |
+| | run manifest `constants` | Adds `MIN_GROUPS_FOR_CI` (qa proposal, like `MIN_DECODER_SPANS_FOR_CI`). |
+| `eval.resummarize` (new) | `resummarize` | `(run_dir, manifest, out, *, overwrite=False) -> dict`. Reads `scores.jsonl`, `summary.json` (eps, eps_dec, n_resamples, seed) and `run_manifest.json` from `run_dir`, plus the clip manifest. Loads no model, aligns nothing, and changes nothing in `run_dir`; writes the returned document to `out`. Keys: `dataset, run_dir, grouping_key, eps, eps_dec, n_resamples, seed, n_results, summary` (clip-level `summarize`, recomputed), `group_ci`. `ValueError` if a scored clip is not in the manifest, the manifest is of another dataset, or its sha256 differs from `run_manifest.json` `data_manifests[dataset].sha256` (§5.2: a rebuilt manifest means a new run). `FileExistsError` if `out` exists and not `overwrite`. `out` has no default. **Hardening (lead decisions N1, N2):** `ValueError`, with nothing written, if `out` resolved (symlinks, `..`, relative to the working directory) equals or is inside `run_dir` resolved; and if `summary.json` and `run_manifest.json` disagree on `eps`, `eps_dec`, `n_resamples`, `seed` / `bootstrap_seed` or `leak_threshold`, or either file does not record one of them (absent or `null`; never `KeyError` or `TypeError`; by analogy with lead decision 2, confirmed on Q1 and Q2). The containment check comes first: `ValueError` also for an existing `out` with `overwrite=False`, never `FileExistsError` (Q3). Only the top-level settings are compared, not the `constants` snapshot. |
+| | `main` | `(argv) -> int`. `--run`, `--manifest`, `--out` (all required), `--overwrite`. Returns 0. |
+
+#### eval.groups (`tests/test_eval_groups.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| GRP-01 (×7) | `tvspeech_video_id` is `rsplit("_", 2)[0]` for ids holding `_` and `-` (`_uoazRjhG_I_100_200` → `_uoazRjhG_I`, `8XnJYCa-h_A_…`, `3M_kJC8zJZg_…`, an id ending in `_`) | 0004 §3 | active |
+| GRP-02 (×3) | for those ids the first-`_` split gives another key | 0004 §3 | active |
+| GRP-03 | TVSpeech `group_key` / `group_keys`: one video shares a key | 0004 §3 | active |
+| GRP-04 | FLEURS `group_key` is `fleurs_sentence_id`; the clip id is not used | 0004 §3 | active |
+| GRP-12 (×19) | an id off `^(.+)_([0-9]+)_([0-9]+)$` raises `ValueError` in `tvspeech_video_id` and `group_key` (`t_card`, `vid_12`, `vid_12_x`, `vid_x_12`, `vid_-1_2`, `vid_1_2_`, `_1_2`, `vid_1.5_2`, `vid`, `""`). Plus 9 ids whose offsets use non-ASCII decimal digits: Thai in both, the first or the last offset (`vid_๑๒_๓`, `vid_12_๓`, `vid_๑๒_3`), a real-style video id with Thai offsets (`_uoazRjhG_I_๑๐๐_๒๐๐`), Arabic-Indic, extended Arabic-Indic, Devanagari, fullwidth and mathematical bold digits | 0004 §5.2; lead decision N3 | active (9 cases new in the hardening round; they fail on 5c6ea1c, where `\d` matches any Unicode digit) |
+| GRP-05 (×2) | a FLEURS clip with no sentence id (`None`, `""`) raises `ValueError` | 0004 §3 rule (a), §5.2 | active |
+| GRP-06 | `grouping_key`: the two rule strings, and `None` for `tts_kanya` | 0004 §3, §5.2 | active |
+| GRP-07 | `group_key` refuses a dataset with no grouping | 0004 §5.2 | active |
+| GRP-08 | the `Clip` field set is unchanged (no manifest field added) | rule (a) | active (passes now; a guard) |
+| GRP-09 | keys come from a manifest written and read with today's fields; other fields don't matter | rule (a) | active |
+| GRP-10 | (`data`) real TVSpeech manifest: 570 ids match the pattern (the test's own oracle is now `[0-9]`, so the real ids are checked to be ASCII; lead decision N3), keys are the 11-character video id, 18 videos, 4 underscored ids over 23 clips, and the first-`_` split gives wrong keys for exactly those 23. On this manifest the wrong keys happen to give the same partition. | 0004 §3 | active |
+| GRP-11 | (`data`) real FLEURS manifest: 495 groups, sizes 464×3, 24×2, 7×1, no id in both dev and test | 0004 §3 | active |
+
+#### Cluster bootstrap (`tests/test_eval_cluster_bootstrap.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| CBOOT-01 | defaults are 1,000 resamples and seed 20261121 (the signature and the values) | dec. 3 | active |
+| CBOOT-02 | same seed, same replicates and CI; another seed differs | dec. 3; §9 | active |
+| CBOOT-03 | two clips of one video are always drawn together, equally often; each resample draws exactly n_groups groups | dec. 3 | active |
+| CBOOT-04 | groups of 3 + 1 clips: replicate values are only {0, 3/4, 1} | dec. 3 | active |
+| CBOOT-05 | sizes 5, 1, 1: the row counts are {3, 7, 11, 15}, so single-clip groups are neither merged nor dropped | rule (b) | active |
+| CBOOT-06 | every span of a clip moves with its group | dec. 3 | active |
+| CBOOT-07 (×2) | **exact relation**: one clip per group gives replicates identical to `bootstrap_replicates` (seed 20261121 × 1000, and seed 5 × 200), also when group names sort in another order (first-appearance order) | dec. 3 | active |
+| CBOOT-08 | the same with a statistic that is sometimes `None`: NaN at the same positions | cl. 14 | active |
+| CBOOT-09 | extra clips and groups in the mapping are ignored | — | active |
+| CBOOT-10 | `None` → NaN, counted; the CI skips it; raises only when none has a value | cl. 14 | active |
+| CBOOT-11 | refuses a clip with no group, an empty table, and `n_resamples = 0` | — | active |
+| CBOOT-12 | both names in `bootstrap.__all__` | — | active |
+
+#### Group CIs in the report table (`tests/test_eval_group_ci.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+Which group count gates the mean Δ group CI? §5.1 says "its row" (`n_groups`). The tables are built so that `n_groups ≥ 10` exactly when `n_groups_ctc ≥ 10`, so every test holds under either reading.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| GCI-01 | every `<name>_ci` of `summarize` has `<name>_group_ci`, `_skipped` and `_defined` in the same row; the three group counts are ints | dec. 3; rule (b); §5.1 | active (changed: `_defined` for each CI; table report_table ×4) |
+| GCI-02 | `summarize` keeps its signature and output, holds no group key, and is not changed by computing group CIs | dec. 3; §5.2 | active |
+| GCI-03 (×6) | one clip per group (two labellings) × 3 tables (report ×4, ci_table(10), EVM-46): `n_groups == n_main_clips`. Where the row has ≥ 10 groups (decoder: ≥ 10 decoder groups and a defined clip CI), each group CI and its skip count equal the clip ones. Otherwise the group CI is `None`, skipped 0 and `_defined` False. | dec. 3; §5.1 | active (changed: restated under the cut-off; was "always equal") |
+| GCI-04 | a group CI is `None` whenever the clip CI is | dec. 3 | active (changed: one direction only; the converse no longer holds below 10 groups) |
+| GCI-05 (×3) | hand-computed `n_groups`, `n_groups_ctc`, `n_groups_decoder` per format are shown although every group CI there is undefined; groups with only left-out spans don't count | rule (b); §5.1 | active (changed: adds the undefined check) |
+| GCI-06 | 10 identical videos: each group CI is (value, value), hand-computed (1.0, 0.10, 2.0) | dec. 3 | active (changed: was one video, which is now undefined, GCI-18) |
+| GCI-07 | outcomes clustered by video (10 × 5 clips, 0.7): the group CI holds the clip CI and is more than 1.5× as wide | dec. 3; 0004 evidence | active (changed: 10 videos instead of 6) |
+| GCI-08 | defaults 1,000 / 20261121; same seed, same output; another seed differs | dec. 3 | active |
+| GCI-09 (×3) | 1, 5, 9 decoder-decided spans in their own groups (row padded to 12 groups): the mean ΔDEC group CI is undefined; the mean Δ group CI is given | cl. 14 | active (changed: padded to 12 groups) |
+| GCI-10 | 10 decoder spans in 10 groups: defined, inside [1, 3], none skipped | cl. 14; §5.1 | active (changed: was 5 groups, now the GCI-19 case) |
+| GCI-11 | 10 decoder spans all in one of 10 groups: the decoder group CI is undefined (1 decoder group) although the clip CI is defined; skipped 0; the mean Δ group CI is given | cl. 14; §5.1 | active (changed: was "defined, misses skipped") |
+| GCI-12 | a latin_adjacent decoder span counts toward neither 10: (a) 9 kept spans + 1 latin → undefined; (b) 10 kept spans in 9 groups + a latin span in a 10th group → 9 decoder groups → undefined | cl. 2, 14; §5.1 | active (changed: adds (b); 12 groups in the row) |
+| GCI-13 | refuses a clip with no group, mixed datasets, and empty input | §8 | active |
+| GCI-14 | `group_cis` and `MIN_GROUPS_FOR_CI` in `metrics.__all__` | — | active (changed: adds the constant) |
+| GCI-15 | `MIN_GROUPS_FOR_CI == 10 == MIN_DECODER_SPANS_FOR_CI` | §5.1 | active (new) |
+| GCI-16 | `<name>_group_ci_defined` is True exactly when the group CI is given, on 3 tables | §5.1 | active (new) |
+| GCI-17 (×4) | 1, 9, 10, 11 groups of 2 CTC clips: the win-rate and mean Δ group CIs are undefined at 1 and 9 and defined at 10 and 11; the count is shown; the clip CI is always given | §5.1 | active (new: **9 undefined, 10 defined**) |
+| GCI-18 | the whole table in one video: every group CI undefined, `n_groups` 1 shown, the clip CIs stand | §5.1 | active (new) |
+| GCI-19 | 10 decoder spans in 5 groups, with 15 groups in the row: the decoder group CI is undefined (spans ≥ 10, groups < 10) while the clip CI is defined, and the win-rate and mean Δ group CIs are given | §5.1 (both conditions) | active (new) |
+
+Report-level skip counts: with ≥ 10 decoder groups, the chance that a resample has no decoder span is at most e⁻¹⁰ (≈ 4.5 × 10⁻⁵). So a skip almost never happens in a *defined* group CI. The skipping and counting is tested at the bootstrap level (CBOOT-08, CBOOT-10), and the `_skipped` keys are checked to be 0 where nothing can be skipped.
+
+#### Run files and re-summarizing (`tests/test_eval_run_groups.py`, fake model)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RGRP-01 | summary.json `grouping_key`: the TVSpeech rule, and `fleurs_sentence_id` for FLEURS | lead brief; §3 | active |
+| RGRP-02 | summary.json `group_ci` = `group_cis` over the results with the manifest's keys and the run settings; `RunOutcome.group_ci` is the same | dec. 3 | active |
+| RGRP-03 | TVSpeech ids `_uoazRjhG_I_…` ×2 and `8XnJYCa-h_A_…`: overall 2 groups, plain 2, date 1 | §3 | active |
+| RGRP-04 | FLEURS: shared sentence ids give overall 2, plain 1, date 1, price 1 (the latin_adjacent clip's group is not counted) | §3 | active |
+| RGRP-05 | summary.json `summary` holds no group key and is still `summarize` apart from the true `n_single_digit` | dec. 3 | active (passes now; a guard) |
+| RGRP-06 | the run leaves the clip manifest folder byte-identical | rule (a) | active (passes now; a guard) |
+| RGRP-15 | the run manifest's `constants` include `MIN_GROUPS_FOR_CI = 10` | §9; §5.1; qa proposal | active (new) |
+| RGRP-16 | a TVSpeech clip id off the pattern makes the run raise `ValueError` | §5.2 | active (new) |
+| RGRP-17 | a FLEURS clip without `fleurs_sentence_id` makes the run raise `ValueError` | §5.2 | active (new) |
+| RGRP-18 | a `tts_kanya` run: `grouping_key` and `group_ci` are `None` in summary.json and `RunOutcome`; the clip summary is still written | §5.2 | active (new) |
+| RGRP-07 | `resummarize` with every model, audio and decoder function replaced by a failing stub: the same `group_ci` and clip summary as the run, the run's settings, `out` written, `run_dir` unchanged | 0004 consequences, step 4 | active (proposal) |
+| RGRP-08 | it works on a summary.json with no `group_ci` or `grouping_key` (as in run `20261125-tvspeech-full-b69f3be`) | step 4 | active (proposal) |
+| RGRP-09 | refuses a manifest that lacks a scored clip | — | active (proposal) |
+| RGRP-10 | refuses a manifest of another dataset | §8 | active (proposal) |
+| RGRP-11 | refuses a manifest whose sha256 differs from run_manifest.json's record, even with the same keys | §9; PLAN-16; §5.2 | active |
+| RGRP-12 | `out` has no default; `FileExistsError` unless `overwrite` | §9 | active (proposal) |
+| RGRP-13 | `main` writes the same document, returns 0, and requires `--out` | — | active (proposal) |
+| RGRP-14 | (`data`) re-summarizing the recorded TVSpeech run read-only: 463 main spans, 16 source videos, every recorded clip CI unchanged (overall [0.817, 0.902]), and the video-level CI **[0.754, 0.960] to 3 decimals**, as in the 0004 evidence. First-appearance group order reproduces it; sorted order gives [0.752, 0.959], and the build is held to the exact figure (§5.2). The overall win-rate group CI is defined (16 groups). In every row, `_defined` matches the CI, and a row with fewer than 10 groups (or fewer than 10 decoder groups) has no group CI. | 0004 evidence, step 4; §5 | active (changed: adds the §5.1 checks) |
+
+#### Accepted build deviations (`tests/test_eval_group_ci_lead_decisions.py`, fake model; Phase B)
+Lead decisions 1, 2 and 4 of 2026-11-26 on the deviations declared by the 0004 decision 3 build. Each test was checked to fail on a scratch mutant of 707feb9 that reverses its decision (RGRP-20 ×4, RGRP-21 ×2, RGRP-22: 7 of 7 killed).
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RGRP-19 | the re-summary document holds the proposed keys plus the provenance keys; `manifest` is the path given, `manifest_sha256` is the file's sha256 and equals run_manifest.json's record, `run_git_commit` is summary.json's `git_commit`, `git_commit` a non-empty string, `git_dirty` a bool or None, `min_groups_for_ci` and `min_decoder_spans_for_ci` are 10 | lead decision 1; §9 | active (new) |
+| RGRP-20 (×4) | run_manifest.json with no recorded sha256 (key removed, `null`, dataset entry removed, `data_manifests` removed): `ValueError`; no `out` and no `out.tmp` written; the run folder unchanged | lead decision 2; §9; §5.2 | active (new) |
+| RGRP-21 (×2) | a TVSpeech id off the pattern, last in the manifest and not selected (`clip_ids=[good id]`, `limit=1`): the run raises `ValueError` before `load_model_a` is called and creates no run folder | lead decision 4; §5.2 | active (new) |
+| RGRP-22 | the same for a FLEURS clip without a sentence id, not selected; a control run of the same selection on a complete manifest succeeds (1 group) | lead decision 4; §5.2 | active (new) |
+| RGRP-23 | control for RGRP-21: the same selection on a clean TVSpeech manifest runs, records the rule and has 1 group | lead decision 4 | active (new) |
+
+#### Hardening before FLEURS (`tests/test_eval_resummarize_hardening.py`, fake model)
+The Phase B report `docs/quality/reports/2026-11-26-evaluation-analyst-group-ci-build.md` raised non-blocking notes N1–N3. research-lead decided them on 2026-11-26, and answered qa's follow-up questions Q1–Q3 the same day, and the user chose "Fix before FLEURS". On 5c6ea1c every item below fails only because the fix is missing, except the controls RGRP-25 and the guard RGRP-26. With a scratch reference fix loaded as a pytest plugin (session scratchpad, `refimpl_n1n3.py`; not on any branch), all 665 items pass or skip (646 passed, 19 model skips), including RGRP-14 on the real run folder. Three scratch mutants of the N1 check were each caught: a string-prefix check (RGRP-25 ×2 fail), `os.path.abspath` without symlink resolution (2 symlink cases of RGRP-24 fail), and an unresolved path check (4 cases of RGRP-24 fail).
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RGRP-24 (×10) | `out` equal to or inside `run_dir`, after resolving symlinks and relative parts, raises `ValueError`: a new file in the run folder; a file in a new subfolder; `summary.json` and `scores.jsonl` with `overwrite=True`; `run_dir` itself with `overwrite=True`; `other/../out_tv/…`; a relative `out` with the working directory in the run folder; relative `run_dir` and `out`; `out` through a symlink to the run folder; `run_dir` given through a symlink. Afterwards the run folder and the whole test folder are byte-identical (no `out`, no `out.tmp`, no new folder) | lead decision N1; 0004 consequences, step 4 | active (new; fails now) |
+| RGRP-25 (×2) | control: `out_tv-resum/resum.json` and `out_tv2.json`, siblings whose names start with the run folder's name, are allowed and written; the run folder is unchanged | lead decision N1 | active (new; passes now, a guard against a string-prefix check) |
+| RGRP-26 | guard: a fake run writes `eps`, `eps_dec`, `n_resamples`, `seed` to summary.json and `eps`, `eps_dec`, `n_resamples`, `bootstrap_seed`, `leak_threshold` to run_manifest.json (plus `leak_threshold` in summary.json), with equal non-null values | lead decision N2 | active (new; passes now) |
+| RGRP-27 (×10) | each of the five settings changed in one file only, run_manifest.json or summary.json: `ValueError`; no `out`, no `out.tmp`, nothing else written | lead decision N2 | active (new; fails now) |
+| RGRP-28 (×10) | each of the five settings absent from run_manifest.json, or `null` there: `ValueError`; nothing written. consistent with deviation 2 (RGRP-20); confirmed by research-lead (Q1) | lead decision N2 (missing value); Q1 | active (new; fails now) |
+| RGRP-29 | a TVSpeech manifest holding `vidThai0006_๑๐๐_๒๐๐` stops the run with `ValueError` before `load_model_a` and writes no run folder (as RGRP-16) | lead decision N3; §5.2 | active (new; fails now) |
+| RGRP-30 (×2) | the containment check comes first: `out` equal to `run_dir`, or the existing `summary.json` in it, with `overwrite=False`, raises `ValueError` (not `FileExistsError`); the test folder is byte-identical afterwards | lead decision N1; Q3 | active (new; fails now with `FileExistsError`) |
+| RGRP-31 (×10) | each of eps, eps_dec, n_resamples, seed and leak_threshold absent from summary.json, or `null` there: `ValueError`, never `KeyError` or `TypeError`; no `out`, no `out.tmp`, nothing written (mirrors RGRP-28) | lead decision N2; Q2 | active (new; fails now: `KeyError` / `TypeError`, or no error for leak_threshold) |
+
+#### `out` paths outside run_dir that touch it (`tests/test_eval_resummarize_paths.py`, fake model)
+Added in Phase B of the N1–N3 fix (dccb66e) to answer the builder's question on an `out` that is an ancestor of run_dir. The N1 check is on resolved paths, but dccb66e then checks existence, makes folders and writes `<out>.tmp` through the unresolved `out`. Layout: `<tmp>/area/runs/out_tv` (the run), a sibling run `out_tv_other` and a sibling file `note.txt`. With a scratch fix that uses `out.resolve()` for the existence check, the `mkdir`, the tmp file and the rename (session scratchpad, `refimpl_resolved_write.py`; not on any branch), all 678 items pass or skip (659 passed, 19 skipped). Two scratch mutants were caught: no existence check (RGRP-32 ×4 fail) and `shutil.rmtree` of an existing folder before the rename (RGRP-33 ×2 fail).
+
+The lead then answered the Phase B questions (2026-11-26): B1 is blocking ("nothing is written" includes adding entries to the run folder; every filesystem step uses the resolved `out`). PLAN-19: a resolved `out` that exists and is a folder raises `ValueError` before any computation, whatever `overwrite` says, and nothing is written, not even `<ancestor>.tmp`. PLAN-20, in this round: an existing `<resolved out>.tmp` (`os.path.lexists`: file, folder, live or dangling symlink) raises `ValueError` before any computation, and the tmp file is created exclusively (mode "x") as a second guard. "Before any computation" is tested by making `metrics.summarize` and `metrics.group_cis` fail if called. With a scratch reference for all three (`refimpl_round1.py`), all 702 items pass or skip. A mutant of it that keeps the pre-check but drops the exclusive create fails RGRP-37 ×2 only.
+
+**Stricter, not looser:** RGRP-32 and RGRP-33 were changed for PLAN-19. Before, they accepted `ValueError` or `OSError` (RGRP-33 after the full computation) and RGRP-33 pinned only the runs area for 2 ancestors. Now both require `ValueError` with no computation and the whole test folder byte-identical, and RGRP-33 covers all 4 ancestors. Whatever the new versions accept, the old versions accepted too (for the 2 ancestors the old RGRP-33 covered).
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RGRP-32 (×4) | an `out` that is an ancestor of run_dir (its parent, the folder above, `<run>/..`, `<run>/../..`) with `overwrite=False` raises `ValueError` before any computation; the whole test folder is byte-identical and no `<out>.tmp` exists next to the resolved ancestor | lead answer on PLAN-19; 0004 consequences, step 4 | active (stricter since the lead's answer; fails on dccb66e with `FileExistsError`) |
+| RGRP-33 (×4) | the same 4 ancestors with `overwrite=True` raise `ValueError` before any computation; the whole test folder is byte-identical, no `<ancestor>.tmp`, the ancestor is still a folder | lead answer on PLAN-19; 0004 consequences, step 4 | active (stricter, 2 → 4 cases; fails on dccb66e: `IsADirectoryError` after the computation, `<ancestor>.tmp` left behind) |
+| RGRP-34 (×7) | an `out` whose written form goes through run_dir but resolves outside it (`<run>/..` and `<run>/../..` with `overwrite=True`; `<run>/new/../..` with and without; `<run>/new/../../x.json`; `<run>/new/../../out_tv_other`; `..` with the working directory in the run folder) may raise (`ValueError` or `OSError`) or be written, but the run folder and the sibling run are byte-identical and the folder holding the runs gains nothing but the requested document: no `...tmp`, no `new/` | 0004 consequences, step 4; lead decision N1; B1 confirmed blocking | active (fails on dccb66e: B1) |
+| RGRP-35 (×8) | an `out` that resolves to an existing folder other than an ancestor (a sibling run folder, an empty folder elsewhere, a symlink to a folder, a relative folder), with and without `overwrite`: `ValueError` before any computation; the whole test folder is byte-identical, no `<out>.tmp` | lead answer on PLAN-19 | active (new; fails on dccb66e) |
+| RGRP-36 (×12) | `<resolved out>.tmp` already exists as a file, a folder, a live symlink to `<run>/summary.json`, a dangling symlink to `<run>/planted.json`, a live symlink to a file outside the run, or (live link to summary.json) reached through an unresolved `out` (`area/x/../resum.json`), with and without `overwrite`: `ValueError` before any computation; the whole test folder is byte-identical (summary.json untouched, no `planted.json`, the outside target untouched, the tmp entry as it was), no `out` | lead answer on PLAN-20 | active (new; fails on dccb66e) |
+| RGRP-37 (×2) | second guard: a symlink at `<out>.tmp` into the run (live to `summary.json`, dangling to `planted.json`) planted while the summary is computed, i.e. after the pre-check, makes the write fail (`ValueError` or `OSError`) instead of following it; the run folder is byte-identical and no `out` is written | lead answer on PLAN-20 (exclusive create, mode "x") | active (new; fails on dccb66e) |
+
+`test_eval_run.py` fixture change (§5.2): the fake TVSpeech ids now follow the real pattern. `t_card`, `t_dig_year`, `t_approx`, `t_arabic` and `t_dig_wrong` became `T_CARD = vidCard0001_100_200`, `T_DIG_YEAR = vidYear0002_300_400`, `T_APPROX = vidAppr0003_500_600`, `T_ARABIC = vidArab0004_700_800` and `T_DIG_WRONG = vidWron0005_900_1000`. They still avoid "err" and "leak", which steer the fake. RUND-07 names the new constants; no assertion changed meaning.
+
+How these tests were checked: a scratch reference implementation lived outside the worktree, in the session scratchpad (`refimpl.py`), and was loaded as a pytest plugin. With it, all 601 items pass or skip (582 passed, 19 skipped), including GRP-10/11 and RGRP-14 on the real data. It is not on any branch.
+
+### 0005 §3: the variant comparison rule and the `variant_best` flag
+**Proposed interface** (0005 §3.3: qa proposes the names, evaluation-analyst builds them). Inputs are score records as in `scores.jsonl` (`run_io.read_score_records`), because `SpanResult` holds only the main pair. Each record's own `bpe_cross` says whether that candidate has a token crossing the span edge; `scorer` is the span's deciding scorer.
+
+| Module | Name | Signature / contract |
+|---|---|---|
+| `eval.variants` (new) | `paired_main` | `(reading) -> "cardinal" \| "digit"`. `"cardinal"` for a name starting `cardinal_` (`cardinal_mong`, `cardinal_jud`, `cardinal_nalika`, `cardinal_o`, `cardinal_nueng`); `"digit"` for `digit_o`. `ValueError` for `"digit"`, `"cardinal"` or any other name (rule 1). |
+| | `VariantComparison` | frozen dataclass: `dataset, clip_id, span_id, format, reading, main_reading, scorer, measure, margin, outcome, latin_adjacent`. `measure` is `"span_score"` (CTC), `"dec_span_ce"` or `"dec_sentence_ce"` (decoder). `margin` is how much better the variant is than its paired main under `measure`: CTC `variant − main` span score; decoder `main − variant` CE. `outcome` is `"tie"` when \|margin\| < ε (CTC) or ε_dec (decoder) **and when margin equals the threshold exactly** (0005 §6.2), on either side: \|margin\| ≤ threshold, so −ε is a tie too (lead decision at qa Phase B of the 0005 build, 2026-11-27); else `"variant"` (margin > 0) or `"main"`. |
+| | `compare_variants` | `(records, eps, eps_dec) -> list[VariantComparison]`, one per variant record (`main` False), except a variant with no decoder score on a decoder-decided span, which is skipped (§6.2). Rule 1: the deciding scorer's measure. On a decoder-decided span the sentence CE is used whenever **any** of the three readings (the variant, the main cardinal, the main digit) crosses the span edge, for every comparison of that variant (§6.1; 0002 cl. 16). CTC always uses the span score. No CI. |
+| | `variant_best_spans` | `(records, eps, eps_dec) -> list[(clip_id, span_id)]`: every flagged span, `latin_adjacent` ones included, each once. Rule 2: at least one variant beats the better of the two main readings by **more than** ε / ε_dec (exactly the threshold is not enough). |
+| | `summarize_variant_best` | `(records, eps, eps_dec) -> dict[str, dict]`. The rows of `metrics.summarize` (each format present, in its order, plus `"overall"`). Per row: `n_main, n_variant_best, variant_best_share, variant_best_spans, n_latin_adjacent, n_variant_best_latin_adjacent, variant_best_share_latin_adjacent, variant_best_latin_adjacent_spans, n_variants_skipped_no_decoder` (the last is qa's name for the §6.2 count: variant records skipped for having no decoder score on a decoder-decided span; a CTC-decided span's variant without one is compared by CTC and not counted). `n_main` and `n_latin_adjacent` equal `summarize`'s `n_main` and `n_latin_adjacent_scored`. `variant_best_share` is over `n_main` and the latin share over `n_latin_adjacent` (§6.3), `None` when the denominator is 0. Span lists hold `[clip_id, span_id]`. No CI keys. |
+| | refusals | `compare_variants` and `summarize_variant_best` raise `ValueError` for records of more than one dataset, and for a variant whose span lacks its main digit and main cardinal record. |
+| | `__all__` | the five names above |
+| `eval.run` | `summary.json` | adds a top-level `variant_best`: `summarize_variant_best` over the run's own records, with the run's eps and eps_dec; `None` when nothing was scored. `summary` and `group_ci` are unchanged and hold no variant key (0005 §3.2: the flag changes no main figure or CI). |
+| | `RunOutcome` | adds `variant_best: dict \| None = None`, equal to summary.json's. |
+
+The three cases first left open (PLAN-21, PLAN-22) were decided in 0005 §6.1–6.2 and are VAR-22 … 25 and RVAR-05. A margin of exactly −ε, untested in Phase A, is a tie by the lead's decision at qa Phase B of the 0005 build (the builder's symmetric tie band, accepted): VAR-26.
+
+#### eval.variants (`tests/test_eval_variants.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| VAR-01 (×6) | `paired_main`: the five cardinal-family names → `"cardinal"`; `digit_o` → `"digit"` | 0005 §3.1 | active |
+| VAR-02 (×3) | `paired_main` refuses `"digit"`, `"cardinal"` and an unknown name | §3.1 | active |
+| VAR-03 | a cardinal-family variant is compared with the main cardinal only: +0.2 over the cardinal is `"variant"` though the digit is better still; better than the digit but −0.2 against the cardinal is `"main"`; neither span is flagged | §3.1 | active |
+| VAR-04 (×2) | `digit_o` is compared with the main digit, CTC (+0.25) and decoder (+5); not flagged, because the main cardinal is better | §3.1 | active |
+| VAR-05 | CTC: the span score with ε; ±0.01 is a tie, +0.3 a variant win; the decoder values, the per-character score and the CTC sentence loss point the other way and are not used | §3.1; 0001 §6; 0002 cl. 5 | active |
+| VAR-06 | decoder: the summed span CE with ε_dec, on a span shaped like test/14078229348975221602.wav s0 (−0.02 tie, +8.98 variant, −1.02 main); CTC, mean per token and sentence CE are not used | §3.1; 0002 ch. 2, 5 | active |
+| VAR-07 (×5) | the sentence CE when the variant, its paired main, both, or both main readings cross; the span CE with no crossing | §3.1; 0002 ch. 4, cl. 16 | active |
+| VAR-09 (×10) | CTC flag: exactly ε above the better main reading is not flagged (ε = 0.25, and the real EPS with 0.0 − (−0.02) == 0.02 exactly); below is not; above is; with the digit or the cardinal as the better reading | §3.2 | active |
+| VAR-10 (×6) | decoder flag: 10.0 − 9.5 == 0.5 == ε_dec exactly is not flagged; 9.6 is not; 9.49 is; either main reading better | §3.2 | active |
+| VAR-11 (×4) | beating only one main reading, however far, is not enough (CTC and decoder; paired main only, other main only) | §3.2 | active |
+| VAR-12 | one variant that beats both is enough; the span is listed once; a span whose variants don't, or with no variant, is not flagged | §3.2 | active |
+| VAR-13 (×4) | the flag uses the sentence CE when the variant crosses or both main readings cross: a span CE that would flag does not, and a sentence CE that flags does | §3.1–3.2 | active |
+| VAR-14 | computing the flag leaves the records unchanged; `summarize` and `group_cis` are the same with and without the variant records, before and after; no main-summary key mentions variants | §3.2 | active |
+| VAR-15 (×5 + 1) | hand-computed toy table: count and share per format and overall, `latin_adjacent` counted separately, `None` shares for empty denominators, every flagged span listed (latin ones too) | §3.2 | active |
+| VAR-16 | the rows are `summarize`'s rows in its order; `n_main` and `n_latin_adjacent` equal its `n_main` and `n_latin_adjacent_scored` | §3.2; 0001 §8 | active |
+| VAR-17 | refuses mixed datasets and a variant without its main pair | 0001 §8 | active |
+| VAR-18 | public names; `VariantComparison` is a frozen dataclass with the proposed fields | §3.3 | active |
+| VAR-19 | no CI key in any row or comparison | §3.1 | active |
+| VAR-20 (`data`) | the recorded FLEURS run `20261126-fleurs-full-10b351a`, read-only: **1 main span** (test/14078229348975221602.wav s0, `cardinal_jud`, 10.22 − 2.00 = 8.22) and **2 `latin_adjacent` spans** (test/12537282641170654080.wav s0, `cardinal_jud`, 9.57 − 0.55 = 9.02; test/2139244420629869820.wav s0, `cardinal_mong`, 6.64 − 1.09 = 5.55) are flagged, all time. Rows: main 6 / 15 / 104 / 227 (352), flagged 0 / 1 / 0 / 0 (1); latin 0 / 6 / 5 / 12 (23), flagged 0 / 2 / 0 / 0 (2). The 36 comparisons are all decoder, all against the cardinal, and reproduce the report §7 "beats the main cardinal (ties)" column: main `cardinal_mong` 0 (1 tie), `cardinal_jud` 1 (0); latin 1 (0) and 1 (0). The run folder is byte-identical afterwards. | §3; FLEURS report §7 | active |
+| VAR-21 (`data`) | the TVSpeech gate run `20261126-tvspeech-full-10b351a`: 0 flagged (main 463, latin 7); the 2 `cardinal_nalika` comparisons (1 decoder, 1 CTC) both `"main"` | §3; FLEURS report §7 | active |
+| VAR-22 (×4) | only the main reading the variant is **not** paired with crosses (the digit for `cardinal_jud`, the cardinal for `digit_o`): the rule-1 comparison and the flag both use the sentence CE. A span CE that would win (+8, flag) gives `"main"` −5 and no flag; a sentence CE that wins gives `"variant"` +10 and a flag | 0005 §6.1 (was PLAN-21); 0002 cl. 16 | active |
+| VAR-23 | a CTC-decided span uses the span score although the digit and the variant cross: `"variant"` +0.3, flagged; the sentence CE is not used | §3.1, §6.1 | active |
+| VAR-24 (×6) | rule 1: a margin exactly equal to ε (0.25, and the real EPS via 0.0 − (−0.02)) or ε_dec (10.0 − 9.5) is `"tie"` and not flagged; more than the threshold is `"variant"` and flagged | §6.2 (was PLAN-22) | active |
+| VAR-25 | a variant with no decoder score: skipped on a decoder-decided span (not compared, cannot flag; another variant of the span still flags), compared by CTC on a CTC-decided span (flagged, not counted); `n_variants_skipped_no_decoder` time 2, plain 0, overall 2; 0 in every row of the VAR-15 table | §6.2 (was PLAN-22) | active |
+| VAR-26 (×6) | rule 1: a margin of exactly −ε (−0.25, and the real EPS via −0.02 − 0.0) or −ε_dec (9.5 − 10.0) is `"tie"`, not `"main"`; beyond it is `"main"`; never flagged. Catches a tie band that is closed at +ε only | §6.2; lead decision at qa Phase B of the 0005 build (2026-11-27) | active |
+
+VAR-20 and VAR-21 also assert `n_variants_skipped_no_decoder == 0` (no variant was over the decoder limit in either run).
+
+The expected FLEURS count comes from the report §7 tables: the "Best of three" column gives 1 main span (`cardinal_jud`) and 2 `latin_adjacent` spans (`cardinal_mong` 1, `cardinal_jud` 1), and the rows "with a variant win or tie" name them with their span CEs. None of the three is `bpe_cross`, so the span CE decides, under every reading of the crossing rule. So yes: the 1 main span and the 2 `latin_adjacent` spans qualify under 0005 §3.2. On the 9 `bpe_cross` FLEURS time spans only the main cardinal crosses, so rule 1 gives the sentence CE there as the §7 table did. The case 0005 §6.1 settled (only the unpaired main crosses) does not occur in the recorded runs, so §6.1 changes no recorded count.
+
+#### eval.run (`tests/test_eval_run_variants.py`, fake model)
+The fake's decoder CE is the length of the span reading, so on a "leak" clip the shortest reading wins: "08:30 น." gives cardinal_mong 16 against cardinal 19 and digit 25 (flagged); "02-123-4567" gives digit_o 28 against digit 31 and cardinal 48 (flagged); "06.30 น." after a Latin word gives a flagged `latin_adjacent` span. CTC-decided clips never flag (uniform emissions).
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RVAR-00 | guard: the fake run's spans, formats, scorers and variants are what the expected table assumes; no crossing | — | active (passes now) |
+| RVAR-01 | summary.json `variant_best` equals `summarize_variant_best` over the run's `scores.jsonl` with its eps and eps_dec; `RunOutcome.variant_best` is the same | §3.2 | active |
+| RVAR-02 (×5) | the hand-computed rows: time main 2 / flagged 1, latin 1 / 1; phone 1 / 1; date and plain 1 / 0; overall 5 / 2 (0.4), latin 1 / 1 | §3.2 | active |
+| RVAR-03 | with flagged spans, summary.json `summary` is still the reported `summarize` output and `group_ci` still `group_cis`; neither holds a variant key | §3.2 | active |
+| RVAR-04 | a run with no scored span records `variant_best: null` and `RunOutcome.variant_best is None` | §3.2 | active |
+| RVAR-05 | RUND-10's setup (`โ` = 40 tokens, limit 44): the โมง variant of "10:00 น." has no decoder score on a leak clip (decoder-decided) and a clean clip (CTC-decided). The driver counts 2 (`n_variant_decoder_too_long`); `variant_best` counts 1 skipped (time, overall; plain 0), and the only `cardinal_mong` comparison is the CTC one | §6.2 | active |
+
+### 0005 §4: report-format checks (`tests/test_report_format.py`)
+**Which files:** `docs/reports/*-run.md`, minus any name holding `listening-list` (the 0005 §1 listening list is not a run report). The file name names the dataset, `tvspeech` or `fleurs`.
+
+**How markers are read** (qa's reading of the literal markers; a report that fails one is a finding for its author, and the tests are not loosened to fit):
+- A line marker may start with a list bullet (`- ` or `* `). `Run id:` and `Commit:` hold only the value, optionally in backticks. `Commit:` is 7–40 lowercase hex.
+- In `## Provenance`, each `Run id:` line is followed by its own `Commit:` line before the next `Run id:`.
+- A run id names its dataset: it holds `tvspeech` or `fleurs`, as every run id so far does.
+- Sections run from the exact heading line to the next `#` or `##` heading.
+- Caveat sentences are matched word for word after whitespace is collapsed; markdown emphasis inside one breaks the match.
+- Where the caveats apply: the never-pooled sentence in every report; the TVSpeech credit and the decoder-alone upper bound in every report that uses TVSpeech data (its own run, or the gate run a FLEURS report names); the three FLEURS sentences in FLEURS reports.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RPT-00 | both existing run reports are found; each file name names one dataset. Skips only when the whole `docs/` is absent (P2, user-approved 2026-12-02; the Docker image). An empty or missing `docs/reports/` still fails, since this is the guard against the parametrized siblings skipping on an empty parameter set | 0005 §4; 0005 §7 | active (passes now) |
+| RPT-00b | self-check of the selection: a listening list is excluded by name, even one named `*-run.md`; other files are ignored | 0005 §1, §4 | active (passes now) |
+| RPT-01 (×2) | a `## Provenance` section with a `Run id:` line and its `Commit:` line for each run; no run named twice | §4; was PROP-10a/10e (marker rule) | active (fails now: `### Provenance`, no lines) |
+| RPT-02 (×2) | every run id names its dataset; a TVSpeech report names a TVSpeech run; a FLEURS report names a FLEURS run and its TVSpeech gate run | §4; 0002 ch. 6 | active (fails now) |
+| RPT-03 (×2) | a `## Dropped clips` section that lists clip ids or says "none" | §4; was PROP-10a | active (fails now) |
+| RPT-04 (×2) | a line starting `Prior check:` that gives "<gap> points" | §4; was PROP-10c | active (fails now) |
+| RPT-05 (×9) | the exact caveat sentences: TVSpeech report 3 (credit, never pooled, upper bound), FLEURS report 6 (credit, never pooled, without ground truth, sentence-id grouping, trained on FLEURS, upper bound) | §4; was PROP-10b, 10d | active (fails now) |
+| RPT-06 (×2, `data`) | each named run folder exists under `data/runs/` with a run of its dataset; the `Commit:` value is a prefix of the `git_commit` in summary.json and run_manifest.json | §4; 0001 §9; was PROP-10e (commit part) | active (fails now: no markers) |
+| RPT-07 (×2, `data`) | the ids in `## Dropped clips` are exactly the union of the named runs' `dropped_clip_ids` (FLEURS 13, TVSpeech 0); "none" when that is empty | §4; 0001 §2, §9; was PROP-10a | active (fails now) |
+| RPT-08 (×2, `data`) | the gap on every `Prior check:` line equals, to its printed decimals, `prior_check.gap_points` of each named TVSpeech run and `fleurs_report_gate.gap_points` of each named FLEURS run | §4; 0002 ch. 6; was PROP-10c | active (fails now) |
+| RPT-09 (`data`) | the FLEURS report contains the full clip id of every span `variant_best_spans` flags in its named FLEURS run (today the three of VAR-20) | 0005 §3.2; was PROP-08b | active (fails now: no `Run id:` line and no `eval.variants`) |
+
+**0005 §6.5 lines (were PLAN-23)**, read with the same bullet and backtick rules:
+- `Settings: eps=<n>, eps_dec=<n>, leak_threshold=<n>, n_resamples=<int>, seed=<int>`, keys in that order, exactly once in each run's block (its `Run id:` line up to the next one), none before the first run.
+- The verdict: exactly one of the whole lowercase words `passed`, `flagged`, `undefined` on each `Prior check:` line (False → passed, True → flagged, None → undefined).
+- `sha256 <file>: <64 lowercase hex>` lines in a run's block; `<file>` is relative to that run's folder or absolute. qa reading, so that the check is not vacuous: each run's block has at least one, and no elided (prefix…suffix) hash remains in `## Provenance`. Hashes elsewhere in a report (e.g. the model weights in §1) are not checked by RPT-14/15; RPT-16 checks that each belongs to some local file.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| RPT-10 (×2) | one well-formed `Settings:` line per run's block | §4, §6.5 (was PLAN-23) | active (fails now: no `## Provenance`) |
+| RPT-11 (×2, `data`) | its values equal the run's summary.json `eps, eps_dec, leak_threshold, n_resamples, seed` | §6.5; 0001 §9 | active (fails now) |
+| RPT-12 (×2) | exactly one verdict word on every `Prior check:` line | §4, §6.5 | active (fails now: no `Prior check:` line) |
+| RPT-13 (×2, `data`) | the verdict matches every named run's flag (TVSpeech `prior_check.flag`, FLEURS `fleurs_report_gate.prior_check_flag`), which must agree | §6.5; 0002 ch. 6; was PROP-10c (verdict part) | active (fails now) |
+| RPT-14 (×2) | hashes in Provenance are full `sha256 <file>: <hex>` lines inside run blocks, at least one per run; no elided hash left there | §6.5; was PROP-10e (hash part) | active (fails now) |
+| RPT-15 (×2, `data`) | each named file exists and has that sha256 | §6.5; 0001 §9; was PROP-10e | active (fails now) |
+| RPT-16 (×2, `data`) | every sha256 printed anywhere in the report, full (64 hex) or elided (8 hex…4 hex), is the sha256 of a file under the data root's `runs/`, `results/` or `interim/manifests/` (files up to 64 MB), or a 64-hex value in a run's `run_manifest.json` (the weights' sha256). It does not tie a hash to the file named next to it. Added in qa Phase B of the 0005 build: FLEURS report v1 and v2 printed `compare_vs_b69f3be.json` as `a0b60d9a…5715` (the file ends in 1715), outside the Provenance run blocks | 0001 §9; was PROP-10e | active |
+
+"No pooled figure" stays a manual check, as PROP-10d proposed; the never-pooled sentence is RPT-05.
+
+### 0005 §5: Docker image, static checks (`tests/test_docker_static.py`)
+No Docker daemon needed. DOCK-01 … 06 skip when the tree has no `Dockerfile`/`.dockerignore` (reason reworded by P3, 2026-12-02: "not merged yet, or running inside the image"; the condition is unchanged). DOCK-07 skips unless the tree has both the `Dockerfile` and `animations/`. The `.dockerignore` matcher in the test follows Docker's rules for the patterns in use: `*`, `?`, `[...]`, `**`, `!`, root anchoring, and a match on a parent excluding everything below it.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| DOCK-01 | `.dockerignore` keeps out of the build context: data (raw, interim, runs), model weights and their HF metadata, rendered media and extracted animation JSON, `.env*` at any depth, credential and key files, token stores (`.netrc`, `.pypirc`, `.git-credentials`, `.cache/huggingface/token`, `hf_token*`, `.ssh/`, `.aws/`), `config.y*ml`, `.claude/` with every worktree, `.git`, `.venv/`, `logs/`, `user_files/`, `external_files/` | 0005 §5 ("weights and data mounted rather than baked in", ".dockerignore keeps credentials and data out") | active |
+| DOCK-02 | `.dockerignore` keeps `pyproject.toml`, `uv.lock`, `.python-version`, `README.md`, `src/` (incl. `src/masked_asr_alignment/data/`) and `tests/` | 0005 §5 | active |
+| DOCK-03 | no `ADD`; every `COPY` and `RUN --mount=type=bind` from the context uses only the allowlist `pyproject.toml`, `uv.lock`, `.python-version`, `README.md`, `src`, `tests` | 0005 §5 | active |
+| DOCK-04 | final stage: `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `MASKED_ASR_MODELS_DIR` and `MASKED_ASR_DATA_DIR` set; last `USER` is not root; every `uv sync` has `--frozen`, no pip / `uv add`; no curl, wget, HF download, `from_pretrained`, `trust_remote_code` or git clone in RUN/CMD/ENTRYPOINT; no ARG/ENV name that looks like a secret | 0005 §5; CLAUDE limits (offline, no `trust_remote_code`) | active |
+| DOCK-05 | every `python:` base image tag (ARG defaults resolved) starts with `.python-version` | 0005 §5 ("Python 3.13") | active |
+| DOCK-06 | final stage installs `libcairo2`, a pango runtime, `ffmpeg`, `fontconfig` and a font package that covers Thai | 0005 §5 ("with the Manim system libraries") | active |
+| DOCK-07 | either no file in `animations/` uses a LaTeX-backed mobject (MathTex, Tex, DecimalNumber/Integer without `mob_class`, NumberLine/Axes with `include_numbers=True` and no `label_constructor`, …), or the final stage installs LaTeX | 0005 §5 (the image renders the animations); Phase B of the side tasks, B1 | active (fails on the two branches combined at 02afab3 + 5a20a2f; passes under either fix of B1) |
+
+Lead decision on B1 (recorded with the report): fix (a), `label_constructor=Text` in `animations/comparison.py`, so DOCK-07 is expected to pass with no LaTeX in the image. The test still accepts fix (b) and is unchanged. Re-check round 1 (report §6): on the fixed branches combined (b35d5b8 + af1a180), all 65 DOCK items pass, DOCK-07 included. They also pass on main at 12bdb66, where both branches are merged. No DOCK item checks `docs/build/docker.md`; the doc's content (N4, N7) is a manual check in the report.
+
+### 0005 §5: method animations, frame check (`tests/test_animation_frame.py`)
+Added by a lead decision in Phase B of `manim-animator/container-font` (the builder proposed the check). Data test: it is marked `data` and also skips when the extracted animation JSON is missing (`media/animation_data/`, found upwards from the repo, or `MASKED_ASR_ANIM_DATA`), or when the tree has no `animations/`. Each font configuration runs once per session in a subprocess, `tests/_anim_frame_runner.py`:
+- every scene runs as a Manim dry run (no frames, no video), with Manim's media folder in `tmp_path`;
+- after every `Scene.play` and once at the end, it checks each visible `Text` / `MarkupText` (some glyph with fill opacity > 0) against the frame (±frame_width/2, ±frame_height/2, tolerance 1e-6);
+- outbound sockets are refused, and the run reads `data/` only for the scenes' own `scores.jsonl` hash check;
+- a forced font replaces `style.THAI_FONT` after import (and sets `MASKED_ASR_ANIM_FONT`), so the check also runs on trees that predate that variable.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| ANIM-01 (×5, `data`) | each of the five scenes (AlignmentPathDigitYear, AlignmentPathCardinalYear, SpanMaskWindow, CandidateComparison, DigitLeakDecoder) runs without error, plays at least one animation, and keeps every visible Text inside the frame, with the font `style.py` picks on this machine (`MASKED_ASR_ANIM_FONT` is removed from the environment) | 0005 §5 (the animations render in the image); lead decision in Phase B of `manim-animator/container-font` | active (passes on the Mac at 27b5dfa and ded0d28; in the image fails ×5 at 27b5dfa, the container overflow, and passes at ded0d28) |
+| ANIM-02 (×15, `data`) | the same with the Thai font forced to Waree (the image's font), DejaVu Serif (Pango's default in the image when no font is named) and Verdana (a wide sans on macOS); each case skips if that font is not installed | as ANIM-01; README "the layout does not depend on one font's widths" | active (Verdana fails ×5 at 27b5dfa on the Mac, passes at ded0d28; Waree and DejaVu Serif fail ×10 at 27b5dfa in the image, pass at ded0d28) |
+
+ANIM-01 alone does not reproduce the container overflow on a Mac (Sukhumvit Set fits at 27b5dfa); ANIM-02 with Verdana does. The Verdana case goes beyond the lead's "matching layout is enough" for the image font; see the report's open questions. Overlap between texts, and N11 (the tie band over the 0 label), stay manual checks on rendered stills.
+
+### 0006: generic TSV + audio input (`tests/test_data_tsv_input.py`)
+Fake folders `<tmp>/raw/my-set/` with a TSV and 16 kHz mono PCM_16 noise WAVs; the data root is `tmp_path`. Five transcripts hold digits, `,`, `.`, `/`, `-`, a `"` quote, Thai digits, a double space and U+200B. No model is run.
+
+| ID | What it checks | Spec | Status |
+|---|---|---|---|
+| TSV-01 | `DEFAULT_LICENSE`, `DEFAULT_SPLIT`, `AUDIO_DIR_NAMES` values | dec. 2 | active |
+| TSV-02 (×9) | `check_dataset_name` refuses `tvspeech`, `fleurs_x`, `fleurs`, `fleurs_th_th`, `Bad-Name`, `bad name`, `""`, `x.y`, a Thai name | dec. 2 | active |
+| TSV-03 (×4) | accepts `partial_gigaspeech2`, `x`, `set_2`, `my_fleurs` (only a *leading* `fleurs` is refused) | dec. 2 | active |
+| TSV-04 | `load_tsv_input` applies the name rule (`ValueError`) | dec. 2 | active |
+| TSV-05 | 2-field lines give clips in TSV order; each transcript's UTF-8 bytes equal the TSV field's | dec. 2 "kept unchanged" | active |
+| TSV-06 (×2) | a 3-field or 1-field line is `ValueError` (its WAV exists, so the field count is the only fault) | dec. 2 | active |
+| TSV-07 | a duplicate id is `ValueError` naming the id | dec. 2 | active |
+| TSV-08 | an empty id is `ValueError` | dec. 2 | active |
+| TSV-09 | a missing `<id>.wav` is `ValueError` naming the id | dec. 2 (1:1) | active |
+| TSV-10 | an extra WAV is `ValueError` naming it | dec. 2 (1:1) | active |
+| TSV-11 (×2) | `audio/` and `matched_audio/` are both found | dec. 2 | active |
+| TSV-12 | `tsv=` and `audio_dir=` (relative to the folder) select one of two TSVs and a non-standard audio folder; `source_revision` is that TSV's sha256 | dec. 2 | active |
+| TSV-13 | two TSVs and no `tsv=` is `ValueError` | dec. 2 | active |
+| TSV-14 | Clip fields: dataset = name; `audio_row` None; `audio_path` relative and resolving to the WAV; `source_name` `<id>.wav`; `source_revision` TSV sha256; licence and split defaults; FLEURS fields and `gender` None; rate, `n_samples` and duration from the header | dec. 2 | active |
+| TSV-15 | `license=` and `split=` are passed through | dec. 2 | active |
+| TSV-16 | the `Clip` fields are still the GRP-08 set, and loading writes nothing under the root | dec. 2, GRP-08 | active |
+| TSV-17 | `build_tsv_input`: manifest at `interim/manifests/<name>.jsonl` plus meta; 30.5 s dropped and listed with its duration, exactly 30 s kept; counts 5/4/1; meta `source_revision`, `license`, `sources.tsv.sha256`, `sources.wav_sha256` (every WAV); `read_manifest` gives the loader's kept clips; the input folder is byte-identical | dec. 2 | active |
+| TSV-18 | CLI `--tsv-input/--name/--license/--split` returns 0 and writes only `<name>.jsonl` and `.meta.json` | dec. 2 | active |
+| TSV-19 | CLI `--tsv` and `--audio-dir` | dec. 2 | active |
+| TSV-20 (×4) | CLI with `--name tvspeech`, `fleurs_x`, `Bad-Name`, or no `--name`: non-zero exit or `ValueError`, and no `interim/` | dec. 2 | active (passes now only because the option is unknown) |
+| TSV-21 | `BUILDERS` is still FLEURS + TVSpeech only; `--dataset partial_gigaspeech2` is an argparse error (exit 2) | dec. 2 | active (guard; passes now) |
+| TSV-22 | the loaded clips' dataset is not `run.TVSPEECH`, does not start `fleurs`, and has `grouping_key` None; `detect_spans` finds `1,250` in a loaded transcript (existing functions only) | dec. 3 | active |
+| TSV-23 (`data`) | the real `data/raw/partial-gigaspeech2`, loaded with root = the data folder and nothing written: TSV ids = WAV stems 1:1, 8,305; clip ids in TSV order; dataset `partial_gigaspeech2`; all 16 kHz and mono; `source_revision` the TSV sha256; 0 dropped; 10.71 h (±0.01) | Evidence, dec. 3 | active |
+| TSV-24 | an empty transcript (`id<TAB>`, its WAV present) is `ValueError` naming the id | lead decision 1 (was PLAN-24) | active |
+| TSV-25 | leading and trailing spaces in a transcript are kept, byte for byte | lead decision 2 (was PLAN-25) | active |
+| TSV-26 | both `audio/` and `matched_audio/` present (same WAVs) without `audio_dir` is `ValueError`; `audio_dir="audio"` then loads | lead decision 3 (was PLAN-26) | active |
+| TSV-27 (×2) | a folder outside the data root, or an absolute `audio_dir` outside it, is `ValueError` | lead decision 4 | active |
+
+The lead decisions are research-lead's answers of 2026-12-03 to the Phase A questions, within 0006 dec. 2.
+
+### 0007: the per-span winners file (`tests/test_eval_winners.py`)
+Hand-written fake run folders in `tmp_path`: 11 scored spans as records shaped like `eval.run._record` (CTC and decoder-decided, two ties, |Δ| = ε and |ΔDEC| = ε_dec exactly, a `bpe_cross` span, a `latin_adjacent` span, a `variant_best` span), and 8 exclusion items shaped like `_Counts.add` (3 excluded spans, 1 approximation without a span_id, 4 flag items for scored spans). The run's eps and eps_dec are 0.25 and 0.5: exact in binary, and eps is not the code default. No model, no audio.
+
+**All 18 items are `retired` since 0008 (2026-12-04)**: the per-span output is retired, and `tests/test_eval_winners.py` now holds WINC-01 … 32 (next section). The rules they checked live on in the WINC item named in each row. These WIN IDs are not the align.window items WIN-01 … 10, which are unrelated and stay `active`.
+
+qa reading pinned here, pending research-lead (Phase A question 1; later 0007 clarification 1): an excluded span is an exclusions.jsonl item with a span_id whose span has no score record; items that only flag a scored span (`latin_adjacent`, `bpe_cross`, `tv_arabic_digits`, `variant_decoder_too_long`) add no row.
+
+| ID | What it checks | Spec | Status |
+|---|---|---|---|
+| WIN-01 | returns the path written; one row per span (no duplicate), each with every 0007 field; no `<out>.tmp` left | dec. 1, 3, 6 | retired (0008): replaced by WINC-01 |
+| WIN-02 | scored spans in record order (not sorted), then excluded spans in exclusions.jsonl order | dec. 3 | retired (0008): replaced by WINC-02 |
+| WIN-03 | status, winner, scorer, signed delta and threshold per span from the run's eps/eps_dec; reason null when scored; the winner equals `metrics.winner` on `span_results_from_records` | dec. 2, 3 | retired (0008): replaced by WINC-05 |
+| WIN-04 (×2) | CTC Δ = +ε and −ε exactly is a winner (cardinal, digit), not a tie, as `metrics.span_winner` | dec. 2 (strict) | retired (0008): replaced by WINC-06 |
+| WIN-05 | a CTC tie and a decoder tie stay in the file: winner, winner_text, winner_reading null; both texts, delta and threshold set | dec. 3, 4 | retired (0008): replaced by WINC-12 |
+| WIN-06 (×2) | `digit_leak` spans: scorer decoder, ΔDEC on the span CE with ε_dec, against the CTC Δ and the sentence CE; ΔDEC = −ε_dec exactly is a digit winner | dec. 2; 0002 ch. 1 | retired (0008): replaced by WINC-07 |
+| WIN-07 | a decoder-decided `bpe_cross` span (only its cardinal record crosses) uses the sentence CE: ΔDEC +3, cardinal, though the span CE says digit; flag `bpe_cross` true | dec. 2, 3; 0002 ch. 4, cl. 16 | retired (0008): replaced by WINC-08 |
+| WIN-08 | winner_text is the winning main record's text; winner_reading is it sliced with that record's own offsets (not the digit's, not span_text); digit_text, cardinal_text and identity fields from the records | dec. 3 | retired (0008): replaced by WINC-09 |
+| WIN-09 | flags per span (latin_adjacent, digit_leak, bpe_cross, multi_span); the latin_adjacent span is a winner row, flagged | dec. 3, 4 | retired (0008): replaced by WINC-10 |
+| WIN-10 | variant_best noted with best_variant (reading name) and best_variant_text; the winner and its text stay the main cardinal's; flagged spans = `variants.variant_best_spans`; others false and null | dec. 3, 5 | retired (0008): replaced by WINC-11 |
+| WIN-11 | excluded rows: status excluded, reason, dataset from summary.json, format and span_text from the item; winner, texts and delta null; no row for an item without span_id or for a flag item | dec. 3, 4 | retired (0008): replaced by WINC-13 |
+| WIN-12 (×3) | `out` in run_dir (a file in it; run_dir itself with overwrite; `other/../runs/run1/scores.jsonl` with overwrite) is ValueError and nothing changes under tmp_path | dec. 6 | retired (0008): replaced by WINC-23 |
+| WIN-13 | an existing out is FileExistsError without overwrite (unchanged); replaced with overwrite | dec. 6 | retired (0008): replaced by WINC-24 |
+| WIN-14 (×6) | eps or eps_dec absent or null in either file, or unequal between them, is ValueError and nothing is written | dec. 2, 6 | retired (0008): replaced by WINC-25 |
+| WIN-15 | run folder byte-identical after an export and an overwriting export; the two outputs identical | dec. 1 | retired (0008): replaced by WINC-26 |
+| WIN-16 | `python -m masked_asr_alignment.eval.winners --help` exits 0 and names `--run`, `--out`, `--overwrite` | dec. 1 | retired (0008): replaced by WINC-27 |
+| WIN-17 | `main(argv)` returns 0 and writes the same bytes as `export_winners`; `--overwrite` accepted | dec. 1 | retired (0008): replaced by WINC-28 |
+| WIN-18 (`data`) | recorded run `20261125-tvspeech-full-b69f3be`, output in tmp_path: 470 scored rows (= `n_spans`); 463 main rows (= `n_main`); 7 latin_adjacent; ties = `n_ties`; cardinal rate with ties as half = `win_rate_cardinal` (0.860); decoder rows = `n_decoder_decided`; 316 excluded rows, all single_digit; folder unchanged | dec. 2, 4; order of work step 3 | retired (0008): replaced by WINC-32 |
+
+### 0008: the per-clip winners file (`tests/test_eval_winners.py`)
+Fake runs in `tmp_path`, built the way `eval.run._process_clip` builds a run: the real `prenormalize`, `detect_spans` (or `recover_spoken_spans` for `tvspeech`), span ids s0, s1, …, `single_digit` exclusion items, `make_candidates` for the records, with hand-chosen scores and windows W. The main run (`fleurs_th_th`) has 17 clips in a non-sorted manifest order: multi-span clips, CTC and decoder winners, ties, |Δ| = ε and |ΔDEC| = ε_dec exactly, a `bpe_cross` span, a `latin_adjacent` span, two qualifying variants on one span, single digits (5, 7), the four non-single-digit exclusion reasons, and two clips with no number. A second run has 4 TVSpeech clips (number words, a single digit word, an approximation). Expected texts are hand-written. eps 0.25, eps_dec 0.5. No model, no audio.
+
+qa readings, adopted by the lead in 0008 clarification 4: `unclear_spans` in span order; a tie's and an excluded span's `reading` is null and `reading_text` equals `span_text`; `reason` null on a winner and a tie (0007 dec. 3), the exclusion reason on an excluded span; a tie shown as "tie", one line per unclear clip, and "partial" in the printed summary, which is otherwise matched loosely (WINC-29 … 31). The single-digit span fields are 0008 clarification 3 (WINC-34).
+
+| ID | What it checks | Spec | Status |
+|---|---|---|---|
+| WINC-01 | returns the path written; one line per manifest clip with every 0008 clip field and every span field; dataset from the manifest; no `<out>.tmp` left | dec. 3, 6 | active |
+| WINC-02 | full run: every manifest clip, no_numbers included, in manifest order (not sorted); span ids s0, s1, … in order | dec. 3, 5 | active |
+| WINC-03 | clip status (clear / unclear / no_numbers) and unclear_spans (the tie and excluded span ids, span order) for all 17 clips | dec. 2, 3, 4 | active |
+| WINC-04 | text built right to left: hand-written texts for all clips (several replacements per clip); source_text = prenormalize(transcript) (f09's "น." → นาฬิกา); text = source_text with each span swapped for reading_text, so text outside the spans is byte-identical; spans = detect_spans | dec. 2 | active |
+| WINC-05 | per scored span: status, reading, scorer, signed delta, threshold with the run's eps/eps_dec; reading = `metrics.winner` on `span_results_from_records`; reason null | 0007 dec. 2; dec. 3 | active |
+| WINC-06 (×2) | CTC Δ = +ε and −ε exactly is a winner, replaced in the text, clip clear | 0007 dec. 2 (strict) | active |
+| WINC-07 (×2) | digit_leak spans: decoder, ΔDEC on the span CE with ε_dec, against the CTC Δ and the sentence CE; ΔDEC = −ε_dec exactly is a digit winner | 0007 dec. 2; 0002 ch. 1 | active |
+| WINC-08 | decoder-decided `bpe_cross` span (only the cardinal crosses): sentence CE, ΔDEC +3, cardinal; text "ได้เก้าสิบคะแนน" | 0007 dec. 2; 0002 ch. 4, cl. 16 | active |
+| WINC-09 | reading_text = the winning main record's text[span_start:span_end] (its own offsets), hand-written for 11 winners, never span_text | dec. 2, 3 | active |
+| WINC-10 | flags latin_adjacent, digit_leak, bpe_cross per scored span; the latin_adjacent span's winner goes into the text, clip clear | 0007 dec. 3, 4; dec. 3 | active |
+| WINC-11 | variant_best: of two qualifying variants the larger margin over the better main wins (cardinal_jud, the later record); the text keeps the main cardinal; flagged = `variants.variant_best_spans`; others false and null | 0007 dec. 5, cl. 2 (refined); dec. 2 | active |
+| WINC-12 | a CTC tie, a decoder tie and a tie beside an exclusion: kept as written, reading null, delta, threshold and times given; clip unclear, span listed, text = source_text | dec. 2, 3, 4 | active |
+| WINC-13 (×5) | vocab_skip, decoder_too_long, clip_error (×2), candidate_error: status excluded, reason, format, span_text; kept as written; scores, flags, variant fields and times null; clip unclear | dec. 2, 3; 0007 cl. 3 | active |
+| WINC-14 | single digits "5" → ห้า, "7" → เจ็ด; status single_digit, not unclear; times, scores and variant fields null; a single-digit-only clip and a clip with a winner are clear | dec. 2, 3 | active |
+| WINC-15 | no_numbers clips: spans [], unclear_spans [], text = source_text, duration given | dec. 2, 3 | active |
+| WINC-16 | duration = round(duration_s, 3), a JSON number, for every clip (no_numbers too); hand values 4.568, 3.333, 2.0, 1.234, 0.988 | dec. 3b | active |
+| WINC-17 | span_start / span_duration = W start and W end − W start via `frames_to_seconds`, rounded to 3 decimals, JSON numbers, for winners and ties (hand values 0.5/0.72, 1.4/1.26, 0.2/0.6); null for single_digit and excluded | dec. 3a | active |
+| WINC-18 | tvspeech: spans by recover_spoken_spans; ร้อยยี่สิบบาท and ยี่สิบห้า replaced by the digit reading; single digit ห้า stays ห้า; an approximation clip is no_numbers, unchanged | dec. 2 | active |
+| WINC-19 | partial run (4 of 17 selected): only the clips in the run files, in manifest order; the selected clip without numbers and the unselected clips are not written | dec. 5 | active |
+| WINC-20 | signature `(run_dir, manifest, out, *, overwrite=False)`; CLI without `--manifest` exits 2 and writes nothing | dec. 1 | active |
+| WINC-21 (×4) | manifest not the run's: an edited transcript, an appended clip (sha256 differs), no sha256 recorded, another dataset with a matching sha256 → ValueError, nothing written | dec. 1, 6 | active |
+| WINC-22 (×2) | a span text differing from the run's span_text (in a score record; in an exclusion item) → ValueError, nothing written | dec. 2 | active |
+| WINC-23 (×3) | `out` in run_dir (a file in it; run_dir itself with overwrite; `other/../runs/run1/scores.jsonl` with overwrite) is ValueError and nothing changes under tmp_path | dec. 6 | active |
+| WINC-24 | an existing out is FileExistsError without overwrite (unchanged); replaced with overwrite | dec. 6 | active |
+| WINC-25 (×6) | eps or eps_dec absent or null in either file, or unequal, is ValueError and nothing is written | dec. 6; 0007 dec. 2 | active |
+| WINC-26 | run folder and manifest byte-identical after an export and an overwriting export; the two outputs identical | 0007 dec. 1; dec. 7 | active |
+| WINC-27 | `python -m masked_asr_alignment.eval.winners --help` exits 0 and names `--run`, `--manifest`, `--out`, `--overwrite` | dec. 1 | active |
+| WINC-28 | `main(argv)` returns 0 and writes the same bytes as `export_winners`; `--overwrite` accepted | dec. 1 | active |
+| WINC-29 | printed summary (stdout, stderr or logging at INFO): each status with its count (clear 8, unclear 7, no_numbers 2); each unclear clip on a line with its span ids and reasons ("tie" for a tie); clear and no_numbers clips not listed; the output path | dec. 4 | active |
+| WINC-30 | 25 unclear clips: exactly 20 named; counts unclear 25, clear 1 | dec. 4 | active |
+| WINC-31 | a partial run's printed summary contains "partial" (case-insensitive) | dec. 5 | active |
+| WINC-32 (`data`) | recorded run `20261125-tvspeech-full-b69f3be` with `data/interim/manifests/tvspeech.jsonl`, output in tmp_path: 570 lines in manifest order (n_selected = n_manifest); 463 main spans (= `n_main`), ties = `n_ties`, cardinal rate with ties as half = `win_rate_cardinal` (0.860); 470 scored spans; 316 single_digit spans; no_numbers clips = `n_no_spans`; unclear spans are the ties; durations; each text = source_text with the reading_texts put in; folder unchanged | dec. 2–5; order of work step 2 | active |
+| WINC-33 | single digits with a unit, a decimal, a leading zero: "จ่าย 5 บาท" → "จ่าย ห้าบาท", "2.4" → สองจุดสี่, "05" → ศูนย์ห้า, "iPhone 7" → เจ็ด (the `make_candidates` reading with its unit); clips clear | cl. 1 | active |
+| WINC-34 | single-digit span fields: status single_digit, reading and reason null, reading_text the Thai reading, latin_adjacent the detected value (True next to iPhone); score, timing, variant fields, digit_leak and bpe_cross null | cl. 3 | active |
+| WINC-35 | partial TVSpeech run: a selected clip whose only item is an `approximation` is written as no_numbers; a selected clip with no item is not written | cl. 2; dec. 5 | active |
+| WINC-36 (×2) | a span the run files lack (a scored span's records removed; a single_digit item removed) → ValueError, nothing written | cl. 2; dec. 2 | active |
+
+### Planned (not written)
+None open. PLAN-24 … 26 were decided by research-lead on 2026-12-03 (TSV-24 … 26), and PLAN-21 … 23 in 0005 §6 (see "Retired" below); their text as planned is kept for the record.
+
+| ID | What | Spec | Why planned |
+|---|---|---|---|
+| PLAN-24 (retired) | an empty transcript (`id<TAB>` with nothing after the tab) | 0006 dec. 2 | 0006 requires non-empty *ids* only; the Evidence says the real TSV has no empty transcript, but no rule refuses one. Needs research-lead: refuse (`ValueError`) or keep? |
+| PLAN-25 (retired) | leading or trailing whitespace in a transcript | 0006 dec. 2 "kept unchanged" | "Unchanged" implies kept as is, but a loader that splits lines with `str.strip()` would drop it. Needs research-lead to confirm "byte for byte, spaces included" before a test pins it. |
+| PLAN-26 (retired) | both `audio/` and `matched_audio/` exist and no `audio_dir` is given | 0006 dec. 2 | qa proposes `ValueError` (ambiguous, like two TSVs). Needs a ruling. |
+| PLAN-21 (retired) | the measure for a variant when only the main reading it is **not** paired with has a crossing token (e.g. a cardinal-family variant on a span where only the main digit crosses), both for its rule-1 comparison and for the flag | 0005 §3.1–3.2; 0002 cl. 16 | The rule says "the variant or the main reading it is compared with". Three readings fit: (a) the sentence CE if any of the three readings crosses (all three judged with one measure, as cl. 16 does for the main pair); (b) the measure of the variant and its paired main, used for both comparisons; (c) pairwise, each comparison by its own two readings. The FLEURS §7 table, whose rule 0005 adopts, used the span-level `bpe_cross` flag, i.e. (a) for rule 1. No test has this case, and it does not occur in the recorded runs (only the main cardinal crosses there). Needs a ruling from research-lead. |
+| PLAN-22 (retired) | the rule-1 outcome when the margin equals the threshold exactly; and a variant with no decoder score (`variant_decoder_too_long`) on a decoder-decided span | 0005 §3.1; 0002 ch. 5 | The main tie rule (\|x\| < ε is a tie) makes exactly ε a win, while 0005 §3.2 ("by more than") and the FLEURS §7 rule ("> ε") make it no win. VAR-09/10 test the flag at the threshold only. For a variant with empty decoder fields, skip it (not compared, not flagged) and count it? No record has one today. Needs a ruling. |
+| PLAN-23 (retired) | the settings in `## Provenance` (eps, eps_dec, leak threshold, resamples, seed), the verdict on the `Prior check:` line, and the provenance file hashes (the hash part of PROP-10e) | 0005 §4; 0001 §9 | 0005 §4 lists them but gives no literal form, so a test would have to match prose. qa proposes literal lines, one per run, after its `Commit:` line: `Settings: eps=0.02, eps_dec=0.5, leak_threshold=0.5, n_resamples=1000, seed=20261121`, checked against summary.json; a verdict of exactly `passed`, `flagged` or `undefined` after the gap, checked against `flag`; and `sha256 <file>: <64 hex>` lines, checked against the run folder. Needs research-lead's choice (and evaluation-analyst's agreement, since the reports change). |
+
+PLAN-08 (secondary variant table) and PLAN-10 (run report items) are closed by 0005 §3 and §4; see "Retired" below.
+
+#### Check proposals for PLAN-08 and PLAN-10 (became tests)
+Proposed in Phase B of the FLEURS run report (2026-11-26). 0005 §3 and §4 answered the questions they listed, and qa turned them into tests on `qa-reviewer/phase-a-0005`. Status `retired` here means "replaced by the tests named", not "dropped".
+
+| ID | Would check | Spec | Status |
+|---|---|---|---|
+| PROP-10a (`data`) | every FLEURS run report lists each dropped clip id and no other id as dropped; the same ids as `run_manifest.json` `dropped_clip_ids` of each run it names | 0001 §2 (decision 4), §9 | retired: now RPT-01 (the `Run id:` / `Commit:` marker rule it needed, 0005 §4), RPT-03 and RPT-07 (for every run report, not only FLEURS; the ids are checked against the named runs' `dropped_clip_ids`, which RUND-08 and MAN-03 tie to the meta file) |
+| PROP-10b | every run report that uses TVSpeech credits it and says the licence version is unknown | 0001 §2 | retired: now RPT-05, with 0005 §4's exact sentence "TVSpeech (typhoon-ai/TVSpeech) is licensed CC-BY; the licence version is not stated." in both reports (the FLEURS report uses the TVSpeech gate run). The arXiv citation is not part of the literal marker and is not tested. |
+| PROP-10c | every FLEURS run report states the stop rule and the gate result, equal to the named run's `fleurs_report_gate` | 0002 ch. 6; RUND-13 … 18 | retired: now RPT-04 and RPT-08 (the `Prior check:` line and its gap against `prior_check.gap_points` and `fleurs_report_gate.gap_points`), for every run report; the verdict is RPT-12 and RPT-13 (0005 §6.5). |
+| PROP-10d | every FLEURS run report carries the fixed caveats | 0001 §2, §8; 0004 §3(c), §4 | retired: now RPT-05 (the four 0005 §4 sentences for FLEURS reports, never-pooled for every report). "No pooled figure" stays a manual check, as proposed. |
+| PROP-10e (`data`) | the provenance hashes a report prints match the files in the run folders it names | 0001 §9 | retired: the commit part is RPT-06; the hash part is RPT-14 and RPT-15 (the `sha256 <file>: <hex>` form of 0005 §6.5) |
+| PROP-08a | a public builder function for the variant comparison, tested on synthetic records | 0001 §4; 0002 cl. 5, ch. 4, cl. 16 | retired: now VAR-01 … 19 (`eval.variants`, rule of 0005 §3.1: `digit_o` against the main digit, the either-reading crossing rule) and RVAR-00 … 04 (summary.json). The proposed name `eval.metrics.variant_table` became the module `eval.variants`, because the flag needs records, not `SpanResult` rows. |
+| PROP-08b (`data`) | a FLEURS run report's variant table equals the function on the named run | 0001 §4 | retired: now VAR-20 (the recorded FLEURS run, read-only) and RPT-09 (the report lists every flagged clip id, 0005 §3.2). The rest of the §7 table has no literal form and is not compared. |
+
+VAR-08 is not used: the check that the deciding scorer comes from the span's `scorer` field is part of VAR-05 and VAR-06.
+
+Retired from the planned list:
+- PLAN-08 (secondary variant table): closed by 0005 §3 (the user: "Accept, and add a flag (Recommended)"). Now VAR-01 … 21 and RVAR-00 … 04; its edges PLAN-21 and PLAN-22 are below.
+- PLAN-10 (run report: TVSpeech credit, licence version, dropped ids, prior-check stop rule): closed by 0005 §4 (the user chose "Report-format checks"). Now RPT-00 … 09; its open parts PLAN-23 are below.
+- PLAN-21 (the measure when only the unpaired main reading crosses): decided by research-lead in 0005 §6.1, reading (a): any crossing among the three readings gives the sentence CE for every comparison of that variant. Now VAR-22 (and the guard VAR-23 for CTC).
+- PLAN-22 (exactly at the threshold; a variant without a decoder score): decided in 0005 §6.2: a tie; skipped and counted. Now VAR-24, VAR-25 and RVAR-05, with the proposed row key `n_variants_skipped_no_decoder`.
+- PLAN-23 (settings, verdict and hash lines): qa's literal forms adopted in 0005 §6.5. Now RPT-10 … 15.
+- PLAN-02 (the leak detector separates known spans: ≤ 0.15 clean, ≥ 0.88 leaked): retired by the user on 2026-11-26, answer verbatim "Retire it (Recommended)". Superseded by 0004 decision 1: the leak threshold stays at 0.5, fixed, and is not re-checked against a labelled span list. 0004 Evidence and both run reports show that the posterior does not split into two groups (TVSpeech 253 of 470 spans, FLEURS 204 of 375 between 0.15 and 0.88). The fixed threshold is CON-10.
+- PLAN-01 (ε and ε_dec equal their calibrated values): closed by 0004 decision 2 (ε = 0.02, ε_dec = 0.5, fixed) and decision 1 (leak threshold 0.5). Now CON-10.
+- PLAN-19 (an `out` that is an existing folder): decided by research-lead on 2026-11-26 (`ValueError` before any computation, whatever `overwrite`). Now RGRP-35, with RGRP-32 and RGRP-33 made stricter.
+- PLAN-20 (an existing `<out>.tmp`, including a planted symlink): decided by research-lead on 2026-11-26 (`ValueError` when `os.path.lexists`, before any computation; exclusive create). Now RGRP-36 and RGRP-37.
+- PLAN-17 (minimum number of groups): closed by 0004 §5.1, "Undefined below 10 (Recommended)". Now GCI-15 … 19, with GCI-03, 05, 06, 09 … 12 changed.
+- PLAN-18 (TVSpeech ids off the pattern): closed by 0004 §5.2, which says they raise `ValueError`. Now GRP-12 and RGRP-16; the fake ids in `test_eval_run.py` follow the pattern.
+- PLAN-03: now E2E-01. The fixture manifest exists (`data.fixtures`), and the pass criterion is the qa proposal, marked **[DECIDE]**.
+- PLAN-16: now RUN-07 and RUND-08 (the `data_manifests` keyword, as proposed).
+- PLAN-14: now MOD-08 (`proj_out` tied to `embed_tokens`).
+- PLAN-13: now MAN-01 … 10 (`tests/test_data_manifests.py`).
+- PLAN-15: now NORM-21 … 24 (0002 cl. 17).
+- PLAN-04: now EMI-01 … 03.
+- PLAN-05: now CAND-13 … 15.
+- PLAN-06: now NORM-19, SPAN-17, EVM-25/34.
+- PLAN-07: now EVM-11, 12 and 27.
+- PLAN-09: now DEC-*.
+- PLAN-11: now NORM-16 … 18, CAND-16, CAND-18 and SPAN-05.
+- PLAN-12: now SCO-18 and 19.
+
+### Not testable by an automated test
+- That ε and ε_dec are fixed before any FLEURS run. RUN-04 records both per run.
+- That the lead stops before reporting FLEURS if the prior check flags. `prior_check` gives the flag, and the driver's file-based gate and exit code 3 are tested (RUND-13 … 18). The stop itself is a process rule.
+- That TTS clips are never used as evidence.
+- The licence terms.
+
+## Round-2 resolutions (0002 clarifications 7–11, decision E)
+The round-1 questions are resolved as follows:
+
+| Q | Resolved by | Tests |
+|---|---|---|
+| 1 | cl. 7: each scorer is checked against its own sentence score; the CTC sentence winner is information only | EVM-35, 36, 37, 41 |
+| 2 | cl. 8: separate means, each with its own CI, never added | EVM-08, 32, 44 |
+| 3 (denominator) | cl. 9: the share is reported over all scored spans and over decoder-decided spans | EVM-42 |
+| 4 | cl. 10: either-scorer ties are excluded; the decoder gets its own flip share | EVM-38, 39, 40, 43 |
+| 5 | cl. 11: `model` tests need `MASKED_ASR_RUN_MODEL=1`; loaders use `MASKED_ASR_MODELS_DIR` | SELF-04, conftest |
+
+## Round-3 questions (resolved by 0002 clarifications 12–16, decision F)
+Q1 → cl. 12, Q2 → cl. 13, Q3 → cl. 14 (EVM-45/46, BOOT-09 … 11), Q4 → cl. 15, Q5 → cl. 16. The text below is kept for the record.
+1. **Either-scorer ties in span-vs-sentence agreement.** Cl. 10 ("agreement leaves out spans where either scorer ties") is applied to CTC–decoder agreement. Should it also drop a CTC-decided span from span-vs-sentence agreement when its ΔDEC ties, and the reverse? No test asserts that case.
+2. **"All scored spans" for the `bpe_cross` share.** Do latin_adjacent and single-digit spans count as scored? Tests assert only the shares that don't depend on the answer: the time group, and the decoder-decided share.
+3. **Bootstrap CI for mean ΔDEC.** Few spans leak, so many clip resamples contain no decoder-decided span. Should those resamples be skipped, or the CI marked undefined below some count? EVM-44 uses a table where every clip has one.
+4. **Decoder flip share for `bpe_cross` spans.** Their main decision uses the sentence CE, while the mean-per-token check is span-based. Should they count, or be excluded? No test covers this.
+5. **`bpe_cross` with one crossing candidate.** This is still an assumption: the span is flagged, with the sentence-CE fallback, when *either* main candidate has a crossing token (DEC-07, EVM-21). Cl. 9 answered only the denominator.
+
+## 0004 Phase A questions (resolved by 0004 §5, 2026-11-26)
+- Q1 → §5.1, the user's answer "Undefined below 10 (Recommended)". Tests: GCI-15 … 19, with GCI-03, 05, 06, 09 … 12 and RGRP-14 changed.
+- Q2 → §5.2: a separate `group_ci` section. Tests: GCI-02, RGRP-05.
+- Q3 → §5.2: refuse a changed manifest. Test: RGRP-11.
+- Q4 → §5.2: no key means no group CI; a FLEURS clip without a sentence id raises; a TVSpeech id off the pattern raises. Tests: GRP-05 … 07, GRP-12, RGRP-16 … 18; the fake ids were changed.
+- Q5 → §5.2: groups in first-appearance order, held to [0.754, 0.960]. Tests: CBOOT-07, RGRP-14.
+
+The questions as asked are kept below for the record.
+1. **Minimum number of groups for a group CI.** Cl. 14 counts decoder-decided *spans*. The tests apply that rule to the group CI unchanged and set no group minimum (GCI-10, GCI-11: 10 spans from a single video count as defined). A one-group CI has zero width (GCI-06), and on TVSpeech some formats have very few videos. Should a group CI be undefined below N groups (per CI: `n_groups`, `n_groups_ctc`, `n_groups_decoder`), and if so, what N? (PLAN-17)
+2. **Where the group CIs sit in summary.json.** The tests expect a separate `group_ci` section with the same format keys, and leave the clip-level `summary` table byte-identical. That keeps RUND-03 and RUND-27 as they are. The alternative is to add `<name>_group_ci` keys into each row of `summary`, which would change those tests. Please confirm the separate section.
+3. **Re-summarize interface.** Proposed: `eval.resummarize.resummarize(run_dir, manifest, out, *, overwrite=False)` and a CLI. It takes the settings from the run's summary.json, writes only to `out`, and refuses a manifest whose sha256 differs from the one in run_manifest.json (RGRP-11). Is that refusal wanted? It makes the TVSpeech re-report fail if the manifest has been rebuilt since run b69f3be. Today the hash matches.
+4. **Edge cases of the key.** (a) The `tts_kanya` fixture (E2E-01) and any other dataset have no 0004 key: `grouping_key` → `None` and no group CI (GRP-06, 07). (b) A FLEURS clip without `fleurs_sentence_id` raises (GRP-05). (c) A TVSpeech id not matching `^(.+)_(\d+)_(\d+)$` is split anyway. The tests require nothing here because the fake ids in `test_eval_run.py` don't match. Should it be refused (PLAN-18)? Please confirm or change (a) to (c).
+5. **Group order, and reproducing the 0004 figure.** The tests take groups in order of first appearance (CBOOT-07). That makes singleton groups reproduce the clip bootstrap exactly, and it reproduces the evidence CI [0.754, 0.960] (RGRP-14); sorted keys give [0.752, 0.959]. Should the build be held to the exact published figure?
+
+## 0005 Phase A questions (resolved by 0005 §6, 2026-11-26)
+- Q1 → §6.1, reading (a). Tests: VAR-22, VAR-23.
+- Q2 → §6.2: exactly the threshold is a tie; a variant with no decoder score on a decoder-decided span is skipped and counted. Tests: VAR-24, VAR-25, RVAR-05.
+- Q3 → §6.3: `n_main` confirmed, latin shares over the latin count. Tests: VAR-15, VAR-20, RVAR-02 as written.
+- Q4 → §6.4: the FLEURS report carries the TVSpeech credit and the upper-bound sentence. Test: RPT-05 as written.
+- Q5 → §6.5: qa's forms adopted. Tests: RPT-10 … 15.
+
+The questions as asked (branch `qa-reviewer/phase-a-0005` @ 8ff33aa), for the record:
+1. **Crossing in the main reading a variant is not paired with (PLAN-21).** When only that main reading has a crossing token, which measure decides the variant's rule-1 comparison and the flag: (a) the sentence CE whenever any of the three readings crosses, (b) the measure of the variant and its paired main, for both comparisons, or (c) pairwise? qa suggests (a): it is what the FLEURS §7 table did, and it judges all three readings with one measure, as cl. 16 does for the main pair.
+2. **Exactly at the threshold, and missing decoder scores (PLAN-22).** Is a rule-1 comparison whose margin equals ε (or ε_dec) a variant win, as the main tie rule implies, or not, as "by more than" in 0005 §3.2 implies? And should a variant with no decoder score on a decoder-decided span be skipped and counted?
+3. **Share denominator.** The tests take the `variant_best` share over all main spans of the row (`n_main`, as `summarize` counts them), and the `latin_adjacent` share over all scored `latin_adjacent` spans. The other choice would be spans that have at least one variant (for FLEURS time, 12 instead of 15). Please confirm `n_main`.
+4. **Which caveats a FLEURS report carries.** The tests require the TVSpeech credit and the decoder-alone upper-bound sentence in the FLEURS report too, because it uses the TVSpeech gate run and reports its prior check. Please confirm, or limit those two sentences to TVSpeech reports.
+5. **Literal forms for settings, verdict and hashes (PLAN-23).** Accept qa's proposed `Settings:` line, the `passed` / `flagged` / `undefined` verdict words, and `sha256 <file>: <hex>` lines, or name other forms? Until then those parts of 0005 §4 are not tested.
