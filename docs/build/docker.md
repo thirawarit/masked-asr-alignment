@@ -74,6 +74,7 @@ Checked on the host before the build (the Mac items were not re-run on 2026-12-0
   | `uv sync --frozen` | the scoring pipeline: build manifests, score, re-summarize, export winners. 74 packages on macOS. | none |
   | `uv sync --frozen --extra animations` | the above plus Manim (`animations/`), and what the full test suite needs. 99 packages on macOS. | `pkg-config`, Cairo and Pango headers: Debian/Ubuntu `sudo apt install libpango1.0-dev libcairo2-dev pkg-config`; macOS `brew install pango cairo pkg-config`. Rendering also needs `ffmpeg` (`docs/manim-setup.md`). |
 
+- **`pyproject.toml` and `uv.lock` are the only install source.** The unpinned `requirements.txt`, which listed `manim` as a plain requirement, was deleted (user's decision, 2026-12-08: "Delete it (Recommended)"). Install with `uv sync`, not `pip install -r`.
 - **`uv sync` is exact.** A plain `uv sync` removes Manim from an environment that had it. `uv run` does not remove packages, so after `uv sync --frozen --extra animations`, `uv run --frozen …` keeps Manim (checked: `manim 0.22.1` still installed after a full `uv run --frozen pytest`).
 - **The image installs the extra.** Both `uv sync` steps in the builder pass `--extra animations` (the second must as well, or it would uninstall Manim again). The system libraries, the runtime libraries and the final import check (`import cairo, manimpango, manim, …`) are unchanged.
 - **`uv.lock` (uv 0.7.8).** Only the project's own entry changed: `manim` moved from `dependencies` to `[package.optional-dependencies] animations`, its `requires-dist` line gained `marker = "extra == 'animations'"`, and `provides-extras = ["animations"]` was added. No package was added, removed or moved to another version; torch stays `2.15.0+cpu` on Linux (CPU index) and `2.15.0` on macOS, with the same hashes.
@@ -411,7 +412,7 @@ docker run --rm --network none \
 ## Open questions
 
 - **Manim as an extra (2026-12-08): the image build and the clean Linux install are not verified yet.** The Docker daemon was not running. When it is: rebuild (`docker build -t masked-asr-alignment:dev .`, the final check still imports `manim` and asserts the CPU-only torch), and run the `python:3.13-slim` check in "Manim is an optional extra".
-- **ANIM-01 without the extra** fails instead of skipping (qa owns the tests; see "Manim is an optional extra").
+- **ANIM-01 without the extra** fails instead of skipping (see "Manim is an optional extra"). User's decision, 2026-12-08: "Skip without manim (Recommended)"; qa-reviewer makes the change in the tests.
 
 Closed:
 - The two test failures that happened only in the container (RUND-09 and RPT-00): fixed in the tests by qa-reviewer on `qa-reviewer/phase-b-verification-build` @ `9ff642c` (user's decision, 2026-12-02: "P1: RUND-09 git check, P2: RPT-00 reports check, P3: DOCK skip wording"). The container now gives 0 failures in all three runs (see "Run the test suite"), and the image is unchanged.
