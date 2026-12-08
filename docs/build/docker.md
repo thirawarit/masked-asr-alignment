@@ -2,7 +2,7 @@
 
 - Owner: devops-builder
 - Decision: 0005 §5 (side task) and §7 (verification build, CPU-only torch on Linux)
-- Files: `Dockerfile`, `.dockerignore`, this page. Plus the `[tool.uv.sources]` entry in `pyproject.toml` and `uv.lock`, for the CPU-only torch on Linux.
+- Files: `Dockerfile`, `.dockerignore`, this page. Plus, in `pyproject.toml` and `uv.lock`: the `[tool.uv.sources]` entry for the CPU-only torch on Linux, and the optional `animations` extra that holds Manim (see "Manim is an optional extra").
 
 ## Status
 
@@ -21,6 +21,8 @@
 | Test suite | 0 failures in the container with the tests of `qa-reviewer/phase-b-verification-build` @ `9ff642c`; counts and history in "Run the test suite" |
 | Manim render | `AlignmentPathDigitYear` at `-ql` in 7.8 s, offline, scene and data read-only, no `Tex/` cache written. With the scenes at `27b5dfa`, text was clipped on the right; fixed on `manim-animator/container-font` @ `ded0d28` (Waree, text fitted to the frame). See "Render the method animations" |
 
+**Not rebuilt since Manim became an optional extra (2026-12-08).** The `Dockerfile` now runs `uv sync --frozen --extra animations`, so the image should hold the same packages as above; that is checked statically and on the Mac, not by a build. See "Manim is an optional extra".
+
 Checked on the host before the build (the Mac items were not re-run on 2026-12-02):
 - **CPU-only torch on Linux.** The lock resolves Linux `torch` to `2.15.0+cpu` and `torchaudio` to `2.11.1+cpu`, from the PyTorch CPU index. The 18 CUDA packages (`cuda-*`, `nvidia-*`) and `triton` are not in the lock. The macOS entries are unchanged, down to the wheel hashes.
 - **The Mac still uses MPS.** After `uv sync --frozen`: torch 2.15.0, `torch.backends.mps.is_available()` is `True`.
@@ -34,7 +36,7 @@ Checked on the host before the build (the Mac items were not re-run on 2026-12-0
 | In the image | Not in the image (mounted or passed at run time) |
 |---|---|
 | Python 3.13 (`python:3.13-slim-trixie`), uv 0.7.8 | model weights, mounted at `/models` |
-| the locked environment in `/opt/venv` (`uv sync --frozen`, dev group included for pytest), with the **CPU-only** torch | data, manifests and recorded runs, mounted at `/data` |
+| the locked environment in `/opt/venv` (`uv sync --frozen --extra animations`: Manim included, dev group included for pytest), with the **CPU-only** torch | data, manifests and recorded runs, mounted at `/data` |
 | `src/`, `tests/`, `pyproject.toml`, `uv.lock`, `.python-version` in `/app` | run outputs, at `/runs` |
 | cairo, pango, ffmpeg, fontconfig, Thai fonts (`fonts-thai-tlwg`), DejaVu | the scenes (`animations/`), the extracted animation data and the rendered output, at `/app/animations` and `/media` |
 | a non-root user `app` (uid 1000) | any credential (none is needed for offline runs; use `--env-file` if one ever is) |
@@ -59,6 +61,50 @@ Checked on the host before the build (the Mac items were not re-run on 2026-12-0
 - **No LaTeX, and none is needed.**
   - No scene uses `MathTex` or `Tex`. The one indirect use was the numeric labels of `NumberLine(include_numbers=True)`, which Manim draws with LaTeX. manim-animator is switching those labels to `Text` (qa N5, fix a).
   - The image stays LaTeX-free. A scene that adds `MathTex`, `Tex` or LaTeX-drawn number labels will fail in the container.
+
+## Manim is an optional extra
+
+**Since 2026-12-08, `manim` is in `[project.optional-dependencies].animations`, not in `[project].dependencies`.** User's decision, 2026-12-08: "Make manim optional (Recommended)".
+
+- **Why.** On a Linux server without the Pango headers, a plain `uv sync` stopped with `RequiredDependencyException: pangocairo >= 1.30.0 is required`. `manimpango` and `pycairo` (pulled in by `manim`) have no Linux wheel in `uv.lock` and build from source against the system Pango and Cairo. The scoring pipeline never imports them: nothing under `src/` imports `manim`, `manimpango` or `cairo`.
+- **The two installs** (outside Docker):
+
+  | Command | What it installs | System libraries needed |
+  |---|---|---|
+  | `uv sync --frozen` | the scoring pipeline: build manifests, score, re-summarize, export winners. 74 packages on macOS. | none |
+  | `uv sync --frozen --extra animations` | the above plus Manim (`animations/`), and what the full test suite needs. 99 packages on macOS. | `pkg-config`, Cairo and Pango headers: Debian/Ubuntu `sudo apt install libpango1.0-dev libcairo2-dev pkg-config`; macOS `brew install pango cairo pkg-config`. Rendering also needs `ffmpeg` (`docs/manim-setup.md`). |
+
+- **`uv sync` is exact.** A plain `uv sync` removes Manim from an environment that had it. `uv run` does not remove packages, so after `uv sync --frozen --extra animations`, `uv run --frozen …` keeps Manim (checked: `manim 0.22.1` still installed after a full `uv run --frozen pytest`).
+- **The image installs the extra.** Both `uv sync` steps in the builder pass `--extra animations` (the second must as well, or it would uninstall Manim again). The system libraries, the runtime libraries and the final import check (`import cairo, manimpango, manim, …`) are unchanged.
+- **`uv.lock` (uv 0.7.8).** Only the project's own entry changed: `manim` moved from `dependencies` to `[package.optional-dependencies] animations`, its `requires-dist` line gained `marker = "extra == 'animations'"`, and `provides-extras = ["animations"]` was added. No package was added, removed or moved to another version; torch stays `2.15.0+cpu` on Linux (CPU index) and `2.15.0` on macOS, with the same hashes.
+- **Checked on 2026-12-08** (dev Mac, not in Docker: the Docker daemon was not running):
+  - `uv sync --frozen --extra animations`, then `uv run --frozen pytest`: **982 passed, 29 skipped, 0 failed** (1011 items), the same counts as before the change.
+  - `uv sync --frozen` into a scratch copy of the project (no extra): 74 packages; `manim`, `manimpango`, `pycairo`, `moderngl`, `glcontext` and `skia-pathops` absent; `manim`, `manimpango` and `cairo` not importable; all 35 modules of `masked_asr_alignment` import, and none of them pulls in the Manim stack; torch 2.15.0 with MPS available.
+  - The same tests run in that environment: 971 passed, 35 skipped, **5 failed**. The 5 failures are ANIM-01 (`tests/test_animation_frame.py::test_anim01_text_inside_frame_default_font[*]`): its runner imports `manim` and the test does not skip without it. 5 more ANIM-02 cases (Verdana) skip, because without `manimpango` no font is reported installed, and RUND-09 skipped only because the scratch copy is not a git checkout. So run the full suite with the extra.
+  - **Linux, from the lock** (not an install): `uv export --frozen --no-dev` without the extra lists 70 packages for Linux, none of the Manim stack, and every one has a cp313 manylinux wheel for both x86_64 and aarch64 in `uv.lock`. With the extra, the packages that build from source on Linux are `manimpango`, `pycairo` and `srt`, plus `glcontext` and `moderngl` on aarch64, the same as in "Build". So a Linux install without the extra builds nothing but the project itself.
+  - **Not done:** the image was not rebuilt, and no install was tried in a `python:3.13-slim` container without Pango. Both need the Docker daemon (see "Build" and the commands below).
+
+To check the Linux install without the extra in a clean container (no Pango, no compiler), from the repo root:
+
+```sh
+docker run --rm \
+  -v "$PWD/pyproject.toml":/src/pyproject.toml:ro \
+  -v "$PWD/uv.lock":/src/uv.lock:ro \
+  -v "$PWD/.python-version":/src/.python-version:ro \
+  -v "$PWD/README.md":/src/README.md:ro \
+  -v "$PWD/src":/src/src:ro \
+  python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 \
+  sh -ec '
+    pip install -q uv==0.7.8
+    cp -r /src /tmp/p
+    cd /tmp/p
+    UV_PYTHON_DOWNLOADS=never uv sync --frozen --no-dev
+    .venv/bin/python -c "import importlib.util as u, masked_asr_alignment.eval.run, masked_asr_alignment.eval.winners; assert u.find_spec(\"manim\") is None and u.find_spec(\"manimpango\") is None; print(\"ok: scoring imports, no manim\")"
+  '
+```
+
+- The slim image has no compiler and no Pango, so this fails if anything outside the extra needs a source build.
+- It downloads uv and the locked wheels, so it needs the network. Only the five mounted paths are visible to it; `models/` and `data/` are not mounted.
 
 ## Build
 
@@ -352,6 +398,8 @@ docker run --rm --network none \
 | Symptom | Cause and fix |
 |---|---|
 | `pycairo` or `manimpango` fails to build | The builder stage is missing `pkg-config` or the cairo/pango `-dev` packages. They are in the `Dockerfile`, so check that the apt step ran. |
+| Outside Docker: `RequiredDependencyException: pangocairo >= 1.30.0 is required` (from `manimpango`) | The install asked for Manim on a machine without the Pango headers. To score only, run `uv sync --frozen` (no extra). For the animations, install `libpango1.0-dev libcairo2-dev pkg-config` (Debian/Ubuntu) or `pango cairo pkg-config` (Homebrew) first, then `uv sync --frozen --extra animations`. See "Manim is an optional extra". |
+| `ModuleNotFoundError: No module named 'manim'` on the host | The environment was synced without the extra; a plain `uv sync` also removes Manim from an environment that had it. Run `uv sync --frozen --extra animations`. |
 | The build stops at `expected the CPU-only torch build on Linux` | `uv.lock` no longer resolves Linux torch from the CPU index. Check `[tool.uv.sources]` in `pyproject.toml`, then re-lock. |
 | `FileNotFoundError: MASKED_ASR_MODELS_DIR does not exist: /models` | `-v <main>/models:/models:ro` is missing. |
 | `no download record for ...; cannot verify revision` | The mounted folder is not the original `models/` from the main checkout. The `.cache/huggingface/download/*.metadata` files are missing. |
@@ -362,7 +410,8 @@ docker run --rm --network none \
 
 ## Open questions
 
-None.
+- **Manim as an extra (2026-12-08): the image build and the clean Linux install are not verified yet.** The Docker daemon was not running. When it is: rebuild (`docker build -t masked-asr-alignment:dev .`, the final check still imports `manim` and asserts the CPU-only torch), and run the `python:3.13-slim` check in "Manim is an optional extra".
+- **ANIM-01 without the extra** fails instead of skipping (qa owns the tests; see "Manim is an optional extra").
 
 Closed:
 - The two test failures that happened only in the container (RUND-09 and RPT-00): fixed in the tests by qa-reviewer on `qa-reviewer/phase-b-verification-build` @ `9ff642c` (user's decision, 2026-12-02: "P1: RUND-09 git check, P2: RPT-00 reports check, P3: DOCK skip wording"). The container now gives 0 failures in all three runs (see "Run the test suite"), and the image is unchanged.

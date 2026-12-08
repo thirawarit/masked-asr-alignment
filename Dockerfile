@@ -3,7 +3,10 @@
 # masked-asr-alignment: uv-based image with the Manim system libraries.
 # Owner: devops-builder. How to build and run: docs/build/docker.md.
 #
-# - Python 3.13 (.python-version), dependencies from uv.lock with `uv sync --frozen`.
+# - Python 3.13 (.python-version), dependencies from uv.lock with
+#   `uv sync --frozen --extra animations`: manim is an optional extra in
+#   pyproject.toml (a plain `uv sync` is the scoring pipeline only), and this
+#   image renders the animations, so it installs the extra.
 # - Offline at run time: model weights (/models) and data (/data) are mounted,
 #   never copied in. Nothing here downloads a model or a dataset.
 # - Two stages: the builder has the compilers and -dev headers that pycairo,
@@ -52,14 +55,15 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=.python-version,target=.python-version \
-    uv sync --frozen --no-install-project
+    uv sync --frozen --extra animations --no-install-project
 
 # 2) The project itself (editable, pointing at /app/src) plus the dev group (pytest).
+#    Same --extra as step 1, or this sync would uninstall manim again.
 COPY pyproject.toml uv.lock .python-version README.md ./
 COPY src ./src
 COPY tests ./tests
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen
+    uv sync --frozen --extra animations
 
 # --------------------------------------------------------------------------- #
 # Runtime: shared libraries, ffmpeg, Thai fonts, the venv and the source
