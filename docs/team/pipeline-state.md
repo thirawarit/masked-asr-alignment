@@ -1,3 +1,90 @@
+## Pipeline State — v52 (2026-12-08)
+Done: the user, verbatim: "write pr to admin in github with claude-opus-5-5/masked-asr-alignment branch to main"; "admin" = "Me (thirawarit)"
+  - origin is now https://github.com/thirawarit/masked-asr-alignment.git (the "no remote" rule in the lead's file predates it)
+Done: a helper's read-only check: nothing pushed or created
+  - `gh` is logged in as thirawaritpwork-sys, and its token is invalid
+  - origin has no branches
+  - local main = claude-opus-5-5/masked-asr-alignment = c19fd90
+Done: the user, verbatim: "Whole project (Recommended)". Plan: push only the root commit as origin `main`, push the branch, and open the PR assigned to thirawarit; local main is unchanged
+Done: the user, verbatim: "logged in". The helper's checks passed:
+  - gh is logged in as thirawarit, with ADMIN permission
+  - origin was empty
+  - root commit 87d099c (scaffold, 11 files)
+  - 211 commits and 144 tracked files; the largest blob is uv.lock, 478 KB
+  - no secrets in the tip or in the history
+Stopped: the push of the root commit as main failed with "the receiving end does not support this repository's hash algorithm"
+  - the GitHub repo was created as sha256; the local repo is sha1
+  - nothing was pushed; the local repo is unchanged
+Done: the user, verbatim: "I recreate it (Recommended)" (delete the empty repo and recreate it with the default format, no README/license/.gitignore); visibility "Public"
+Done: the user, verbatim: "recreated". The new repo is empty, PUBLIC and sha1
+Done: a helper pushed, with no force:
+  - 87d099c → origin main
+  - c19fd90 → origin claude-opus-5-5/masked-asr-alignment (with upstream tracking set)
+  - the default branch is main
+Done: PR #1 https://github.com/thirawarit/masked-asr-alignment/pull/1
+  - "Masked span scoring of Thai number readings with CTC forced alignment"
+  - assigned to thirawarit, no reviewers
+  - 210 commits, 137 files, +27,567
+  - local main is unchanged at c19fd90
+The user reviews and merges PR #1 on GitHub; this state file (v52) is uncommitted
+Done: the user, verbatim: "fix something", with an install error
+  - the error: `uv sync` builds manimpango 0.7.1 (manim 0.22.1) from source, and the build fails with "pangocairo >= 1.30.0 is required"
+  - the user's answers, verbatim: where "Linux server"; fix "Make manim optional (Recommended)"
+Dispatched: devops-builder `devops-builder/optional-manim`
+  - move manim into an optional `animations` extra (pyproject.toml, uv.lock)
+  - the Dockerfile keeps the animations
+  - document the change; README for this task only
+  - then qa Phase B, then the user merges
+Done: the user, verbatim: "please do short review (qa-reviewer) commit and merge"
+  - plan once devops delivers: qa Phase B short; if it passes, a helper merges the devops and qa branches with --no-ff and commits this file
+  - if qa finds a blocking issue, go back to the user
+Done: the user merged PR #1 on GitHub and pulled; local main is ff3c9b0 (the same tree as c19fd90)
+Done: devops `devops-builder/optional-manim` @ c379f9a (base ff3c9b0)
+  - commits 3f326f0 (pyproject + lock; only the project entry changed), 083c3e3 (Dockerfile `--extra animations`, docker.md), c379f9a (README install)
+  - Mac with the extra: 982 / 29 / 0
+  - without the extra: 74 packages, no Manim stack, 35/35 src modules import
+  - the Linux wheels, checked from the lock: no source builds
+  - Docker not running, so the image was not built
+  - without the extra: 5 ANIM-01 failures (no manim)
+Dispatched: qa Phase B short (`qa-reviewer/phase-b-optional-manim`)
+Done: the user's answers, verbatim:
+  - requirements.txt "Delete it (Recommended)" → devops follow-up on its branch
+  - ANIM tests "Skip without manim (Recommended)" → qa adds the skip on its branch
+  - docs/manim-setup.md "Yes, this round (Recommended)" → manim-animator `manim-animator/manim-setup-extra`
+  - not now: pandas/khammoon; the Docker rebuild waits until Docker runs, after the merge
+Done: manim-animator `manim-animator/manim-setup-extra` @ 5aab56d (docs/manim-setup.md, animations/README.md; docs only, +30/−7)
+  - its Q2 (Dockerfile) is already covered by devops 083c3e3
+  - its Q1 (`--extra animations` in the render commands and docstrings) is a later cosmetic item, not this round. `uv run` doesn't remove packages, as devops checked
+Done: devops 9365e8a: requirements.txt deleted, its .dockerignore rule removed, docker.md bullet added; no test references the file; DOCK 65/65; suite 982 / 29 / 0 with the extra
+  - this closes the v44 open item "requirements.txt is unpinned and differs from uv.lock" once merged
+Done: qa Phase B short: PASS, no blocking (`qa-reviewer/phase-b-optional-manim` @ 81f0887)
+  - 931040a: ANIM module skip when manim is missing (find_spec; still 1011 items) and the catalog
+  - 81f0887: the report
+  - with the extra: 982 / 29 / 0, DOCK 65/65
+  - without the extra: 971 / 40 / 0
+  - the lock diff is only the project entry; `uv lock --check` passes
+  - the three branches merge cleanly pairwise; Docker is still unverified (daemon off)
+  - notes:
+    - N1: the apt line has no C compiler (build-essential)
+    - N2: brew drops ffmpeg (acceptable)
+    - N3: pipeline-state history line
+    - N4: merge manim together with devops
+    - N5: docker.md "Open questions" still says ANIM-01 fails
+Dispatched, per the user's "please do short review (qa-reviewer) commit and merge": a helper merges with --no-ff, in order:
+  - `devops-builder/optional-manim` @ 9365e8a
+  - `manim-animator/manim-setup-extra` @ 5aab56d
+  - `qa-reviewer/phase-b-optional-manim` @ 81f0887
+  then commits this file; the hashes are in git log
+Stopped: the helper changed nothing
+  - the checkout is on `claude-opus-5-5/masked-asr-alignment` @ c19fd90, not main
+  - local main is c19fd90; ff3c9b0 exists only as origin/main
+Done: the user was asked twice. The first answer was interrupted with "ask me again"; the final answer, verbatim: "Merge into current branch"
+  - the three branches merge into `claude-opus-5-5/masked-asr-alignment`, which also brings in ff3c9b0
+  - local main is left unchanged; nothing is pushed
+Requested: the user, verbatim: "open a PR to main"
+  - once the merge helper finishes, a helper pushes `claude-opus-5-5/masked-asr-alignment` (no force) and opens PR #2 into main, assigned to thirawarit
+Later, offered to the user: N1 (add build-essential to the Linux line), N5 (close the docker.md question); the Docker rebuild and the slim install check when Docker runs; pushing main to GitHub
+
 ## Pipeline State — v51 (2026-12-04)
 Done: 0008 is built and merged:
   - 5199e19 (0008 clarifications 5–8 and state), 2914f82 (the per-clip build), ce1b7aa (qa Phase B report)
