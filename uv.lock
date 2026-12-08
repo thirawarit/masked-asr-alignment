@@ -908,7 +908,6 @@ source = { editable = "." }
 dependencies = [
     { name = "khammoon", extra = ["onnx"] },
     { name = "librosa" },
-    { name = "manim" },
     { name = "numpy" },
     { name = "pandas" },
     { name = "pyarrow" },
@@ -921,6 +920,11 @@ dependencies = [
     { name = "transformers" },
 ]
 
+[package.optional-dependencies]
+animations = [
+    { name = "manim" },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
@@ -930,7 +934,7 @@ dev = [
 requires-dist = [
     { name = "khammoon", extras = ["onnx"], specifier = "==0.1.0" },
     { name = "librosa", specifier = ">=1.0.1" },
-    { name = "manim", specifier = ">=0.22.1" },
+    { name = "manim", marker = "extra == 'animations'", specifier = ">=0.22.1" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pandas", specifier = ">=3.1.1" },
     { name = "pyarrow", specifier = ">=26.0.1" },
@@ -942,6 +946,7 @@ requires-dist = [
     { name = "torchaudio", marker = "sys_platform == 'linux'", specifier = ">=2.11.1", index = "https://download.pytorch.org/whl/cpu" },
     { name = "transformers", specifier = ">=5.23.0" },
 ]
+provides-extras = ["animations"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=9.2.0" }]
