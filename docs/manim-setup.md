@@ -1,13 +1,16 @@
 # Manim setup
 
-**Status:** installed (`manim` 0.22.1). Manim is a *nice to have* in `user_files/requirements.md`.
+**Status:** optional (`manim` 0.22.1), in the `animations` extra (`[project.optional-dependencies].animations`). Manim is a *nice to have* in `user_files/requirements.md`. A plain `uv sync` installs only the scoring pipeline and does not install Manim; it also removes Manim if it was installed.
 
 ## History
 
 - **2026-11-20, deferred.** `pycairo` 1.29.2, which Manim depends on, has no prebuilt wheel for macOS arm64 and has to compile from source. That build finds the cairo headers through `pkg-config`, which was not installed. So Manim was left out of the first `uv` setup.
 - **2026-11-20, installed.** The user installed `pkg-config` (Homebrew `pkgconf` 3.0.11). It finds cairo 1.18.4 and pango 1.56.4. After that, `uv add manim` built `pycairo` and installed Manim.
+- **2026-12-08, made optional.** On a Linux server, building `manimpango` from source failed with "pangocairo >= 1.30.0 is required". Manim moved to the optional `animations` extra so the scoring pipeline installs without the system libraries.
 
-## System requirements (macOS, Homebrew)
+## System requirements
+
+Versions below are from the macOS (Homebrew) setup.
 
 | Tool | Version | Needed for |
 |---|---|---|
@@ -17,11 +20,31 @@
 | `ffmpeg` | 7.1.1 | rendering video |
 | LaTeX (`/Library/TeX/texbin/latex`) | installed | `MathTex` / `Tex` |
 
-On a fresh machine, install these before running `uv sync`:
+## Install
 
-```sh
-brew install pkg-config cairo pango ffmpeg
-```
+A plain `uv sync --frozen` installs only the scoring pipeline. It does not install Manim, and removes it if it was installed. To get Manim:
+
+1. Install the system libraries first. `pycairo` and `manimpango` build from source against them.
+
+   Debian/Ubuntu:
+
+   ```sh
+   sudo apt install libpango1.0-dev libcairo2-dev pkg-config
+   ```
+
+   macOS:
+
+   ```sh
+   brew install pango cairo pkg-config
+   ```
+
+   Rendering video also uses `ffmpeg` (table above).
+
+2. Then install the extra:
+
+   ```sh
+   uv sync --frozen --extra animations
+   ```
 
 ## Verified
 

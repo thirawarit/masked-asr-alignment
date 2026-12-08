@@ -15,10 +15,16 @@ It is marked `data`, so it also skips without data/; with data/ present the scen
 verify the run's scores.jsonl hash. Each font configuration runs once, in a
 subprocess (tests/_anim_frame_runner.py), with Manim writing only under tmp_path.
 Nothing is read from or written to data/ except that read-only hash check.
+
+Manim is the optional `animations` extra (pyproject.toml, since 2026-12-08). Without
+it every item skips with that reason (user's decision, 2026-12-08: "Skip without
+manim (Recommended)"); with it the items and assertions are unchanged. The check
+uses find_spec, not an import, so collection never imports Manim.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -58,9 +64,12 @@ def anim_data_dir() -> Path | None:
 
 
 ANIM_DATA = anim_data_dir()
+EXTRA_HINT = "optional 'animations' extra; install with `uv sync --frozen --extra animations`"
 
 pytestmark = [
     pytest.mark.data,
+    pytest.mark.skipif(importlib.util.find_spec("manim") is None,
+                       reason=f"manim is not installed ({EXTRA_HINT})"),
     pytest.mark.skipif(not ANIMATIONS.is_dir(), reason="no animations/ in this tree"),
     pytest.mark.skipif(ANIM_DATA is None,
                        reason="media/animation_data not found (set MASKED_ASR_ANIM_DATA; see animations/README.md)"),
@@ -70,8 +79,8 @@ pytestmark = [
 def _installed_fonts() -> set[str]:
     try:
         import manimpango
-    except ImportError:  # pragma: no cover - manim is a project dependency
-        return set()
+    except ImportError:  # manim requires manimpango; kept so the reason is never "font not installed"
+        pytest.skip(f"manimpango is not installed, so installed fonts cannot be listed ({EXTRA_HINT})")
     return set(manimpango.list_fonts())
 
 
