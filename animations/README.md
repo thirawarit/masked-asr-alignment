@@ -31,7 +31,7 @@ Nothing is written under `data/`. `extract_alignment.py` refuses any output fold
 
 ## How to render
 
-From the repo root, after `uv sync --frozen`. The models and data stay in the main checkout and are mounted read-only through the environment.
+From the repo root, after installing the system libraries and then `uv sync --frozen --extra animations` (`docs/manim-setup.md`); a plain `uv sync` does not install Manim. The models and data stay in the main checkout and are mounted read-only through the environment.
 
 **No LaTeX is needed.** Every label, including the number-line tick labels, is a Pango `Text`; no scene uses `MathTex` or `Tex`. All five scenes render with no `latex` on `PATH`. The system needs only cairo, pango and ffmpeg (`docs/manim-setup.md`).
 
