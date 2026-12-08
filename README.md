@@ -14,11 +14,26 @@ This is non-commercial research ([0000](docs/decisions/0000-gate-1-model-and-dat
 
 ## Quick start
 
-1. **Install.** You need [uv](https://docs.astral.sh/uv/) and Python 3.13 (`.python-version`). From the repo root, run:
+1. **Install.** You need [uv](https://docs.astral.sh/uv/) and Python 3.13 (`.python-version`). From the repo root, pick one:
 
-   ```sh
-   uv sync --frozen
-   ```
+   - **The scoring pipeline** (build manifests, score, export winners). Needs no system libraries:
+
+     ```sh
+     uv sync --frozen
+     ```
+
+   - **The pipeline plus the animations** (`animations/`, Manim). Manim builds `pycairo` and `manimpango` against the system Pango and Cairo, so install those and `pkg-config` first, then add the `animations` extra:
+
+     ```sh
+     # Debian/Ubuntu
+     sudo apt install libpango1.0-dev libcairo2-dev pkg-config
+     # macOS (Homebrew)
+     brew install pango cairo pkg-config
+
+     uv sync --frozen --extra animations
+     ```
+
+     Rendering video also needs `ffmpeg` ([docs/manim-setup.md](docs/manim-setup.md)). On a machine without the Pango headers, `uv sync --extra animations` stops with `RequiredDependencyException: pangocairo >= 1.30.0 is required`; the plain `uv sync` above does not need them. A plain `uv sync` removes Manim from an environment that had it; run the second command again to get it back. The full test suite (see [Tests](#tests)) expects the extra: the animation frame checks need Manim.
 
    Then run everything with `uv run --frozen …`. `uv.lock` pins every dependency. The code runs on MPS (Apple Silicon) or the CPU, in fp32; there is no CUDA support. Plan for about 3.18 GB of model files and about 1.5 GB for the two built-in datasets ([0000](docs/decisions/0000-gate-1-model-and-data.md)). The fp32 weights take about 3 GB of memory, and the pipeline peaked at about 4.4–5.1 GB on MPS ([docs/build/docker.md](docs/build/docker.md)).
 
@@ -335,7 +350,7 @@ See [docs/build/docker.md](docs/build/docker.md).
 
 ## Animations
 
-[animations/README.md](animations/README.md) describes five Manim scenes: the CTC alignment path of both readings, the span mask over W, and the candidate comparison, including a `digit_leak` span decided by the decoder. They use real clips from the TVSpeech gate run `20261126-tvspeech-full-10b351a`, whose scores are byte-identical to those of `20261125-tvspeech-full-b69f3be`, the run the TVSpeech figures above come from (TVSpeech report, Provenance). Extraction runs on the host with the model; rendering needs no model and no LaTeX. System libraries are listed in [docs/manim-setup.md](docs/manim-setup.md).
+[animations/README.md](animations/README.md) describes five Manim scenes: the CTC alignment path of both readings, the span mask over W, and the candidate comparison, including a `digit_leak` span decided by the decoder. They use real clips from the TVSpeech gate run `20261126-tvspeech-full-10b351a`, whose scores are byte-identical to those of `20261125-tvspeech-full-b69f3be`, the run the TVSpeech figures above come from (TVSpeech report, Provenance). Extraction runs on the host with the model; rendering needs no model and no LaTeX. Manim is the optional `animations` extra: install it with `uv sync --frozen --extra animations` (see [Quick start](#quick-start)). System libraries are listed in [docs/manim-setup.md](docs/manim-setup.md).
 
 ## Repository layout
 
