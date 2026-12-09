@@ -181,6 +181,12 @@ These are lead decisions within the accepted text:
       - The user's answer, verbatim: "Yes, add it (Recommended)".
       - devops-builder adds pyyaml to `pyproject.toml` and the lock; qa runs a short check.
     - **(d)** The README edit that replaces "There is no conversion command in this repository" (CONV-12) belongs to alignment-engineer's delivery.
+14. **Tokenizer check details (decided by the user, 2026-12-10; extends clarification 13 (b), after qa `qa-reviewer/edge-convert-tokenizer` @ 5ac0695).**
+    - **Order.** The tokenizer member's sha256 is checked after the member listing and the unsafe-member check, and before `torch.load`. This is CONV-14…17.
+    - **Hash identity.** `EDGE_TOKENIZER_SHA256` (583a8eff…f1f9) is the hash of the downloaded `tokenizer/tokenizer.model`. The `.nemo` member `*_tokenizer.model` is byte-identical to it (docs/research/models-downloaded.md §2), so one constant serves both.
+    - **(a) CLI refusal.** The user's answer, verbatim: "Either is fine (Recommended)". `main` may let the `RuntimeError` through, or print the error and return non-zero. CONV-09 and CONV-14 are unchanged.
+    - **(b) Missing tokenizer member.** The user's answer, verbatim: "Yes, refuse (Recommended)". An archive without `*_tokenizer.model` is refused, as CONV-16 requires.
+    - **(c) Other tokenizer files.** The user's answer, verbatim: "Leave unchecked (Recommended)". `*_tokenizer.vocab` and `*_vocab.txt` are not hash-checked. [ASSUMPTION] Decoding uses only `tokenizer.model`.
 4. **The offline install workaround is accepted.** Exact lock pins with `--no-deps`, including torch's runtime dependencies, all from the local cache; nothing was fetched.
 
 ## Open questions for the user (at the gate)

@@ -45,7 +45,36 @@ Next:
   2. in parallel, from the merged base: qa adds the tokenizer-hash CONV test; devops adds pyyaml
   3. short qa on both, then merge
   4. alignment-engineer starts the 0010 core build
-GATE_MERGE (approved 2026-12-10, "Merge all four (Recommended)"); branches:
+Done 2026-12-10: four merges and the docs commit (fef368a) on `claude-opus-5-5/masked-asr-alignment`
+  - merges: 3b792ec, a0c1f5a, 0934166, 6aaf1e9
+  - suite 1148 / 106 / 34 / 80 (1368 items), as expected; nothing pushed
+Done: devops `devops-builder/pyyaml` @ 1f955f4
+  - `pyyaml>=6.0.3` added; lock +2 lines, pyyaml still 6.0.3; `yaml` added to the Dockerfile import check; docker.md updated
+  - counts 1138 / 106 / 34 / 90 (worktree, no animations extra); 0 outcome changes
+  - image not rebuilt: the daemon is down. Open question: one rebuild later to cover Manim, sentencepiece and pyyaml together
+  - short qa Phase B: PASS (`qa-reviewer/phase-b-pyyaml` @ 7675ef3)
+    - 4 files changed; lock +2 lines, 104 packages
+    - outcomes identical over 1368 items; Docker static tests 68 / 21
+    - GATE_MERGE: waiting for the user (merge together with the tokenizer test branch when it is ready)
+Done: qa `qa-reviewer/edge-convert-tokenizer` @ 5ac0695 (tests 4663747, catalog 5ac0695)
+  - new: CONV-14 ×4, CONV-15, CONV-16, CONV-17; CONV-03 tightened
+  - contract order: tokenizer check after the member listing and before `torch.load`
+  - expected counts in the main checkout: 1148 / 113 / 34 / 80
+  - `EDGE_TOKENIZER_SHA256` = the downloaded tokenizer.model, byte-identical to the archive member (models-downloaded §2)
+  - open questions: CLI refusal style (raise vs non-zero exit); a missing tokenizer member is refused; leave `.vocab`/`vocab.txt` unchecked?
+User answers (2026-12-10), verbatim:
+  - merge: "Merge all three (Recommended)"
+  - CLI refusal: "Either is fine (Recommended)"
+  - no tokenizer: "Yes, refuse (Recommended)"
+  - vocab files: "Leave unchecked (Recommended)"
+  These are recorded as 0010 clarification 14; no test change is needed.
+Next:
+  1. a merge helper merges `devops-builder/pyyaml` @ 1f955f4, `qa-reviewer/phase-b-pyyaml` @ 7675ef3 and `qa-reviewer/edge-convert-tokenizer` @ 5ac0695, and commits the docs
+  2. alignment-engineer starts the 0010 core build
+Earlier, running from fef368a:
+  - qa `qa-reviewer/edge-convert-tokenizer` (tokenizer-hash CONV test)
+  - devops `devops-builder/pyyaml`
+GATE_MERGE (approved 2026-12-10, "Merge all four (Recommended)"; merged); branches:
   - `devops-builder/sentencepiece` @ a276cb6
   - `thai-number-builder/edge-spaced-candidates` @ d5971fd
   - `qa-reviewer/phase-b-0010-spm-cands` @ 647b600
