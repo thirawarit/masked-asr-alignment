@@ -172,3 +172,31 @@ def data_path() -> Path:
     if p is None:
         pytest.skip("data/ not found")
     return p
+
+
+# --------------------------------------------------------------------------
+# 0010: typhoon-asr-edge files (models/typhoon-asr-edge/, git-ignored).
+# Edge tests that read them are marked `model` (decision 16: the
+# MASKED_ASR_RUN_MODEL=1 gate stays) and also take `edge_path`, which skips
+# when the converted weights are absent. They never open the .nemo archive.
+# --------------------------------------------------------------------------
+EDGE_DIRNAME = "typhoon-asr-edge"
+
+
+def edge_dir() -> Path | None:
+    env = os.environ.get("MASKED_ASR_MODELS_DIR")
+    if env:
+        p = Path(env) / EDGE_DIRNAME
+        return p if (p / "model.safetensors").is_file() else None
+    found = _find_upwards(f"models/{EDGE_DIRNAME}/model.safetensors")
+    return found.parent if found else None
+
+
+@pytest.fixture
+def edge_path(monkeypatch: pytest.MonkeyPatch) -> Path:
+    """models/typhoon-asr-edge/; MASKED_ASR_MODELS_DIR is set to its parent for the loaders."""
+    p = edge_dir()
+    if p is None:
+        pytest.skip("models/typhoon-asr-edge/model.safetensors not found")
+    monkeypatch.setenv("MASKED_ASR_MODELS_DIR", str(p.parent))
+    return p
