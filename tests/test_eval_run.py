@@ -49,6 +49,7 @@ import numpy as np
 import pytest
 import torch
 
+from _edge_helpers import model_a_argv, model_a_kw
 from _helpers import VOCAB_SYMBOLS, mod
 
 ENC_SHA = "1" * 64
@@ -168,6 +169,9 @@ class Fake:
 
     def run(self, manifest: Path, out: str, **kw):
         kw.setdefault("n_resamples", 50)
+        # 0010: model A by name once the driver also runs edge (retirement option K); a no-op before
+        for k, v in model_a_kw().items():
+            kw.setdefault(k, v)
         return run_mod().run_dataset(manifest, self.tmp / out, data_root=self.data, **kw)
 
 
@@ -377,7 +381,7 @@ def test_tvspeech_prior_check_passes_and_the_cli_exits_0(fake):
     assert doc["prior_check"]["flag"] is False
     assert json.loads(out.files["manifest"].read_text(encoding="utf-8"))["prior_check_flag"] is False
     rc = run_mod().main(["--manifest", str(man), "--out", str(fake.tmp / "cli_tv"),
-                         "--data-root", str(fake.data), "--overwrite"])
+                         "--data-root", str(fake.data), "--overwrite", *model_a_argv()])
     assert rc == 0
 
 
@@ -392,7 +396,7 @@ def test_tvspeech_prior_check_flag_stops_and_the_cli_exits_3(fake):
     assert pc["flag"] is True and pc["stop"] is True
     assert json.loads(out.files["manifest"].read_text(encoding="utf-8"))["prior_check_flag"] is True
     rc = run_mod().main(["--manifest", str(man), "--out", str(fake.tmp / "cli_tv"),
-                         "--data-root", str(fake.data), "--overwrite"])
+                         "--data-root", str(fake.data), "--overwrite", *model_a_argv()])
     assert rc == 3
 
 
@@ -444,7 +448,7 @@ def test_undefined_prior_check_is_a_stop(fake):
     assert pc["n_digit_spoken"] == 0 and pc["n_cardinal_spoken"] == 2
     assert pc["flag"] is None and pc["gap_points"] is None and pc["stop"] is True
     rc = run_mod().main(["--manifest", str(man), "--out", str(fake.tmp / "cli_tv"),
-                         "--data-root", str(fake.data), "--overwrite"])
+                         "--data-root", str(fake.data), "--overwrite", *model_a_argv()])
     assert rc == 3
     assert _gate(fake, out.files["summary"])["reportable"] is False
 

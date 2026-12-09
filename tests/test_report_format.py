@@ -100,8 +100,12 @@ TVSPEECH_ID = re.compile(r"(?<![\w-])([A-Za-z0-9_-]{11}_\d+_\d+)(?![\w-])")
 
 
 def run_reports(folder: Path) -> list[Path]:
-    """The run reports of 0005 §4: *-run.md, never a listening list."""
-    return sorted(p for p in folder.glob("*-run.md") if "listening-list" not in p.name)
+    """The model A run reports of 0005 §4: *-run.md, never a listening list.
+
+    0010: edge run reports (`*-edge-*-run.md`) have their own markers and are checked by
+    test_edge_report_format.py (no eps_dec, no decoder prior check, other FLEURS caveats).
+    """
+    return sorted(p for p in folder.glob("*-run.md") if "listening-list" not in p.name and "-edge-" not in p.name)
 
 
 def report_dataset(path: Path) -> str:
