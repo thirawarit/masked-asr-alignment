@@ -35,7 +35,7 @@ This is non-commercial research ([0000](docs/decisions/0000-gate-1-model-and-dat
 
      Rendering video also needs `ffmpeg` ([docs/manim-setup.md](docs/manim-setup.md)). On a machine without the Pango headers, `uv sync --extra animations` stops with `RequiredDependencyException: pangocairo >= 1.30.0 is required`; the plain `uv sync` above does not need them. A plain `uv sync` removes Manim from an environment that had it; run the second command again to get it back. The full test suite (see [Tests](#tests)) expects the extra: the animation frame checks need Manim.
 
-   Then run everything with `uv run --frozen …`. `uv.lock` pins every dependency. The code runs on MPS (Apple Silicon) or the CPU, in fp32; there is no CUDA support. Plan for about 3.18 GB of model files and about 1.5 GB for the two built-in datasets ([0000](docs/decisions/0000-gate-1-model-and-data.md)). The fp32 weights take about 3 GB of memory, and the pipeline peaked at about 4.4–5.1 GB on MPS ([docs/build/docker.md](docs/build/docker.md)).
+   Then run everything with `uv run --frozen …`. `uv.lock` pins every dependency. The code runs in exact fp32 (TF32 off) on the device that `MASKED_ASR_DEVICE` names (`cuda`, `cuda:N`, `mps` or `cpu`); if it is unset, on CUDA, else MPS (Apple Silicon), else the CPU ([0009](docs/decisions/0009-cuda-gpu-support.md)). A requested device that is missing stops the run with an error; it never falls back. CUDA also needs a CUDA build of torch: the opt-in `cuda` extra of 0009 is not in `pyproject.toml` yet, so `uv sync` still installs CPU torch on Linux. Plan for about 3.18 GB of model files and about 1.5 GB for the two built-in datasets ([0000](docs/decisions/0000-gate-1-model-and-data.md)). The fp32 weights take about 3 GB of memory, and the pipeline peaked at about 4.4–5.1 GB on MPS ([docs/build/docker.md](docs/build/docker.md)).
 
 2. **Put the model and data in place.** They are not in git: `data/`, `models/` and `media/` are git-ignored.
    - Model A goes under `models/typhoon-whisper-medium-ctc/` and `models/typhoon-whisper-medium/`. Raw datasets go under `data/raw/`.
@@ -334,6 +334,13 @@ uv run --frozen pytest
 - The suite has **1011 items** in 37 files ([docs/quality/catalog.md](docs/quality/catalog.md), "Tests"). With the model tests off, a run on 2026-12-04 gave **982 passed, 29 skipped, 0 failed**. The 29 skips are 19 `model` items and 10 animation font cases for fonts that are not installed.
 - **Markers** (registered in `tests/conftest.py`):
   - `model` needs `models/`. It is **skipped unless `MASKED_ASR_RUN_MODEL=1`**, even when `models/` is present, because these tests load about 3 GB and peak at about 5 GB. Run them with `MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model`.
+  - The `model` tests run on the device that `MASKED_ASR_DEVICE` selects. If it names a device this machine lacks, every `model` item skips with a reason naming the variable. The GPU smoke check ([0009](docs/decisions/0009-cuda-gpu-support.md), decision 9, run on the server before the first real GPU run, with `models/` and `data/` in place) is:
+
+    ```sh
+    MASKED_ASR_DEVICE=cuda MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model -rs
+    ```
+
+    It passes only with **0 failed and 0 skipped**: on 2026-12-09 the same 22 items gave `22 passed` on MPS. A skip (listed by `-rs`) means the run did not use the GPU.
   - `data` needs `data/raw/`, and `synthetic` needs `data/synthetic/`. Both skip when their folder is absent.
 - Every test runs offline: a fixture blocks internet sockets.
 - The test catalog, with every test ID and its source in the spec, is [docs/quality/catalog.md](docs/quality/catalog.md). QA reports are in [docs/quality/reports/](docs/quality/reports/).
@@ -346,7 +353,7 @@ See [docs/build/docker.md](docs/build/docker.md).
 - It runs **offline**. Model weights and data are **mounted** read-only (`/models`, `/data`), and run outputs go to a mounted `/runs`. Nothing is baked in.
 - The page covers the build, the test suite in the container, evaluation runs and animation renders.
 - MPS is not available in a container, so container runs are new CPU runs, not re-runs of the recorded MPS runs.
-- Running on a GPU (for example an H100 on a Linux server) is a **future direction only**. It is not supported now; docker.md lists what it would need.
+- A CUDA image for a GPU server (for example an H100) is part of [0009](docs/decisions/0009-cuda-gpu-support.md), decision 7, and is not built yet. This image stays CPU-only.
 
 ## Animations
 
