@@ -115,3 +115,21 @@ Non-blocking:
 1. Confirm that `cuda:N` means a canonical decimal (no leading zero, ASCII digits) and that `cuda:01` is a `ValueError`. That is what the build does, and what DEV-05 and the conftest gate now pin. If `cuda:01` should be accepted as `cuda:1` instead, the build would have to normalise it before `.to()`, because torch rejects it.
 2. N1: fix README:162 on this branch before the merge (recommended), or fold it into devops' README pass?
 3. N5: is updating the README test counts once, at the end of devops step 5, acceptable, with the numbers taken from qa's Phase B report?
+
+## Addendum (2026-12-09): re-check of 3569733 (README fix for N1, N2)
+
+**Verdict: pass.** Blocking: none.
+
+- **Scope.** `git diff cb5a3d7 3569733 --stat` shows `README.md` only (+9 −2). Nothing under `tests/` or `src/` changed.
+- **N1 fixed (`README.md:162`).** The line now reads "exact fp32 (TF32 off) on CUDA, MPS or the CPU: the device `MASKED_ASR_DEVICE` names, else the first one available in that order (0009)". This matches `align/model.py:73-105` (env first, then CUDA, then MPS, then CPU) and `:114-115` (both `allow_tf32` flags off).
+- **N2 fixed (`README.md:345-350`).** The data list matches the markers and fixtures:
+  - All 22 items need `models/`.
+  - `synthetic` covers E2E-01, E2E-02 (`test_eval_run_model.py:61,90`) and SMK-03 (`test_cuda_model_smoke.py:60`).
+  - `data` covers E2E-03 (`test_eval_run_model.py:115`).
+  - The builder's E2E-03 wording is correct. With `data/raw/` present the `data` marker does not skip, and `run_dataset` calls `read_manifest` (`eval/run.py:531`) on the missing `tvspeech.jsonl`, which raises. So the item fails rather than skips, as the README says. Either way the smoke check does not pass (cl. 1).
+- **Nuance (no action).** Unless `MASKED_ASR_DATA_DIR` is set, the conftest finds the data root through `data/raw/` (`tests/conftest.py:92,113`). So `data/synthetic/` without `data/raw/` also skips the three `synthetic` items. The smoke check needs `data/raw/` for E2E-03 anyway, so the README guidance gives the right outcome.
+- **CDOC-02/03:** 2 passed.
+- **Scratch merge.** 3569733 merged into 424f139 (`--no-commit`, detached, then aborted) without conflicts. Full suite with `uv sync --frozen --extra animations`, model tests off: **1147 items, 1078 passed, 14 failed, 55 skipped**, as expected.
+  - The 14 failures are PKG-01…05/07/08/10/11 ×13 and CDOC-01, all owned by devops step 2. They are unchanged from the main report.
+  - A first run without `--extra animations` gave 1068/14/65. The difference is 20 manim-not-installed skips in place of 10 font skips. That comes from the environment, not from the code.
+- N3, N4 and N5 are unchanged.
