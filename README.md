@@ -35,10 +35,10 @@ This is non-commercial research ([0000](docs/decisions/0000-gate-1-model-and-dat
 
      Rendering video also needs `ffmpeg` ([docs/manim-setup.md](docs/manim-setup.md)). On a machine without the Pango headers, `uv sync --extra animations` stops with `RequiredDependencyException: pangocairo >= 1.30.0 is required`; the plain `uv sync` above does not need them. A plain `uv sync` removes Manim from an environment that had it; run the second command again to get it back. The full test suite (see [Tests](#tests)) expects the extra: the animation frame checks need Manim.
 
-   Then run everything with `uv run --frozen …`. `uv.lock` pins every dependency. The code runs in exact fp32 (TF32 off) on the device that `MASKED_ASR_DEVICE` names (`cuda`, `cuda:N`, `mps` or `cpu`); if it is unset, on CUDA, else MPS (Apple Silicon), else the CPU ([0009](docs/decisions/0009-cuda-gpu-support.md)). A requested device that is missing stops the run with an error; it never falls back. CUDA also needs a CUDA build of torch: the opt-in `cuda` extra of 0009 is not in `pyproject.toml` yet, so `uv sync` still installs CPU torch on Linux. Plan for about 3.18 GB of model files and about 1.5 GB for the two built-in datasets ([0000](docs/decisions/0000-gate-1-model-and-data.md)). The fp32 weights take about 3 GB of memory, and the pipeline peaked at about 4.4–5.1 GB on MPS ([docs/build/docker.md](docs/build/docker.md)).
+   Then run everything with `uv run --frozen …`. `uv.lock` pins every dependency. The code runs in exact fp32 (TF32 off) on the device that `MASKED_ASR_DEVICE` names (`cuda`, `cuda:N`, `mps` or `cpu`); if it is unset, on CUDA, else MPS (Apple Silicon), else the CPU ([0009](docs/decisions/0009-cuda-gpu-support.md)). A requested device that is missing stops the run with an error; it never falls back. CUDA also needs a CUDA build of torch: the opt-in `cuda` extra of 0009 is not in `pyproject.toml` yet, so `uv sync` still installs CPU torch on Linux (see [Run on an NVIDIA GPU (CUDA)](#run-on-an-nvidia-gpu-cuda)). Plan for about 3.18 GB of model files and about 1.5 GB for the two built-in datasets ([0000](docs/decisions/0000-gate-1-model-and-data.md)). The fp32 weights take about 3 GB of memory, and the pipeline peaked at about 4.4–5.1 GB on MPS ([docs/build/docker.md](docs/build/docker.md)).
 
 2. **Put the model and data in place.** They are not in git: `data/`, `models/` and `media/` are git-ignored.
-   - Model A goes under `models/typhoon-whisper-medium-ctc/` and `models/typhoon-whisper-medium/`. Raw datasets go under `data/raw/`.
+   - Model A goes under `models/typhoon-whisper-medium-ctc/` and `models/typhoon-whisper-medium/`; the commands are in [Download the model](#download-the-model). Raw datasets go under `data/raw/`.
    - **Every download needs the user's approval first.** The model files and their pinned revisions are in [0000](docs/decisions/0000-gate-1-model-and-data.md), decision 1. The dataset downloads are recorded in [docs/research/datasets-downloaded.md](docs/research/datasets-downloaded.md).
    - The code finds the folders through `MASKED_ASR_MODELS_DIR` and `MASKED_ASR_DATA_DIR`. If a variable is not set, it searches upwards from the package's own folder for `models/` and for a `data/` that holds `raw/`, so a clone with both folders at its root needs no variables.
 
@@ -87,6 +87,131 @@ This is non-commercial research ([0000](docs/decisions/0000-gate-1-model-and-dat
    ```
 
 6. **Find the outputs.** The run files are in `data/runs/<run-id>/`, and the winners file is wherever `--out` pointed, for example `data/results/winners/`. Both folders are git-ignored. See [Outputs explained](#outputs-explained).
+
+### Download the model
+
+The code loads **model A** today ([0000](docs/decisions/0000-gate-1-model-and-data.md), decision 1). Decision record 0010 (accepted on 2026-12-09, not yet in the repository) replaces it with `typhoon-ai/typhoon-asr-edge`, but only once the 0010 build is merged. Until then, download model A. The approval rule in step 2 applies to every download.
+
+**The tool.** The `hf` CLI comes with the project (huggingface_hub, pinned in `uv.lock`), so no separate install is needed. Run it from the repo root as `uv run --frozen hf …`; `uv run --frozen hf download --help` lists the options. Set `HF_HUB_DISABLE_XET=1` for the downloads: Xet transfers stalled on the machine used for the first download ([0001](docs/decisions/0001-scoring-method.md) §9).
+
+**Name the files positionally, after the repo id, as below. Do not use `--include` for a list.** `--include` takes one pattern per flag. With `hf` 2.4.0, `--include a b c` reads `b` and `c` as file names and then ignores `--include` with only a warning, so `a` is never downloaded (checked with `--dry-run` on 2026-12-09).
+
+#### Model A (the current default)
+
+About 3.18 GB in all: the encoder's `model.safetensors` is about 3.06 GB and the head's `head.safetensors` about 117 MB. Add `--dry-run` to either command first to see the file list and sizes without downloading anything. If a dry run is more than 10 % over the approved size, stop and ask ([0000](docs/decisions/0000-gate-1-model-and-data.md), "Conditions on the downloads").
+
+```sh
+# Encoder: typhoon-ai/typhoon-whisper-medium (MIT), about 3.06 GB
+HF_HUB_DISABLE_XET=1 uv run --frozen hf download typhoon-ai/typhoon-whisper-medium \
+  config.json model.safetensors preprocessor_config.json \
+  tokenizer.json tokenizer_config.json added_tokens.json special_tokens_map.json \
+  vocab.json merges.txt normalizer.json \
+  --revision 945a87c38a2a6390e43dbca1d09c060fd4c00bc2 \
+  --local-dir models/typhoon-whisper-medium
+
+# CTC head: typhoon-ai/typhoon-whisper-medium-ctc (Apache-2.0), about 117 MB
+HF_HUB_DISABLE_XET=1 uv run --frozen hf download typhoon-ai/typhoon-whisper-medium-ctc \
+  config.json ctc_vocab.json head.safetensors \
+  --revision da0a5a6988bc2f5fad6435632efba487e79e986c \
+  --local-dir models/typhoon-whisper-medium-ctc
+```
+
+- **Checked on 2026-12-09:** a `--dry-run` of each command at its pinned revision listed all 10 encoder files (3.1 GB, so `vocab.json`, `merges.txt` and `normalizer.json` exist at `945a87c`) and all 3 head files (116.8 MB). The download records in the main checkout's `models/` name the same revisions for every one of these files.
+- **Left out on purpose:** the encoder repo's `adapter/` folder (0000 says to skip it) and the head repo's `standalone_align.py`, which the project never runs (0000, "Conditions on the downloads").
+- **Why `hf download --local-dir`, and not a browser.** `--local-dir` writes a download record for each file, `models/<repo>/.cache/huggingface/download/<file>.metadata`, whose first line is the commit the file came from. The loader (`_check_revision` in `src/masked_asr_alignment/align/model.py`) reads that record for every model file it loads and stops if the record is missing (`no download record for …`) or names another commit. So files saved from a browser, or copied without their `.cache/` folder, do not load. When you copy `models/` to another machine, copy `.cache/` too.
+- **Somewhere other than `models/`:** pass `--local-dir <dir>/typhoon-whisper-medium` and `--local-dir <dir>/typhoon-whisper-medium-ctc`, and set `MASKED_ASR_MODELS_DIR=<dir>`. Keep the two folder names as they are; the loader looks for them by name.
+
+**Check the download.** This loads the model and runs the `model` tests on the device that `MASKED_ASR_DEVICE` selects (see [Tests](#tests); about 3 GB of weights, peak about 5 GB):
+
+```sh
+MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model -rs
+```
+
+Read the skip reasons that `-rs` prints. If the head's `ctc_vocab.json` is not found, every item skips with `models/ not found (set MASKED_ASR_MODELS_DIR)`. If a file or its download record is missing or at another revision, the items fail with the loader's message. Items that also need `data/` skip when it is missing. On 2026-12-09, with the model and the data in place, all 22 items passed on MPS.
+
+#### Edge, `typhoon-ai/typhoon-asr-edge` (0010, coming)
+
+**Not usable yet.** This tree has no edge loader. Edge becomes the default model only when the 0010 build is merged. The download alone does not make it work.
+
+About 0.133 GB (CC-BY-SA-4.0 weights, Apache-2.0 code):
+
+```sh
+HF_HUB_DISABLE_XET=1 uv run --frozen hf download typhoon-ai/typhoon-asr-edge \
+  typhoon_asr_edge.nemo tokenizer/tokenizer.model tokenizer/tokenizer.vocab tokenizer/vocab.txt \
+  training_config.json README.md \
+  --revision da33d5b3ddb219e9151baf2b4429dfe50cfdc0f8 \
+  --local-dir models/typhoon-asr-edge
+```
+
+Optional: edge's published greedy transcripts, 4 text files of about 1.3 MB that the 0010 loader check compares against (decision 6, approved separately):
+
+```sh
+HF_HUB_DISABLE_XET=1 uv run --frozen hf download typhoon-ai/typhoon-asr-edge \
+  eval/tvspeech.ctc_greedy.jsonl eval/tvspeech.tdt_greedy.jsonl \
+  eval/gs2_bench.ctc_greedy.jsonl eval/gs2_bench.tdt_greedy.jsonl \
+  --revision da33d5b3ddb219e9151baf2b4429dfe50cfdc0f8 \
+  --local-dir models/typhoon-asr-edge
+```
+
+- **Checked on 2026-12-09** with `--dry-run` at `da33d5b`: the 6 model files (`typhoon_asr_edge.nemo` 133.3 MB) and the 4 `eval/` files exist.
+- **Do not download `keyword_boosting/`.** It holds a pickle.
+- **The `.nemo` is never loaded by the project.** It is an archive with a pickled checkpoint inside. It must be converted once to `models/typhoon-asr-edge/model.safetensors` (plus `model_config.json`) in an isolated, offline environment, without NeMo, under 0010 decision 3. The project loads only the converted `.safetensors`.
+- **There is no conversion command in this repository.** The one-time conversion of 2026-12-09, with its steps and hashes, is recorded in `docs/research/models-downloaded.md` §2, which arrives with the 0010 work.
+
+## Run on an NVIDIA GPU (CUDA)
+
+The record is [0009](docs/decisions/0009-cuda-gpu-support.md). Device selection is in the code. **The CUDA install is not available yet** (see below).
+
+**Device selection** (0009 decision 2 and clarifications 2 and 6):
+
+- `MASKED_ASR_DEVICE` set to `cuda`, `cuda:N`, `mps` or `cpu` picks the device. Values are matched exactly: N is plain digits with no leading zero, and an empty value counts as unset.
+- If it is unset, the code uses CUDA if torch sees a GPU, else MPS, else the CPU.
+- Any other value stops with a `ValueError`. A requested device that this machine lacks stops with a `RuntimeError` before any model file is read. There is never a silent fallback.
+- Every device runs in exact fp32 with TF32 off for matmul and cuDNN, with no bf16 or fp16 (decision 3). One GPU per process; clips are scored one at a time.
+- The scoring method and thresholds do not change (decision 8). A CUDA run is not compared with the MPS runs (decision 4), and a report that uses one says so in its Provenance section.
+
+**Install: not available yet.** The planned command is `uv sync --frozen --extra cuda` (0009 decision 1a), but the `cuda` extra is **not in `pyproject.toml` yet**. Today that command stops with ``error: Extra `cuda` is not defined in the project's `optional-dependencies` table``.
+
+- The extra is 0009 step 2 (devops-builder). It waits for the server facts (0009 Q1): the CUDA build has to fit the server's NVIDIA driver (decision 6). The user runs these on the server and sends the output to research-lead:
+
+  ```sh
+  nvidia-smi
+  uname -m
+  ```
+
+- **Until the extra exists,** `uv sync --frozen` on Linux installs CPU-only torch. The code then runs on the CPU, and `MASKED_ASR_DEVICE=cuda` stops with a `RuntimeError` saying that CUDA is not available.
+
+**Server smoke check, before the first real GPU run** (0009 decision 9 and clarification 1). The user runs it on the server, from the repo root, with the model ([Download the model](#download-the-model)) and the data in place. It checks that the model runs on CUDA; it does not compare scores with the MPS runs.
+
+1. Install with `uv sync --frozen --extra cuda`, once the extra exists.
+2. Run the `model` tests on CUDA with the command under **Markers** in [Tests](#tests), which uses `-rs`. It passes only with **0 failed AND 0 skipped**; a skip means the run did not use the GPU. That section also lists the folders the 22 items need.
+3. Run 5 clips on CUDA: the Quick start step 4 command, with `MASKED_ASR_DEVICE=cuda` added:
+
+   ```sh
+   MASKED_ASR_DEVICE=cuda \
+   MASKED_ASR_DATA_DIR=<main>/data MASKED_ASR_MODELS_DIR=<main>/models \
+   HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+     uv run --frozen python -m masked_asr_alignment.eval.run \
+       --manifest <main>/data/interim/manifests/tvspeech.jsonl \
+       --out <main>/data/runs/<run-id>-cuda-smoke \
+       --limit 5
+   ```
+
+4. Check the run's provenance in `run_manifest.json` (0009 decision 5, clarification 3):
+
+   ```sh
+   uv run --frozen python -c "import json, sys; m = json.load(open(sys.argv[1])); print({k: m.get(k) for k in ('device', 'torch_version', 'cuda_version', 'gpu_name', 'tf32')})" <main>/data/runs/<run-id>-cuda-smoke/run_manifest.json
+   ```
+
+   It must show:
+   - `device` `cuda` (or `cuda:N`);
+   - `cuda_version` set: the CUDA version torch was built with, not the driver's;
+   - `gpu_name` set to the GPU's name;
+   - `tf32` `{'cuda_matmul': False, 'cudnn': False}`.
+
+The user sends the result to research-lead. A failure stops GPU use until the user decides what to do.
+
+**CUDA Docker image: planned, not built yet** (0009 decision 7). It will be a second image, run with `docker run --gpus all …`, which needs the NVIDIA driver and the NVIDIA Container Toolkit on the server. The same smoke checks run inside the container. devops-builder will give the exact commands in [docs/build/docker.md](docs/build/docker.md) when the image exists. The current image stays CPU-only (see [Docker](#docker)).
 
 ## Outputs explained
 
@@ -271,7 +396,7 @@ These are the fixed sentences of [0005](docs/decisions/0005-gate-4-results-revie
 
 The full command reference. All commands below were checked with `--help`. `<main>` is the absolute path of the main checkout, which holds `data/` and `models/`. The recorded runs were made offline, with the environment shown below.
 
-**Where the code looks for models and data.** Model A is expected under `models/typhoon-whisper-medium-ctc/` and `models/typhoon-whisper-medium/`, and the raw datasets under `data/raw/`, in the main checkout ([0000](docs/decisions/0000-gate-1-model-and-data.md), "Conditions on the downloads"). The loader checks the pinned revisions against the download records in `models/<repo>/.cache/huggingface/download/` ([docs/build/docker.md](docs/build/docker.md), "Run an evaluation on a manifest"). Set `MASKED_ASR_MODELS_DIR` and `MASKED_ASR_DATA_DIR`, or leave them unset: the code (`align/model.py`, `data/paths.py`) and the tests then search upwards for `models/` and `data/`, so a worktree inside the main checkout finds them.
+**Where the code looks for models and data.** Model A is expected under `models/typhoon-whisper-medium-ctc/` and `models/typhoon-whisper-medium/`, and the raw datasets under `data/raw/`, in the main checkout ([0000](docs/decisions/0000-gate-1-model-and-data.md), "Conditions on the downloads"). The loader checks the pinned revisions against the download records in `models/<repo>/.cache/huggingface/download/` ([docs/build/docker.md](docs/build/docker.md), "Run an evaluation on a manifest"); [Download the model](#download-the-model) has the commands that write them. Set `MASKED_ASR_MODELS_DIR` and `MASKED_ASR_DATA_DIR`, or leave them unset: the code (`align/model.py`, `data/paths.py`) and the tests then search upwards for `models/` and `data/`, so a worktree inside the main checkout finds them.
 
 Build the clip manifests from `data/raw/` (no network):
 
@@ -360,7 +485,7 @@ See [docs/build/docker.md](docs/build/docker.md).
 - It runs **offline**. Model weights and data are **mounted** read-only (`/models`, `/data`), and run outputs go to a mounted `/runs`. Nothing is baked in.
 - The page covers the build, the test suite in the container, evaluation runs and animation renders.
 - MPS is not available in a container, so container runs are new CPU runs, not re-runs of the recorded MPS runs.
-- A CUDA image for a GPU server (for example an H100) is part of [0009](docs/decisions/0009-cuda-gpu-support.md), decision 7, and is not built yet. This image stays CPU-only.
+- A CUDA image for a GPU server (for example an H100) is part of [0009](docs/decisions/0009-cuda-gpu-support.md), decision 7, and is not built yet. This image stays CPU-only. See [Run on an NVIDIA GPU (CUDA)](#run-on-an-nvidia-gpu-cuda).
 
 ## Animations
 
@@ -379,7 +504,7 @@ src/masked_asr_alignment/
 tests/         the pytest suite
 animations/    Manim scenes
 docs/
-  decisions/   0000–0008: model, data, method and export decisions
+  decisions/   0000–0009: model, data, method, export and GPU decisions
   research/    model and dataset research
   reports/     run reports and the listening list
   quality/     test catalog and QA reports
