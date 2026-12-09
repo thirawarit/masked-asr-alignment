@@ -159,7 +159,7 @@ The span counts are not the win-rate n. The file also holds scored spans that th
 
 The method spec is [0001](docs/decisions/0001-scoring-method.md), amended by [0002](docs/decisions/0002-decoder-scorer-for-digit-leak.md), [0004](docs/decisions/0004-tvspeech-calibration-and-group-ci.md) and [0005](docs/decisions/0005-gate-4-results-review.md), and clarified by [0003](docs/decisions/0003-number-formats-and-coverage.md). [0006](docs/decisions/0006-tsv-input-and-partial-gigaspeech2.md) adds a generic TSV + audio input, [0007](docs/decisions/0007-winners-by-span-export.md) adds a winners file, and [0008](docs/decisions/0008-winners-by-clip-export.md) makes it per clip. Those records are the authority; this is a summary.
 
-- **Model A** ([0000](docs/decisions/0000-gate-1-model-and-data.md)): the character-CTC head `typhoon-ai/typhoon-whisper-medium-ctc` @ `da0a5a6988bc2f5fad6435632efba487e79e986c`, on the frozen encoder `typhoon-ai/typhoon-whisper-medium` @ `945a87c38a2a6390e43dbca1d09c060fd4c00bc2`. Pinned revisions, `.safetensors` only, no `trust_remote_code`. It runs in fp32 on MPS or the CPU.
+- **Model A** ([0000](docs/decisions/0000-gate-1-model-and-data.md)): the character-CTC head `typhoon-ai/typhoon-whisper-medium-ctc` @ `da0a5a6988bc2f5fad6435632efba487e79e986c`, on the frozen encoder `typhoon-ai/typhoon-whisper-medium` @ `945a87c38a2a6390e43dbca1d09c060fd4c00bc2`. Pinned revisions, `.safetensors` only, no `trust_remote_code`. It runs in exact fp32 (TF32 off) on CUDA, MPS or the CPU: the device `MASKED_ASR_DEVICE` names, else the first one available in that order ([0009](docs/decisions/0009-cuda-gpu-support.md)).
 - **Spans and candidates** ([0001](docs/decisions/0001-scoring-method.md) §3–4, [0003](docs/decisions/0003-number-formats-and-coverage.md)):
   - A span is the number plus its unit words (บาท, นาฬิกา, นาที, a month name, ปี, …).
   - Each span gets two main candidates, `digit` and `cardinal`, written into the full transcript, so the context is identical in both.
@@ -334,13 +334,20 @@ uv run --frozen pytest
 - The suite has **1011 items** in 37 files ([docs/quality/catalog.md](docs/quality/catalog.md), "Tests"). With the model tests off, a run on 2026-12-04 gave **982 passed, 29 skipped, 0 failed**. The 29 skips are 19 `model` items and 10 animation font cases for fonts that are not installed.
 - **Markers** (registered in `tests/conftest.py`):
   - `model` needs `models/`. It is **skipped unless `MASKED_ASR_RUN_MODEL=1`**, even when `models/` is present, because these tests load about 3 GB and peak at about 5 GB. Run them with `MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model`.
-  - The `model` tests run on the device that `MASKED_ASR_DEVICE` selects. If it names a device this machine lacks, every `model` item skips with a reason naming the variable. The GPU smoke check ([0009](docs/decisions/0009-cuda-gpu-support.md), decision 9, run on the server before the first real GPU run, with `models/` and `data/` in place) is:
+  - The `model` tests run on the device that `MASKED_ASR_DEVICE` selects. If it names a device this machine lacks, every `model` item skips with a reason naming the variable. The GPU smoke check ([0009](docs/decisions/0009-cuda-gpu-support.md), decision 9, run on the server before the first real GPU run) is:
 
     ```sh
     MASKED_ASR_DEVICE=cuda MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model -rs
     ```
 
     It passes only with **0 failed and 0 skipped**: on 2026-12-09 the same 22 items gave `22 passed` on MPS. A skip (listed by `-rs`) means the run did not use the GPU.
+
+    The 22 items need these files on the server:
+    - `models/`: all of them.
+    - `data/synthetic/`: E2E-01, E2E-02 and SMK-03.
+    - `data/raw/` plus `data/interim/manifests/tvspeech.jsonl`: E2E-03.
+
+    If a folder is missing, the items that need it skip (a missing `tvspeech.jsonl` with `data/raw/` present makes E2E-03 fail instead). Either way the smoke check does not pass, because it requires 0 failed and 0 skipped (0009, clarification 1).
   - `data` needs `data/raw/`, and `synthetic` needs `data/synthetic/`. Both skip when their folder is absent.
 - Every test runs offline: a fixture blocks internet sockets.
 - The test catalog, with every test ID and its source in the spec, is [docs/quality/catalog.md](docs/quality/catalog.md). QA reports are in [docs/quality/reports/](docs/quality/reports/).
