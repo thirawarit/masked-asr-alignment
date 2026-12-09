@@ -1,4 +1,6 @@
-"""0010 clarification 11 (the user: "Commit a convert command (Recommended)"; extends decision 3).
+"""0010 clarification 11 (the user: "Commit a convert command (Recommended)"; extends decision 3),
+with the details of clarification 13 (the user, 2026-12-10: "Pin the key order (Recommended)";
+"Check tokenizer hash, Refuse unsafe archives").
 
 The committed command turns `typhoon_asr_edge.nemo` into `model.safetensors` and
 `model_config.json`, so a server can convert the downloaded `.nemo` itself. It is the
@@ -6,27 +8,40 @@ ONLY place in the project allowed to unpickle anything, and only with
 `torch.load(..., weights_only=True)` (static side: SAFE-E01, E03, E06, E18 … E21 in
 test_edge_safety.py; LIM-03).
 
-Owner: alignment-engineer. Interface (qa; the name proposed by research-lead is kept):
+Owner: alignment-engineer. Interface (qa; the module name and command line are fixed by cl. 13):
 
     masked_asr_alignment.align.edge_convert          (src/masked_asr_alignment/align/edge_convert.py)
         convert_nemo(nemo: Path, out_dir: Path) -> dict
             # In this order:
             # 1. sha256(nemo) == constants.EDGE_NEMO_SHA256, before the tar is opened;
             # 2. list the tar; refuse the whole archive if ANY member has an absolute path,
-            #    a `..` component, is a symlink, a hardlink, or not a regular file or directory;
-            #    refuse if the checkpoint or the config member is missing;
+            #    a `..` component, is a symlink, a hardlink, or not a regular file or directory,
+            #    even a member it would not extract (cl. 13 (b): "Refuse unsafe archives");
+            #    refuse if the checkpoint, the config or the `*_tokenizer.model` member is missing;
             # 3. extract (or read) only `model_weights.ckpt`, `model_config.yaml` and the
             #    tokenizer members (`*_tokenizer.model`, `*_tokenizer.vocab`, `*_vocab.txt`);
-            # 4. torch.load(ckpt, map_location="cpu", weights_only=True) only; if it refuses,
+            # 4. (cl. 13 (b): "Check tokenizer hash") sha256 of the `*_tokenizer.model` member's
+            #    bytes == constants.EDGE_TOKENIZER_SHA256; on a mismatch, RuntimeError naming the
+            #    tokenizer, before torch.load, nothing written. (EDGE_TOKENIZER_SHA256 is the
+            #    downloaded tokenizer/tokenizer.model; the conversion record, models-downloaded.md
+            #    §2 "Tokenizer identity", found the archive member byte-identical to it, so one
+            #    value serves both.)
+            # 5. torch.load(ckpt, map_location="cpu", weights_only=True) only; if it refuses,
             #    RuntimeError naming weights_only, no second attempt, nothing written;
-            # 5. yaml.safe_load(config) only;
-            # 6. write out_dir/model.safetensors and out_dir/model_config.json and check their
+            # 6. yaml.safe_load(config) only;
+            # 7. write out_dir/model.safetensors and out_dir/model_config.json and check their
             #    sha256 against constants.EDGE_SAFETENSORS_SHA256 / EDGE_CONFIG_SHA256
-            #    (RuntimeError naming the file on a mismatch).
-            # Expected values are read from `constants` (or copies on this module) when called.
+            #    (RuntimeError naming the file on a mismatch). The `__metadata__` keys are
+            #    written in META_ORDER below (cl. 13 (a): "Pin the key order"), so the exact
+            #    sha256 check holds.
+            # Expected values are read from `constants` (or copies on this module) when called,
+            # never cached at import or from an earlier call.
             # No network, no NeMo import. Every refusal is a RuntimeError (or a subclass).
+            # Not required (cl. 13 (b), not chosen by the user): refusing an out folder that
+            # already holds outputs; deleting an output whose hash does not match.
             # Returns {"files": {"model.safetensors": sha256, "model_config.json": sha256}, ...}.
         main(argv: list[str] | None = None) -> int     # --nemo PATH --out DIR; 0 on success
+            # a refusal: the RuntimeError propagates, or a non-zero exit (CONV-09, CONV-14)
     python -m masked_asr_alignment.align.edge_convert --nemo <path> --out <dir>
 
 The output bytes must equal the Mac's (b1d44889…7a30, 37df1e8a…f1f9). qa's oracle for them,
@@ -39,7 +54,8 @@ header:
   format: "pt"}, and the `__metadata__` keys in the order of the Mac file's header
   (META_ORDER below). safetensors 0.8.0 writes the metadata map in a random order on each
   call, so a plain `save_file(..., metadata=...)` reproduces the Mac's bytes only by chance
-  (1 in 5,040); the command must fix the order itself.
+  (1 in 5,040); the command must fix the order itself (cl. 13 (a), the user: "Pin the key
+  order (Recommended)"; the exact sha256 check stays).
 - model_config.json: json.dumps(yaml.safe_load(yaml), indent=1, ensure_ascii=False,
   allow_nan=False) + "\\n", UTF-8.
 
@@ -57,6 +73,7 @@ import io
 import json
 import os
 import pickle
+import re
 import struct
 import subprocess
 import sys
@@ -158,16 +175,21 @@ def _special(name: str, kind: bytes, linkname: str = "") -> tuple[tarfile.TarInf
     return ti, None
 
 
-def build_nemo(folder: Path, *, ckpt_obj=None, drop: tuple[str, ...] = (), extra=()) -> SimpleNamespace:
+TOK_MODEL_BYTES = b"\x0a\x0bnot a real sentencepiece model"
+
+
+def build_nemo(folder: Path, *, ckpt_obj=None, drop: tuple[str, ...] = (), extra=(),
+               tok_model: bytes = TOK_MODEL_BYTES) -> SimpleNamespace:
     """A plain PAX tar shaped like the real .nemo: `.`, three tokenizer files, the config, the checkpoint.
 
-    `extra` members (TarInfo, data) are appended after the wanted ones.
+    `extra` members (TarInfo, data) are appended after the wanted ones; `tok_model` replaces the
+    bytes of the `*_tokenizer.model` member.
     """
     folder.mkdir(parents=True, exist_ok=True)
     sd = synthetic_state_dict()
     ckpt = _torch_bytes(sd if ckpt_obj is None else ckpt_obj)
     contents = {TOK_VOCAB: "▁ -0\nบาท -1\n".encode(), TOK_TXT: "▁\nบาท\n".encode(),
-                TOK_MODEL: b"\x0a\x0bnot a real sentencepiece model", CONFIG: CONFIG_YAML.encode("utf-8"),
+                TOK_MODEL: tok_model, CONFIG: CONFIG_YAML.encode("utf-8"),
                 CKPT: ckpt}
     path = folder / NEMO_NAME
     with tarfile.open(path, "w", format=tarfile.PAX_FORMAT) as tf:
@@ -184,7 +206,7 @@ def build_nemo(folder: Path, *, ckpt_obj=None, drop: tuple[str, ...] = (), extra
         offsets = {m.name: m.offset_data for m in tf.getmembers() if m.isfile()}
         names = [m.name for m in tf.getmembers()]
     return SimpleNamespace(path=path, sha=_sha(path.read_bytes()), ckpt_sha=_sha(ckpt), sd=sd,
-                           cfg=yaml.safe_load(CONFIG_YAML), offsets=offsets, names=names,
+                           tok_sha=_sha(tok_model), cfg=yaml.safe_load(CONFIG_YAML), offsets=offsets, names=names,
                            wanted_offsets={offsets[n] for n in WANTED if n in offsets and n not in drop})
 
 
@@ -230,12 +252,14 @@ def expect(monkeypatch, **values) -> None:
 
 
 def ready(tmp_path: Path, monkeypatch, **build_kw) -> SimpleNamespace:
-    """A synthetic archive whose hashes are the expected ones; an empty out folder; the oracle bytes."""
+    """A synthetic archive whose hashes are the expected ones (the tokenizer's: TOK_MODEL_BYTES,
+    whatever `tok_model` the archive holds); an empty out folder; the oracle bytes."""
     nemo = build_nemo(tmp_path / "in", **build_kw)
     st = oracle_safetensors(nemo.sd, metadata(nemo.sha, nemo.ckpt_sha))
     cj = oracle_config(nemo.cfg)
     expect(monkeypatch, EDGE_NEMO_SHA256=nemo.sha, EDGE_CKPT_SHA256=nemo.ckpt_sha,
-           EDGE_SAFETENSORS_SHA256=_sha(st), EDGE_CONFIG_SHA256=_sha(cj))
+           EDGE_SAFETENSORS_SHA256=_sha(st), EDGE_CONFIG_SHA256=_sha(cj),
+           EDGE_TOKENIZER_SHA256=_sha(TOK_MODEL_BYTES))
     out = tmp_path / "out"
     out.mkdir()
     return SimpleNamespace(nemo=nemo, out=out, st=st, cj=cj)
@@ -364,8 +388,10 @@ def test_the_command_line_shows_its_options():
 def test_a_matching_archive_converts_to_the_oracle_bytes(tmp_path, monkeypatch):
     # CONV-03 (cl. 11; dec. 3; cl. 2): the outputs are written, equal qa's oracle byte for byte,
     # and their sha256 are returned; the tensors are unchanged (int64 counter kept int64); the
-    # header metadata names the source; the JSON equals the parsed YAML; torch.load ran once,
-    # with weights_only=True; only wanted members were read; no NeMo; nothing else left in out/
+    # header metadata names the source, its keys in META_ORDER (cl. 13 (a)); the JSON equals the
+    # parsed YAML; torch.load ran once, with weights_only=True; only wanted members were read,
+    # the checkpoint, the config and (cl. 13 (b), the tokenizer hash) the `*_tokenizer.model`
+    # among them; no NeMo; nothing else left in out/
     from safetensors import safe_open
     from safetensors.torch import load_file
 
@@ -390,7 +416,8 @@ def test_a_matching_archive_converts_to_the_oracle_bytes(tmp_path, monkeypatch):
     assert st == r.st, "model.safetensors bytes differ from the oracle"
     assert len(g.loads) == 1 and g.loads[0].get("weights_only") is True, g.loads
     assert g.extracted_files() <= r.nemo.wanted_offsets, g.extracted
-    assert {r.nemo.offsets[CKPT], r.nemo.offsets[CONFIG]} <= g.extracted_files(), g.extracted
+    assert {r.nemo.offsets[CKPT], r.nemo.offsets[CONFIG], r.nemo.offsets[TOK_MODEL]} <= g.extracted_files(), \
+        g.extracted
     assert no_nemo_module() == []
 
 
@@ -438,7 +465,8 @@ def test_an_unsafe_member_refuses_the_archive_before_anything_is_extracted(tmp_p
     # CONV-06 (cl. 11: "lists the tar, rejects unsafe members"; dec. 3: "reject any path that
     # escapes"): one unsafe member, appended after the five good ones (whose hashes all match),
     # stops the command with a RuntimeError naming it; nothing extracted or read, no
-    # torch.load, nothing written. qa's reading: the archive is refused, not just the member.
+    # torch.load, nothing written. The whole archive is refused, not just the member (cl. 13 (b),
+    # the user: "Refuse unsafe archives"; "even one it would not extract").
     ti, _ = UNSAFE[case]
     r = ready(tmp_path, monkeypatch, extra=[UNSAFE[case]])
     assert ti.name in r.nemo.names, "qa self-check: the tar kept the member name as written"
@@ -530,6 +558,95 @@ def test_an_output_whose_sha256_differs_from_the_macs_refuses(tmp_path, monkeypa
     assert g.violations == []
 
 
+# ---- the tokenizer hash (cl. 13 (b): "Check tokenizer hash") ------------------------------------------
+def _refuses(entry: str, nemo: Path, out: Path, match: str) -> None:
+    """The API raises RuntimeError matching `match`; the CLI lets that error through or exits non-zero
+    (the CLI form of CONV-09)."""
+    if entry == "api":
+        with pytest.raises(RuntimeError, match=match):
+            convert(nemo, out)
+        return
+    try:
+        rc = run_cli(nemo, out)
+    except SystemExit as e:
+        rc = e.code
+    except RuntimeError as e:
+        assert re.search(match, str(e)), str(e)
+        rc = 1
+    assert rc not in (0, None), rc
+
+
+@pytest.mark.parametrize("entry", ["api", "cli"])
+@pytest.mark.parametrize("how", ["expected sha256 differs", "member changed by one byte"])
+def test_a_tokenizer_member_whose_sha256_differs_refuses_before_torch_load(tmp_path, monkeypatch, how, entry):
+    # CONV-14 (cl. 13 (b): "checks the tokenizer inside the archive against EDGE_TOKENIZER_SHA256
+    # and refuses on a mismatch"): the `.nemo` sha256 matches and every member is safe, but the
+    # `*_tokenizer.model` member's sha256 is not EDGE_TOKENIZER_SHA256 (the real value is expected
+    # while the member is synthetic; or the member differs from the expected bytes by one byte).
+    # RuntimeError naming the tokenizer (the CLI: that error, or a non-zero exit); the check comes
+    # before torch.load, so no torch.load; only wanted members read; nothing written.
+    if how == "expected sha256 differs":
+        r = ready(tmp_path, monkeypatch)
+        expect(monkeypatch, EDGE_TOKENIZER_SHA256=E.EDGE_TOKENIZER_SHA256)
+    else:
+        r = ready(tmp_path, monkeypatch, tok_model=TOK_MODEL_BYTES[:-1] + b"X")
+        assert r.nemo.tok_sha != _sha(TOK_MODEL_BYTES), "qa self-check: the member really differs"
+    g = Guard(monkeypatch)
+    _refuses(entry, r.nemo.path, r.out, "(?i)tokenizer")
+    assert g.violations == []
+    assert g.loads == [], "torch.load ran before the tokenizer check"
+    assert g.extracted_files() <= r.nemo.wanted_offsets, g.extracted
+    assert files_in(r.out) == []
+
+
+def test_the_expected_tokenizer_sha256_is_read_when_called(tmp_path, monkeypatch):
+    # CONV-15 (cl. 13 (b); the contract: expected values are read when called): one process
+    # converts a matching archive, then EDGE_TOKENIZER_SHA256 changes and the same call into a
+    # fresh folder refuses, naming the tokenizer, with no torch.load. A value cached at import
+    # or by the first call would pass the second time.
+    r = ready(tmp_path, monkeypatch)
+    g = Guard(monkeypatch)
+    convert(r.nemo.path, r.out)
+    assert (r.out / "model.safetensors").read_bytes() == r.st
+    assert len(g.loads) == 1
+    expect(monkeypatch, EDGE_TOKENIZER_SHA256="0" * 64)
+    out2 = tmp_path / "out2"
+    out2.mkdir()
+    with pytest.raises(RuntimeError, match="(?i)tokenizer"):
+        convert(r.nemo.path, out2)
+    assert len(g.loads) == 1, "torch.load ran before the tokenizer check"
+    assert g.violations == []
+    assert files_in(out2) == []
+
+
+def test_an_archive_without_the_tokenizer_model_refuses(tmp_path, monkeypatch):
+    # CONV-16 (cl. 13 (b); qa's reading: a hash that cannot be checked is not a match): an
+    # archive without the `*_tokenizer.model` member (all else matching) -> RuntimeError, no
+    # torch.load, nothing written
+    r = ready(tmp_path, monkeypatch, drop=(TOK_MODEL,))
+    g = Guard(monkeypatch)
+    with pytest.raises(RuntimeError):
+        convert(r.nemo.path, r.out)
+    assert g.violations == [] and g.loads == []
+    assert files_in(r.out) == []
+
+
+def test_the_unsafe_member_check_comes_before_the_tokenizer_check(tmp_path, monkeypatch):
+    # CONV-17 (cl. 13 (b), the order of the contract: step 2 before step 4): an archive with
+    # both an unsafe member and a wrong tokenizer is refused for the unsafe member, before any
+    # member is extracted or read (so the tokenizer is never read), with no torch.load
+    ti, _ = UNSAFE["dot-dot"]
+    r = ready(tmp_path, monkeypatch, extra=[UNSAFE["dot-dot"]])
+    expect(monkeypatch, EDGE_TOKENIZER_SHA256=E.EDGE_TOKENIZER_SHA256)
+    g = Guard(monkeypatch)
+    with pytest.raises(RuntimeError) as err:
+        convert(r.nemo.path, r.out)
+    assert Path(ti.name).name in str(err.value), str(err.value)
+    assert g.violations == [] and g.loads == []
+    assert g.extracted_files() == set(), g.extracted
+    assert files_in(r.out) == []
+
+
 # ---- static: no network, no NeMo, YAML safe_load only --------------------------------------------------
 NETWORK_MODULES = {"http", "urllib", "urllib3", "requests", "httpx", "httpx2", "httpcore", "httpcore2", "aiohttp",
                    "ftplib", "smtplib", "xmlrpc", "websocket", "websockets", "huggingface_hub", "hf_xet",
@@ -589,9 +706,12 @@ def test_the_readme_shows_the_convert_command():
 # ---- the real conversion (model gate) -------------------------------------------------------------------
 @pytest.mark.model
 def test_the_real_nemo_converts_to_the_macs_hashes(edge_path, tmp_path, monkeypatch):
-    # CONV-13 (`model`; cl. 11; models-downloaded.md §2): the real typhoon_asr_edge.nemo, with
+    # CONV-13 (`model`; cl. 11, 13; models-downloaded.md §2): the real typhoon_asr_edge.nemo, with
     # the real constants, converts into tmp_path with model.safetensors b1d44889…7a30 and
-    # model_config.json 37df1e8a…f1f9; torch.load once, weights_only=True; models/ untouched
+    # model_config.json 37df1e8a…f1f9 (exact sha256, pinned key order, cl. 13 (a)); the real
+    # tokenizer member passes the check against EDGE_TOKENIZER_SHA256 583a8eff…f1f9 (cl. 13 (b);
+    # byte-identical to the downloaded copy per the conversion record); torch.load once,
+    # weights_only=True; models/ untouched
     nemo = edge_path / NEMO_NAME
     if not nemo.is_file():
         pytest.skip(f"{nemo} not found")
