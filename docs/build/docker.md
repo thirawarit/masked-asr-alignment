@@ -2,7 +2,7 @@
 
 - Owner: devops-builder
 - Decision: 0005 §5 (side task) and §7 (verification build, CPU-only torch on Linux)
-- Files: `Dockerfile`, `.dockerignore`, this page. Plus, in `pyproject.toml` and `uv.lock`: the `[tool.uv.sources]` entry for the CPU-only torch on Linux, and the optional `animations` extra that holds Manim (see "Manim is an optional extra").
+- Files: `Dockerfile`, `.dockerignore`, this page. Plus, in `pyproject.toml` and `uv.lock`: the `[tool.uv.sources]` entry for the CPU-only torch on Linux, the optional `animations` extra that holds Manim (see "Manim is an optional extra"), and the `sentencepiece` dependency (see "sentencepiece (0010)").
 
 ## Status
 
@@ -20,6 +20,8 @@
 | No LaTeX | `latex`, `pdflatex`, `xelatex`, `lualatex`, `dvisvgm` and `tex` are absent, and there is no `texmf`/`texlive` tree |
 | Test suite | 0 failures in the container with the tests of `qa-reviewer/phase-b-verification-build` @ `9ff642c`; counts and history in "Run the test suite" |
 | Manim render | `AlignmentPathDigitYear` at `-ql` in 7.8 s, offline, scene and data read-only, no `Tex/` cache written. With the scenes at `27b5dfa`, text was clipped on the right; fixed on `manim-animator/container-font` @ `ded0d28` (Waree, text fitted to the frame). See "Render the method animations" |
+
+**Not rebuilt since `sentencepiece` was added (2026-12-09).** The image picks it up from `uv.lock` with no `Dockerfile` change; see "sentencepiece (0010)".
 
 **Not rebuilt since Manim became an optional extra (2026-12-08).** The `Dockerfile` now runs `uv sync --frozen --extra animations`, so the image should hold the same packages as above; that is checked statically and on the Mac, not by a build. See "Manim is an optional extra".
 
@@ -106,6 +108,15 @@ docker run --rm \
 
 - The slim image has no compiler and no Pango, so this fails if anything outside the extra needs a source build.
 - It downloads uv and the locked wheels, so it needs the network. Only the five mounted paths are visible to it; `models/` and `data/` are not mounted.
+
+## sentencepiece (0010)
+
+**Since 2026-12-09, `sentencepiece>=0.2.3` is in `[project].dependencies`.** User's decision, 0010 clarification 5: "Add sentencepiece (Recommended)". The edge model (`typhoon-asr-edge`) encodes candidates with its `tokenizer/tokenizer.model`.
+
+- **`uv.lock` (uv 0.7.8):** the only changes are a new `sentencepiece 0.2.3` entry from PyPI, plus one line in each of the project's `dependencies` and `requires-dist`. Nothing was removed and no other package changed version or hash. `sentencepiece` has no dependencies of its own.
+- **Wheels for Python 3.13, so there is no source build.** The lock has cp313 wheels for `macosx_11_0_arm64`, `manylinux_2_27`/`manylinux_2_28` `x86_64` and `manylinux_2_27`/`manylinux_2_28` `aarch64`. The Linux wheels need glibc 2.27 or later. Debian trixie, the image's base, has glibc 2.41.
+- **One more package in each install:** a plain `uv sync --frozen` installs one more package than the counts in "Manim is an optional extra", and so does `uv sync --frozen --extra animations`. So does the image's first `uv sync`.
+- **Docker:** the `Dockerfile` is unchanged. Both `uv sync --frozen` steps install `sentencepiece` from the lock. The build's final import check does not import it. The image was **not rebuilt**, because the Docker daemon was not running.
 
 ## Build
 
@@ -412,6 +423,7 @@ docker run --rm --network none \
 ## Open questions
 
 - **Manim as an extra (2026-12-08): the image build and the clean Linux install are not verified yet.** The Docker daemon was not running. When it is: rebuild (`docker build -t masked-asr-alignment:dev .`, the final check still imports `manim` and asserts the CPU-only torch), and run the `python:3.13-slim` check in "Manim is an optional extra".
+- **sentencepiece (2026-12-09): the image build is not verified.** When the daemon is running, rebuild and check `docker run --rm masked-asr-alignment:dev python -c "import sentencepiece"`.
 - **ANIM-01 without the extra** fails instead of skipping (see "Manim is an optional extra"). User's decision, 2026-12-08: "Skip without manim (Recommended)"; qa-reviewer makes the change in the tests.
 
 Closed:
