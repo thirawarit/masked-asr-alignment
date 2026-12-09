@@ -1,3 +1,44 @@
+## Pipeline State — v53 (2026-12-09)
+Done: the user asked, verbatim, "how to download model by manual". Answered from 0000 decision 1 and align/model.py:
+  - `hf download` with the pinned revisions into models/<repo>/ (the `.cache` metadata is needed for _check_revision)
+  - then `MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model`
+Done: the user, verbatim: "How to use GPUs for run a model in this project."
+  - answer: there is no CUDA path; device() is mps or cpu, and Linux torch is CPU-only (0005 §7)
+Done: the user, verbatim: "Draft 0009 now (Recommended)"
+Done: drafted docs/decisions/0009-cuda-gpu-support.md (Proposed, uncommitted)
+Done: the user's answers at the 0009 gate, verbatim:
+  - "Opt-in cuda extra (Recommended)"
+  - "Exact fp32, TF32 off (Recommended)"
+  - "Skip the check"
+  - "Include a CUDA image"
+  - 0009 updated to draft v2: decision 4 dropped (draft v1 text kept as superseded); decision 7 now includes a CUDA image
+Done: the user, verbatim: "yes, add the server smoke check to 0009" → 0009 draft v3, decision 9 (`pytest -m model` on cuda, plus a 5-clip run with the manifest showing cuda; the user runs it on the server)
+Done: the user, verbatim: "approve 0009 as written". 0009 is Accepted (draft v3; uncommitted); Q1 (server facts) is still open
+Dispatched (TEST_SPEC): qa Phase A `qa-reviewer/phase-a-0009-cuda`
+Done: qa Phase A `qa-reviewer/phase-a-0009-cuda` @ f87e0d6 (ea8ff8f tests, f87e0d6 catalog)
+  - 1138 items: the existing 1011 are unchanged (982 / 29); 127 new: 66 fail as expected, 35 pass, 26 skip (CDK waits for the CUDA image, SMK needs the model)
+  - a stand-in in the scratchpad passes all 131 items; 7 mutants are caught
+  - definition of done:
+    - devops step 2: PKG-01..11 and CDOC-01
+    - alignment-engineer: DEV-00..08, TF32-01..03, PROV-01..06, CDOC-02/03, SMK-02/03
+    - devops step 5: CDK-01..12, CDOC-04/05
+Lead decisions on qa's 5 questions (0009 Clarifications 1–5):
+  - the smoke check needs 0 failed AND 0 skipped
+  - the device API as proposed
+  - the provenance names as proposed
+  - the CUDA image layout stays flexible
+  - PKG-06 is kept; devops stops if there is no matching build
+GATE_MERGE: waiting for the user to merge `qa-reviewer/phase-a-0009-cuda` and to commit 0009 and this file
+Done: the user, verbatim: "merge the test branch when qa is done and make pr"
+  - a helper commits 0009 and this file, merges `qa-reviewer/phase-a-0009-cuda` @ f87e0d6 with --no-ff into `claude-opus-5-5/masked-asr-alignment`, and runs the suite (expected 1017 / 66 / 55)
+  - then the PR: if PR #2 is still open, stop before pushing (a push would add these commits to PR #2); otherwise push and open a PR into main, assigned to thirawarit
+Next: the user merges the tests
+  → devops-builder (the cuda extra and lock; the CUDA image once Q1 is answered)
+  → alignment-engineer (device, TF32, provenance)
+  → qa Phase B and the user's merge for each
+  → the user's server smoke check (decision 9)
+Earlier stage: GATE for 0009 (draft v3), waiting for the server facts (Q1: nvidia-smi, uname -m) and the user's approval of the whole document
+
 ## Pipeline State — v52 (2026-12-08)
 Done: the user, verbatim: "write pr to admin in github with claude-opus-5-5/masked-asr-alignment branch to main"; "admin" = "Me (thirawarit)"
   - origin is now https://github.com/thirawarit/masked-asr-alignment.git (the "no remote" rule in the lead's file predates it)
@@ -81,6 +122,12 @@ Stopped: the helper changed nothing
 Done: the user was asked twice. The first answer was interrupted with "ask me again"; the final answer, verbatim: "Merge into current branch"
   - the three branches merge into `claude-opus-5-5/masked-asr-alignment`, which also brings in ff3c9b0
   - local main is left unchanged; nothing is pushed
+Done: merges f38d3a2 (devops), ba377a6 (manim), 58b3d11 (qa) and state 67184c2 on `claude-opus-5-5/masked-asr-alignment`; suite 982 / 29 / 0
+Done: pushed c19fd90..67184c2 (no force); PR #2 https://github.com/thirawarit/masked-asr-alignment/pull/2
+  - "Make manim an optional 'animations' extra"
+  - assigned to thirawarit
+  - 11 commits, 13 files, +274/−43
+Current stage: idle; the user reviews and merges PR #2 on GitHub. This note is uncommitted
 Requested: the user, verbatim: "open a PR to main"
   - once the merge helper finishes, a helper pushes `claude-opus-5-5/masked-asr-alignment` (no force) and opens PR #2 into main, assigned to thirawarit
 Later, offered to the user: N1 (add build-essential to the Linux line), N5 (close the docker.md question); the Docker rebuild and the slim install check when Docker runs; pushing main to GitHub
