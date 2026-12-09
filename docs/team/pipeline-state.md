@@ -1,3 +1,15 @@
+## Pipeline State — v54 (2026-12-09)
+Done: merges 39f9187 (`alignment-engineer/cuda-device`) and 78d119f (`qa-reviewer/phase-b-cuda-device-2`); docs commit 6bced37
+  - suite 1147 = 1078 / 14 / 55 (PKG×13 and CDOC-01, both devops')
+  - the qa branch was based on origin/main 7f65a72 (PR #3 merged on GitHub), so the merge also brought in GitHub's PR #2 and #3 merge commits (no file change)
+  - origin/main is now an ancestor of HEAD
+  - the branch is 11 ahead of origin; nothing pushed
+Done: the user, verbatim: "make pr after merge"
+  - pushed a4520e0..6bced37 (no force)
+  - PR #4 https://github.com/thirawarit/masked-asr-alignment/pull/4 "0009: CUDA device selection, TF32 off, and run provenance"
+  - 9 commits, 11 files, +324/−28; assigned to thirawarit
+Current stage: BUILD for 0009. alignment-engineer's part is done; devops step 2 (the cuda extra and lock) and step 5 (the CUDA image) wait for the server facts (Q1: nvidia-smi, uname -m). This note is uncommitted
+
 ## Pipeline State — v53 (2026-12-09)
 Done: the user asked, verbatim, "how to download model by manual". Answered from 0000 decision 1 and align/model.py:
   - `hf download` with the pinned revisions into models/<repo>/ (the `.cache` metadata is needed for _check_revision)
