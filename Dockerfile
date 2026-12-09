@@ -122,7 +122,7 @@ WORKDIR /app
 # `app`, so it also checks that the non-root user can import everything).
 # /models and /data are deliberately not created: without a mount they do not
 # exist, so `data`/`model` tests skip instead of failing on an empty folder.
-RUN python -c "import cairo, manimpango, manim, torch, torchaudio, transformers, soundfile, librosa, masked_asr_alignment; assert torch.version.cuda is None, 'expected the CPU-only torch build on Linux'; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__, 'manim', manim.__version__)" \
+RUN python -c "import cairo, manimpango, manim, torch, torchaudio, transformers, soundfile, librosa, sentencepiece, masked_asr_alignment; assert torch.version.cuda is None, 'expected the CPU-only torch build on Linux'; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__, 'manim', manim.__version__)" \
  && ffmpeg -hide_banner -version > /dev/null \
  && fc-list :lang=th family | grep -q . \
  && test ! -e /models \

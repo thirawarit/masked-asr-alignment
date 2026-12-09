@@ -54,7 +54,7 @@ Checked on the host before the build (the Mac items were not re-run on 2026-12-0
   - `NUMBA_CACHE_DIR=/tmp/numba-cache`: librosa's numba cache needs a writable folder, because the venv belongs to root.
   - `PYTEST_ADDOPTS=-p no:cacheprovider`: `/app` is read-only for `app`.
 - **`/models` and `/data` are not created in the image.** If nothing is mounted they do not exist, so the `model` and `data` tests skip instead of failing on an empty folder. Code that needs them stops with a clear `FileNotFoundError: MASKED_ASR_DATA_DIR does not exist: /data`.
-- **A check at the end of the build** imports `cairo`, `manimpango`, `manim`, `torch`, `torchaudio`, `transformers`, `soundfile`, `librosa` and the project, as the `app` user. It also:
+- **A check at the end of the build** imports `cairo`, `manimpango`, `manim`, `torch`, `torchaudio`, `transformers`, `soundfile`, `librosa`, `sentencepiece` and the project, as the `app` user. It also:
   - asserts that `torch` is the CPU-only build (`torch.version.cuda is None`);
   - requires `ffmpeg` and a font that covers Thai;
   - checks that `/models` and `/data` are absent.
@@ -116,7 +116,7 @@ docker run --rm \
 - **`uv.lock` (uv 0.7.8):** the only changes are a new `sentencepiece 0.2.3` entry from PyPI, plus one line in each of the project's `dependencies` and `requires-dist`. Nothing was removed and no other package changed version or hash. `sentencepiece` has no dependencies of its own.
 - **Wheels for Python 3.13, so there is no source build.** The lock has cp313 wheels for `macosx_11_0_arm64`, `manylinux_2_27`/`manylinux_2_28` `x86_64` and `manylinux_2_27`/`manylinux_2_28` `aarch64`. The Linux wheels need glibc 2.27 or later. Debian trixie, the image's base, has glibc 2.41.
 - **One more package in each install:** a plain `uv sync --frozen` installs one more package than the counts in "Manim is an optional extra", and so does `uv sync --frozen --extra animations`. So does the image's first `uv sync`.
-- **Docker:** the `Dockerfile` is unchanged. Both `uv sync --frozen` steps install `sentencepiece` from the lock. The build's final import check does not import it. The image was **not rebuilt**, because the Docker daemon was not running.
+- **Docker:** both `uv sync --frozen` steps install `sentencepiece` from the lock, with no change to them. The build's final import check now includes `import sentencepiece`, so a missing package fails the build. The image was **not rebuilt**, because the Docker daemon was not running.
 
 ## Build
 
@@ -390,6 +390,7 @@ docker run --rm --network none \
   - **CUDA device selection in `align/`.** `device()` would need a `cuda` branch, and the fp32/precision choices and the bit-identical checks would need review on CUDA (see "Results may differ slightly" above).
   - **A larger image:** about **7–9 GB** `[ASSUMPTION]`, against 2.64 GB for the CPU image, because of the CUDA wheels (with the CUDA build, the locked wheels came to about 3.35 GB compressed for linux/amd64).
   - **On the server: the NVIDIA driver and the NVIDIA Container Toolkit,** so that `docker run --gpus all` exposes the GPU. The server is likely linux/amd64, so the image would be built there or for `--platform linux/amd64`, not on the Mac.
+  - **glibc 2.27 or later on the server**, for a `uv sync` outside Docker. The locked `sentencepiece` Linux wheels are `manylinux_2_27`/`manylinux_2_28`; with an older glibc, uv would fall back to the sdist and need a compiler. This goes with the 0009 server facts. Inside the image it does not matter: the base, Debian trixie, has glibc 2.41.
 - **Runs on a GPU are new runs,** like CPU container runs. They are not re-runs of the recorded MPS runs, and they need their own run id and the TVSpeech prior check (0004).
 
 ## Keeping secrets and data out
