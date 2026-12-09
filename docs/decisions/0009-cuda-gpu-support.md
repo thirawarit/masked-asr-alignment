@@ -114,6 +114,9 @@ These are lead decisions within the accepted text. The user can overrule any of 
 4. **The CUDA image layout stays flexible (decision 7).** devops-builder may use either `Dockerfile.cuda` or a stage in `Dockerfile`, as long as `runtime` stays the last stage. It may use a `-runtime-` or `-base-` CUDA image, but not `-devel`, and it may include animations or not. devops-builder proposes its choice when Q1 is answered, and records it in docker.md.
 5. **One torch release on every device (PKG-06) is kept.** If the CUDA index that fits the server's driver has no build of torch 2.15.0 or torchaudio 2.11.1, devops-builder stops and the user decides. The tests check the result and not how it is built, so a second extra or group to satisfy uv's `conflicts` rule is acceptable.
 
+6. **`cuda:N` (after the alignment-engineer build and qa Phase B):** N is plain ASCII digits with no leading zero, as `torch.device` requires. `cuda:01`, Thai or Arabic-Indic digits, and a trailing newline raise `ValueError`. The conftest gate in the tests uses the same pattern with fullmatch, so these values fail instead of skipping.
+7. **README test totals:** devops-builder updates them once, at the end of its step 5, using qa's numbers.
+
 ## Questions for the user (at the gate)
 1. Server facts: what do `nvidia-smi` and `uname -m` show (driver version, CUDA version, GPU count, x86_64 or aarch64)?
 2. Install style: (a) opt-in `cuda` extra (Recommended), or (b) CUDA as the Linux default.

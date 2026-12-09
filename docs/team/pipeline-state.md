@@ -32,6 +32,61 @@ GATE_MERGE: waiting for the user to merge `qa-reviewer/phase-a-0009-cuda` and to
 Done: the user, verbatim: "merge the test branch when qa is done and make pr"
   - a helper commits 0009 and this file, merges `qa-reviewer/phase-a-0009-cuda` @ f87e0d6 with --no-ff into `claude-opus-5-5/masked-asr-alignment`, and runs the suite (expected 1017 / 66 / 55)
   - then the PR: if PR #2 is still open, stop before pushing (a push would add these commits to PR #2); otherwise push and open a PR into main, assigned to thirawarit
+Done: docs commit 4cd804e, merge a4520e0 (no conflicts); suite 1138 = 1017 / 66 (all in the 0009 files) / 55
+Done: PR #2 was merged on GitHub on 2026-12-08 as origin/main 69b82d3, with the same tree as 67184c2
+  - the helper stopped because origin/main is not an ancestor of HEAD (1 / 4)
+Lead decision: push and open the PR as is. The only difference is GitHub's merge commit, which has no file change; no extra merge commit is added
+Done: pushed 67184c2..a4520e0 (no force)
+  - PR #3 https://github.com/thirawarit/masked-asr-alignment/pull/3 "0009: CUDA GPU support, decision and tests (implementation to follow)"
+  - 4 commits, 12 files, +1627/−10; mergeable; assigned to thirawarit
+Current stage: BUILD for 0009
+  - next: alignment-engineer (DEV, TF32, PROV, CDOC-02/03, SMK-02/03), which doesn't need the server facts
+  - devops step 2 (PKG) and step 5 (CDK) wait for the server facts (Q1)
+  - this note is uncommitted
+Done: the user, verbatim: "start alignment-engineer on the device and TF32 build"
+Dispatched (BUILD): alignment-engineer `alignment-engineer/cuda-device` from a4520e0
+  - definition of done: DEV-00..08, TF32-01..03, PROV-01..06, CDOC-02/03, and SMK-02/03 with the model on
+  - next: qa Phase B, then the user merges
+Done: alignment-engineer `alignment-engineer/cuda-device` @ cb5a3d7 (d447b5a code, cb5a3d7 README)
+  - Mac suite 1069 / 14 / 55; the 14 failures are PKG×13 and CDOC-01, both devops'
+  - model on MPS 22 / 0 skipped; on cpu 22; with cuda on the Mac all 22 skip with qa's reason
+  - the builder's decisions:
+    - `cuda:01` is rejected
+    - TF32 is set on every load_model_a call
+    - encoder_states goes through load_model_a
+    - the README states "22 passed" for the server
+Lead decisions on the builder's questions:
+  - (1) devops updates the README "not in pyproject yet / not built yet" lines when the extra and the image land
+  - (2) the README test totals are updated by devops in its final docs pass, after qa's count; qa proposes in Phase B
+  - (3) the conftest regex is qa's call, in Phase B
+Dispatched: qa Phase B `qa-reviewer/phase-b-cuda-device`
+Done: qa Phase B: PASS, no blocking (`qa-reviewer/phase-b-cuda-device` @ 424f139; 2af6896 tightens the conftest gate to device()'s pattern, 1147 items)
+  - counts reproduced; after the merge, expected 1078 / 14 / 55
+  - N1: README:162 still says MPS or CPU
+  - N2: name the data folders the model tests need
+  - N3, N4: wait for devops
+  - N5: the totals, updated at the end of devops step 5
+Lead decisions:
+  - `cuda:N` rule confirmed (0009 Clarification 6)
+  - N1 and N2 fixed on the builder branch before the merge (README only)
+  - N5 as proposed (Clarification 7)
+Dispatched: alignment-engineer README fix (N1, N2)
+Done: alignment-engineer 3569733, README only
+  - N1 (line 162) and N2 (the data list for the model tests)
+  - a missing tvspeech.jsonl with data/raw present makes E2E-03 fail rather than skip; the README says so
+  - suite 1069 / 14 / 55; CDOC-02/03 pass
+  - README-only, so no qa re-check (the lead's call; the text checks run)
+Done: the user, verbatim: "do short qa review, commit and merge"
+  - qa does a short re-check of 3569733 on its branch
+  - if it passes, a helper merges both branches with --no-ff into `claude-opus-5-5/masked-asr-alignment` and commits 0009 (clarifications 6–7) and this file; no push
+Done: qa short re-check of 3569733: PASS (`qa-reviewer/phase-b-cuda-device-2` @ 634c4cc, a fast-forward of 424f139 with the addendum)
+  - scratch merge 1147 = 1078 / 14 / 55
+  - note: the synthetic items also need data/raw/ unless MASKED_ASR_DATA_DIR is set (covered by E2E-03)
+  - all earlier open questions are settled (Clarifications 6–7, N1 fixed)
+Dispatched: a helper merges with --no-ff, in order, into `claude-opus-5-5/masked-asr-alignment`, then commits 0009 and this file; no push:
+  - `alignment-engineer/cuda-device` @ 3569733
+  - `qa-reviewer/phase-b-cuda-device-2` @ 634c4cc
+Earlier GATE_MERGE: waiting for the user to merge `alignment-engineer/cuda-device` @ 3569733 and `qa-reviewer/phase-b-cuda-device` @ 424f139 (expected 1147 items, 1078 / 14 / 55)
 Next: the user merges the tests
   → devops-builder (the cuda extra and lock; the CUDA image once Q1 is answered)
   → alignment-engineer (device, TF32, provenance)
