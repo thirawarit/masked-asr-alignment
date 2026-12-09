@@ -2,7 +2,7 @@
 
 - Owner: devops-builder
 - Decision: 0005 §5 (side task) and §7 (verification build, CPU-only torch on Linux)
-- Files: `Dockerfile`, `.dockerignore`, this page. Plus, in `pyproject.toml` and `uv.lock`: the `[tool.uv.sources]` entry for the CPU-only torch on Linux, the optional `animations` extra that holds Manim (see "Manim is an optional extra"), and the `sentencepiece` dependency (see "sentencepiece (0010)").
+- Files: `Dockerfile`, `.dockerignore`, this page. Plus, in `pyproject.toml` and `uv.lock`: the `[tool.uv.sources]` entry for the CPU-only torch on Linux, the optional `animations` extra that holds Manim (see "Manim is an optional extra"), and the `sentencepiece` and `pyyaml` dependencies (see "sentencepiece (0010)" and "pyyaml (0010)").
 
 ## Status
 
@@ -20,6 +20,8 @@
 | No LaTeX | `latex`, `pdflatex`, `xelatex`, `lualatex`, `dvisvgm` and `tex` are absent, and there is no `texmf`/`texlive` tree |
 | Test suite | 0 failures in the container with the tests of `qa-reviewer/phase-b-verification-build` @ `9ff642c`; counts and history in "Run the test suite" |
 | Manim render | `AlignmentPathDigitYear` at `-ql` in 7.8 s, offline, scene and data read-only, no `Tex/` cache written. With the scenes at `27b5dfa`, text was clipped on the right; fixed on `manim-animator/container-font` @ `ded0d28` (Waree, text fitted to the frame). See "Render the method animations" |
+
+**Not rebuilt since `pyyaml` became a direct dependency (2026-12-10).** No package changed; the only `Dockerfile` change is `yaml` in the final import check. See "pyyaml (0010)".
 
 **Not rebuilt since `sentencepiece` was added (2026-12-09).** The image picks it up from `uv.lock` with no `Dockerfile` change; see "sentencepiece (0010)".
 
@@ -54,7 +56,7 @@ Checked on the host before the build (the Mac items were not re-run on 2026-12-0
   - `NUMBA_CACHE_DIR=/tmp/numba-cache`: librosa's numba cache needs a writable folder, because the venv belongs to root.
   - `PYTEST_ADDOPTS=-p no:cacheprovider`: `/app` is read-only for `app`.
 - **`/models` and `/data` are not created in the image.** If nothing is mounted they do not exist, so the `model` and `data` tests skip instead of failing on an empty folder. Code that needs them stops with a clear `FileNotFoundError: MASKED_ASR_DATA_DIR does not exist: /data`.
-- **A check at the end of the build** imports `cairo`, `manimpango`, `manim`, `torch`, `torchaudio`, `transformers`, `soundfile`, `librosa`, `sentencepiece` and the project, as the `app` user. It also:
+- **A check at the end of the build** imports `cairo`, `manimpango`, `manim`, `torch`, `torchaudio`, `transformers`, `soundfile`, `librosa`, `sentencepiece`, `yaml` and the project, as the `app` user. It also:
   - asserts that `torch` is the CPU-only build (`torch.version.cuda is None`);
   - requires `ffmpeg` and a font that covers Thai;
   - checks that `/models` and `/data` are absent.
@@ -117,6 +119,14 @@ docker run --rm \
 - **Wheels for Python 3.13, so there is no source build.** The lock has cp313 wheels for `macosx_11_0_arm64`, `manylinux_2_27`/`manylinux_2_28` `x86_64` and `manylinux_2_27`/`manylinux_2_28` `aarch64`. The Linux wheels need glibc 2.27 or later. Debian trixie, the image's base, has glibc 2.41.
 - **One more package in each install:** a plain `uv sync --frozen` installs one more package than the counts in "Manim is an optional extra", and so does `uv sync --frozen --extra animations`. So does the image's first `uv sync`.
 - **Docker:** both `uv sync --frozen` steps install `sentencepiece` from the lock, with no change to them. The build's final import check now includes `import sentencepiece`, so a missing package fails the build. The image was **not rebuilt**, because the Docker daemon was not running.
+
+## pyyaml (0010)
+
+**Since 2026-12-10, `pyyaml>=6.0.3` is in `[project].dependencies`.** User's decision, 0010 clarification 13 (c): "Yes, add it (Recommended)". The edge conversion command (`masked_asr_alignment.align.edge_convert`) imports `yaml`; before this, `pyyaml` was installed only because `transformers` (and `huggingface-hub`) depend on it.
+
+- **`uv.lock` (uv 0.7.8, `uv lock --offline`):** the only changes are one line in each of the project's `dependencies` and `requires-dist`. `pyyaml` stays at **6.0.3**, the version already locked, with the same hashes. No package was added, removed or changed version.
+- **Same installs as before:** `pyyaml` was already installed by every `uv sync`, so the package counts do not change.
+- **Docker:** the `uv sync --frozen` steps are unchanged. The build's final import check now includes `import yaml`, so a missing package fails the build. The image was **not rebuilt**.
 
 ## Build
 
@@ -425,6 +435,7 @@ docker run --rm --network none \
 
 - **Manim as an extra (2026-12-08): the image build and the clean Linux install are not verified yet.** The Docker daemon was not running. When it is: rebuild (`docker build -t masked-asr-alignment:dev .`, the final check still imports `manim` and asserts the CPU-only torch), and run the `python:3.13-slim` check in "Manim is an optional extra".
 - **sentencepiece (2026-12-09): the image build is not verified.** When the daemon is running, rebuild and check `docker run --rm masked-asr-alignment:dev python -c "import sentencepiece"`.
+- **pyyaml (2026-12-10): the image build is not verified.** When the daemon is running, rebuild; the final check imports `yaml`.
 - **ANIM-01 without the extra** fails instead of skipping (see "Manim is an optional extra"). User's decision, 2026-12-08: "Skip without manim (Recommended)"; qa-reviewer makes the change in the tests.
 
 Closed:
