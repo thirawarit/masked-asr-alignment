@@ -1,8 +1,8 @@
 """CTC emissions of model A, 0001 §5.1 (0002 clarifications 5-6).
 
-Computed once per clip in fp32 (on MPS when available) and returned on the CPU,
-ready for `align.ctc.force_align`, which does not run on MPS. Reuse the result
-for every candidate of the clip.
+Computed once per clip in fp32 on the model's device (CUDA, MPS or CPU; 0009)
+and returned on the CPU, ready for `align.ctc.force_align`, which runs on the
+CPU. Reuse the result for every candidate of the clip.
 """
 
 from __future__ import annotations
@@ -36,6 +36,8 @@ def clip_log_probs(audio: np.ndarray, sr: int) -> torch.Tensor:
         lp = torch.log_softmax(logits.float(), dim=-1)[0]
     if m.device == "mps":
         torch.mps.synchronize()
+    elif m.device.startswith("cuda"):
+        torch.cuda.synchronize(m.device)
     lp = lp.to("cpu").clone()
     if lp.shape != (n_frames, VOCAB_SIZE):
         raise RuntimeError(f"unexpected emission shape {tuple(lp.shape)}")
