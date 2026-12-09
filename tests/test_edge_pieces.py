@@ -8,6 +8,11 @@ spaced candidates, because candidate texts and offsets change; span offsets from
 
 Interface proposed by qa (docs/quality/catalog.md, "0010"):
 
+    masked_asr_alignment.numbers.normalize
+        prenormalize(text, *, zwsp_as_space=True) -> str
+            # zwsp_as_space=False (edge, decision 8; clarification 8 (b)): U+200B, U+200C,
+            # U+200D and U+FEFF are all removed; the default keeps model A's behaviour
+            # (U+200B becomes a space) so its runs reproduce
     masked_asr_alignment.numbers.candidates
         make_candidates(text, span, other_spans=(), *, spaced=False) -> list[Candidate]
             # spaced=True (edge, decision 8): the transcript's own spaces are kept and runs
@@ -35,12 +40,13 @@ Interface proposed by qa (docs/quality/catalog.md, "0010"):
             # encodings[i] = (ids, offsets) of candidates[i]; W = union over the main pair of
             # candidate_window(piece frame ranges, *span_pieces(...)); every candidate scored on
             # W; n_pieces = its span pieces; per_piece = sum over W / n_pieces; TooFewFrames
-            # (align.ctc) if a main candidate does not fit
+            # (align.ctc) if a main candidate does not fit; a variant that does not fit is left
+            # out of the returned list (the driver counts it, clarification 9)
         digit_leak_pieces(log_probs, window, *, threshold, digit_ids=EDGE_DIGIT_PIECE_IDS)
             -> (max digit-piece posterior over W, flagged = max > threshold)
 
-qa reading, to confirm (catalog question 2): a span piece that reaches outside the span
-only by the space before it (`▁ยี่สิบ` after "ราคา ") is not `piece_cross`.
+Clarification 8 (a), confirmed: a span piece that reaches outside the span only by the
+space before it (`▁ยี่สิบ` after "ราคา ") is not `piece_cross`.
 """
 
 from __future__ import annotations
@@ -57,7 +63,7 @@ ZW = ("​", "‌", "‍", "﻿")
 # ---- spaced candidates (decision 8) -------------------------------------------------------------
 def _cands(transcript: str, which: int = 0, spoken: bool = False):
     n = mod("numbers")
-    text = n.prenormalize(transcript)
+    text = n.prenormalize(transcript, zwsp_as_space=False)
     spans = n.recover_spoken_spans(text) if spoken else n.detect_spans(text)
     spans = [s for s in spans if not s.single_digit]
     span = spans[which]
@@ -71,7 +77,10 @@ SPACED = [
      "สองศูนย์", "ยี่สิบ"),
     ("ราคา 20 บาท ต่อชิ้น", "ราคา สองศูนย์บาท ต่อชิ้น", "ราคา ยี่สิบบาท ต่อชิ้น", "สองศูนย์บาท", "ยี่สิบบาท"),
     ("ราคา   20 บาท  ต่อชิ้น.", "ราคา สองศูนย์บาท ต่อชิ้น", "ราคา ยี่สิบบาท ต่อชิ้น", "สองศูนย์บาท", "ยี่สิบบาท"),
-    ("ราคา‌พิเศษ 20 บาท", "ราคาพิเศษ สองศูนย์บาท", "ราคาพิเศษ ยี่สิบบาท", "สองศูนย์บาท", "ยี่สิบบาท"),
+    ("ราคา\u200cพิเศษ 20 บาท", "ราคาพิเศษ สองศูนย์บาท", "ราคาพิเศษ ยี่สิบบาท", "สองศูนย์บาท", "ยี่สิบบาท"),
+    ("ราคา\u200bพิเศษ 20 บาท", "ราคาพิเศษ สองศูนย์บาท", "ราคาพิเศษ ยี่สิบบาท", "สองศูนย์บาท", "ยี่สิบบาท"),
+    ("ราคา\ufeff 20 บาท\u200d ต่อชิ้น", "ราคา สองศูนย์บาท ต่อชิ้น", "ราคา ยี่สิบบาท ต่อชิ้น", "สองศูนย์บาท",
+     "ยี่สิบบาท"),
     ("ในปี 2567 มีการเลือกตั้งทั่วประเทศ", "ในปีสองห้าหกเจ็ด มีการเลือกตั้งทั่วประเทศ",
      "ในปีสองพันห้าร้อยหกสิบเจ็ด มีการเลือกตั้งทั่วประเทศ", "ปีสองห้าหกเจ็ด", "ปีสองพันห้าร้อยหกสิบเจ็ด"),
     ("รุ่น iPhone 15 ขายดี", "รุ่น หนึ่งห้า ขายดี", "รุ่น สิบห้า ขายดี", "หนึ่งห้า", "สิบห้า"),
@@ -84,7 +93,8 @@ SPACED = [
 @pytest.mark.parametrize("transcript, digit, cardinal, r_digit, r_cardinal", SPACED, ids=[s[0][:12] for s in SPACED])
 def test_spaced_candidates(transcript, digit, cardinal, r_digit, r_cardinal):
     # CANDS-E01 (decision 8): the transcript's spaces kept, runs collapsed, none at the ends,
-    # zero-width characters removed (ZWNJ here), punctuation and Latin words removed as before,
+    # zero-width characters removed (ZWNJ, ZWSP, BOM, ZWJ; never a space, clarification 8 (b)),
+    # punctuation and Latin words removed as before,
     # no space inside a reading, the span-edge spaces as in the transcript; offsets point at
     # the reading
     c = _cands(transcript)
@@ -118,8 +128,7 @@ TRANSCRIPTS = [s[0] for s in SPACED] + [
 def test_spaced_candidate_invariants(transcript):
     # CANDS-E04 (decision 8): for every candidate, main or variant: no zero-width character, no
     # double space, no space at either end, no whitespace inside the reading, and the same
-    # context left and right of the reading in every candidate of the span. (Whether U+200B
-    # becomes a space or nothing is not pinned; prenormalize maps it to a space today.)
+    # context left and right of the reading in every candidate of the span
     cands = list(_cands(transcript).values())
     ctx = set()
     for c in cands:
@@ -129,6 +138,24 @@ def test_spaced_candidate_invariants(transcript):
         assert reading and not any(ch.isspace() for ch in reading), c
         ctx.add((c.text[:c.span_start], c.text[c.span_end:]))
     assert len(ctx) == 1, ctx
+
+
+@pytest.mark.parametrize("zw", ZW, ids=["U+200B", "U+200C", "U+200D", "U+FEFF"])
+def test_edge_prenormalize_removes_zero_width_characters(zw):
+    # CANDS-E06 (decision 8; clarification 8 (b): "U+200B, U+200C, U+200D and U+FEFF are
+    # removed, not turned into spaces"): also at the ends and before ๆ
+    pre = mod("numbers").prenormalize
+    assert pre(f"ราคา{zw}พิเศษ 20 บาท", zwsp_as_space=False) == "ราคาพิเศษ 20 บาท"
+    assert pre(f"{zw}ไป{zw}ที่ 20 บาท{zw}", zwsp_as_space=False) == "ไปที่ 20 บาท"
+    assert pre(f"ช้า{zw}ๆ", zwsp_as_space=False) == "ช้าช้า"
+
+
+def test_model_a_prenormalize_is_unchanged():
+    # CANDS-E07 (clarification 6b: model A stays available so old runs reproduce): by default
+    # U+200B still becomes a space and the other three are removed (a guard; passes now)
+    pre = mod("numbers").prenormalize
+    assert pre("ราคา\u200bพิเศษ 20 บาท") == "ราคา พิเศษ 20 บาท"
+    assert pre("ราคา\u200cพิเศษ\u200d 20\ufeff บาท") == "ราคาพิเศษ 20 บาท"
 
 
 def test_unspaced_candidates_are_unchanged():
@@ -246,6 +273,21 @@ def test_score_span_edge_needs_the_main_pair_to_fit():
     lp = E.random_log_probs(3)
     with pytest.raises(mod("align.ctc").TooFewFrames):
         mod("scoring.span_score").score_span_edge(lp, _candidates()[:2], ENC[:2], blank=E.BLANK)
+
+
+def test_a_variant_that_does_not_fit_is_left_out():
+    # PCE-07 (clarification 9: "A variant that cannot be aligned is skipped and counted; the main
+    # span is not excluded for it"): 8 frames fit both mains (4 and 3 pieces) but not a variant
+    # of 7 pieces with 4 repeats (11 frames); the mains are scored exactly as without it
+    C = mod("numbers.candidates").Candidate
+    lp = E.random_log_probs(8, seed=4)
+    variant = C("cardinal_v", False, "ab zzzzzcd", 3, 8)
+    enc = ([10, 40, 40, 40, 40, 40, 13], [(0, 2), (2, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 10)])
+    s = mod("scoring.span_score")
+    got = s.score_span_edge(lp, _candidates()[:2] + [variant], ENC[:2] + [enc], blank=E.BLANK)
+    want = s.score_span_edge(lp, _candidates()[:2], ENC[:2], blank=E.BLANK)
+    assert [c.reading for c in got] == ["digit", "cardinal"]
+    assert [(tuple(c.window), c.sum_logprob) for c in got] == [(tuple(c.window), c.sum_logprob) for c in want]
 
 
 def test_score_span_edge_needs_one_main_pair():

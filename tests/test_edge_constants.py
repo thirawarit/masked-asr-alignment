@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+from pathlib import Path
 
 import pytest
 
@@ -107,6 +109,30 @@ def test_edge_thresholds_are_unset_or_positive_floats():
         assert v is None or (isinstance(v, float) and v > 0.0), (name, v)
     if c.EDGE_LEAK_THRESHOLD is not None:
         assert c.EDGE_LEAK_THRESHOLD < 1.0
+
+
+RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+DECISION_0010 = Path(__file__).resolve().parents[1] / "docs" / "decisions" / "0010-model-typhoon-asr-edge.md"
+
+
+def test_the_approved_tvspeech_run_is_a_named_constant():
+    # CONE-11 (clarification 6: an edge FLEURS run needs "the run id the user approved, as
+    # recorded in the decision log"): EDGE_TVSPEECH_APPROVED_RUN_ID exists; None until the
+    # user approves, then a plain run folder name (no path separator)
+    c = k()
+    assert hasattr(c, "EDGE_TVSPEECH_APPROVED_RUN_ID")
+    v = c.EDGE_TVSPEECH_APPROVED_RUN_ID
+    assert v is None or (isinstance(v, str) and RUN_ID.fullmatch(v)), v
+
+
+def test_the_approved_tvspeech_run_is_in_the_decision_log():
+    # CONE-12 (clarification 6): once set, the id appears in 0010's decision log, where the lead
+    # records the user's approval; while None there is nothing to check
+    v = getattr(k(), "EDGE_TVSPEECH_APPROVED_RUN_ID", None)
+    if v is None:
+        return
+    assert DECISION_0010.is_file(), DECISION_0010
+    assert v in DECISION_0010.read_text(encoding="utf-8"), f"{v} is not recorded in {DECISION_0010.name}"
 
 
 def test_the_30_second_limit_stays():

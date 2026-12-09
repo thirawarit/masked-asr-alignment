@@ -12,20 +12,39 @@ Interface proposed by qa (docs/quality/catalog.md, "0010"):
 
     masked_asr_alignment.eval.run.run_dataset(manifest, out_dir, *, model="edge",
         eps=None, eps_dec=None, leak_threshold=None, ...)            # other keywords unchanged
-        # model "edge" (the default, decision 1) or "model_a" (only if the lead keeps model A
-        # runnable, retirement option K). For edge: eps and leak_threshold default to
+        # model "edge" (the default, decision 1) or "model_a" (opt-in, clarification 6b; its
+        # behaviour unchanged). For edge: eps and leak_threshold default to
         # constants.EDGE_EPS / EDGE_LEAK_THRESHOLD, read when called; eps_dec must be None.
         # ValueError, before the model loads and with nothing written, when:
         #   - an edge threshold is None and not given (calibration runs pass both);
         #   - the dataset is FLEURS and EDGE_EPS or EDGE_LEAK_THRESHOLD is None, or the run's
-        #     eps / leak_threshold differ from them (decision 11: fixed before any edge FLEURS run).
+        #     eps / leak_threshold differ from them (decision 11: fixed before any edge FLEURS run);
+        #   - the dataset is FLEURS and the edge gate fails (clarification 6, below);
+        #   - an edge run is given `prior_check_summary` (the 0002 prior check is model A's).
+        # The edge FLEURS gate (clarification 6; qa's mechanism): `tvspeech_run` is the folder
+        # of a finished edge TVSpeech run; its run id is the folder name. Refused unless
+        #   - constants.EDGE_TVSPEECH_APPROVED_RUN_ID is set (the lead sets it, and records it
+        #     in 0010's decision log, after the user approves that run's TVSpeech accuracy) and
+        #     equals the folder name;
+        #   - the folder holds all four run files (a finished run);
+        #   - its summary.json has dataset "tvspeech", model "edge", model_revision
+        #     EDGE_REVISION, eps == EDGE_EPS, leak_threshold == EDGE_LEAK_THRESHOLD, and selected
+        #     every manifest clip (exclusions.clips n_selected == n_manifest; no --limit run).
+        # No accuracy pass mark is applied (the user reviews). A FLEURS run that passes writes
+        # summary.json `fleurs_report_gate` {"reportable": true, "tvspeech_run_id": <id>,
+        # "approved_run_id": <id>} and run_manifest.json `tvspeech_run_id`.
+        # An edge TVSpeech run has no prior check (`prior_check` null; main() returns 0); its
+        # summary keeps silver_accuracy and n_silver for the user's review.
         # Never calls model A or the 0002 decoder. Candidates: make_candidates(..., spaced=True);
         # pieces: align.pieces.encode_target (an <unk> skips the clip: `vocab_skip`); scores:
         # scoring.span_score.score_span_edge; leak: digit_leak_pieces(threshold=leak_threshold).
         # Counted items (exclusions.counts[reason][format] + overall): `too_few_frames` (a main
         # candidate does not fit: span excluded, run continues), `digit_leak` (scored, left out
-        # of the main win rate), `piece_cross` (scored), `vocab_skip`, and the others as before.
-    eval.run.main(argv): adds --model {edge,model_a} (default edge), --eps, --leak-threshold.
+        # of the main win rate), `piece_cross` (scored), `vocab_skip`, `variant_too_few_frames`
+        # (a variant does not fit: no record for it, the span stays, clarification 9), and the
+        # others as before. Edge text: prenormalize(..., zwsp_as_space=False) (clarification 8 (b)).
+    eval.run.main(argv): adds --model {edge,model_a} (default edge), --eps, --leak-threshold,
+        --tvspeech-run DIR.
     Records (scores.jsonl) add: model ("edge"), n_pieces, per_piece, piece_cross,
         span_piece_cross; scorer is "ctc"; the decoder fields are null.
     summary.json and run_manifest.json add: model ("edge"), model_id (EDGE_ID), model_revision
@@ -36,7 +55,6 @@ Interface proposed by qa (docs/quality/catalog.md, "0010"):
     FLEURS on edge (decision 13 (a)): summary.json `main_split` "test"; `summary` (and
         `group_ci`) over test-split clips only; `validation_summary` over the dev clips;
         `validation_caveat` the decision 13 sentence.
-    The FLEURS gate compares `model` and `model_revision` too (decision 12: never pooled).
     eval.winners and eval.resummarize accept an edge run (eps_dec null when model is "edge",
         still refused for model A); winners' span_duration uses the run's frame_seconds.
 """
@@ -80,9 +98,29 @@ def fake(tmp_path, monkeypatch):
     return EdgeFake(tmp_path, monkeypatch)
 
 
+APPROVED = "20261210-edge-tvspeech-full-fake"
+
+
+def _approved(fake) -> Path:
+    """A finished edge TVSpeech run with the fake's constants, approved (clarification 6)."""
+    run = getattr(fake, "_approved_run", None)
+    if run is None:
+        man = fake.manifest("tvspeech", "tvspeech", TV)
+        run = fake.run(man, APPROVED).out_dir
+        fake.approve(run)
+        fake._approved_run = run
+    return run
+
+
+def _fleurs_manifest(fake) -> Path:
+    return fake.manifest("fleurs_th_th", "fleurs_th_th", FLEURS, clip_seconds=SECONDS, splits=SPLITS,
+                         dropped=[{"clip_id": "test/long1.wav", "duration_s": 31.2}])
+
+
 def _fleurs(fake, out="out_fleurs", **kw):
-    man = fake.manifest("fleurs_th_th", "fleurs_th_th", FLEURS, clip_seconds=SECONDS, splits=SPLITS,
-                        dropped=[{"clip_id": "test/long1.wav", "duration_s": 31.2}])
+    if "tvspeech_run" not in kw:
+        kw["tvspeech_run"] = _approved(fake)
+    man = _fleurs_manifest(fake)
     return man, fake.run(man, out, **kw)
 
 
@@ -113,17 +151,20 @@ def test_edge_is_the_default_model():
 def test_an_edge_run_writes_its_four_files_and_never_calls_model_a_or_the_decoder(fake):
     # ERUN-02 (decisions 1, 5; 0001 §9): the run completes with model A and the 0002 decoder
     # poisoned, writes exactly its 4 files in out_dir, and loads edge once
+    _approved(fake)
+    calls = fake.load_calls
     before = _tree(fake.tmp)
     _, out = _fleurs(fake)
-    assert _tree(fake.tmp) - before == {f"out_fleurs/{f}" for f in FILES}
-    assert fake.load_calls == 1
+    assert _tree(fake.tmp) - before == {f"out_fleurs/{f}" for f in FILES} | {
+        "data/interim/manifests/fleurs_th_th.jsonl", "data/interim/manifests/fleurs_th_th.meta.json"}
+    assert fake.load_calls == calls + 1
 
 
 def test_edge_records(fake):
     # ERUN-03 (decisions 9, 12; 0001 §6): one record per candidate, model "edge", scorer "ctc",
     # no decoder values; every candidate of a span on the same W; per_piece = sum / n_pieces;
-    # the crossing price span is span_piece_cross, the room span is not (qa reading: its
-    # pieces reach out only by the space before the span)
+    # the crossing price span is span_piece_cross, the room span is not (clarification 8 (a):
+    # its pieces reach out only by the space before the span)
     _, out = _fleurs(fake)
     recs = _records(out)
     assert recs and all(r["model"] == "edge" and r["scorer"] == "ctc" for r in recs)
@@ -214,23 +255,31 @@ def test_edge_runs_use_the_edge_thresholds_not_model_a_s(fake, monkeypatch):
 def test_a_fleurs_edge_run_refuses_unfixed_thresholds(tmp_path, monkeypatch):
     # ERUN-08 (decision 11: fixed on TTS and TVSpeech "before any edge FLEURS run"): with
     # EDGE_EPS / EDGE_LEAK_THRESHOLD None, a FLEURS run raises ValueError, even with explicit
-    # values, before the model loads and with nothing written
+    # values and an approved TVSpeech run made with them, before the model loads and with
+    # nothing written
     fake = EdgeFake(tmp_path, monkeypatch, fixed=False)
+    tv = fake.run(fake.manifest("tvspeech", "tvspeech", TV), APPROVED, eps=0.05, leak_threshold=0.5).out_dir
+    fake.approve(tv)
+    calls = fake.load_calls
     man = fake.manifest("fleurs_th_th", "fleurs_th_th", FLEURS, clip_seconds=SECONDS, splits=SPLITS)
     for kw in ({}, {"eps": 0.05, "leak_threshold": 0.5}):
         with pytest.raises(ValueError):
-            fake.run(man, "out", **kw)
-    assert fake.load_calls == 0
+            fake.run(man, "out", tvspeech_run=tv, **kw)
+    assert fake.load_calls == calls
     assert not (tmp_path / "out").exists() or not any((tmp_path / "out").iterdir())
 
 
 @pytest.mark.parametrize("kw", [{"eps": 0.051}, {"leak_threshold": 0.45}])
 def test_a_fleurs_edge_run_refuses_other_thresholds(fake, kw):
-    # ERUN-09 (decision 11: "not changed afterwards"): a FLEURS edge run cannot override them
-    man = fake.manifest("fleurs_th_th", "fleurs_th_th", FLEURS, clip_seconds=SECONDS, splits=SPLITS)
+    # ERUN-09 (decision 11: "not changed afterwards"): a FLEURS edge run cannot override them,
+    # even with the approved TVSpeech run
+    tv = _approved(fake)
+    calls = fake.load_calls
+    man = _fleurs_manifest(fake)
     with pytest.raises(ValueError):
-        fake.run(man, "out", **kw)
-    assert fake.load_calls == 0
+        fake.run(man, "out", tvspeech_run=tv, **kw)
+    assert fake.load_calls == calls
+    assert not (fake.tmp / "out").exists()
 
 
 def test_calibration_runs_before_the_thresholds_are_fixed(tmp_path, monkeypatch):
@@ -249,21 +298,140 @@ def test_calibration_runs_before_the_thresholds_are_fixed(tmp_path, monkeypatch)
     assert s["model"] == "edge"
 
 
-def test_a_model_a_tvspeech_run_does_not_open_the_fleurs_gate(fake):
-    # ERUN-11 (decision 12: model A and edge results are never pooled; decision 11): a FLEURS
-    # edge run gated on a model A TVSpeech summary is not reportable, with `model` named
-    _, first = _fleurs(fake, out="probe")
-    commit = _json(first.out_dir / "summary.json")["git_commit"]
-    a_summary = fake.tmp / "a_tv_summary.json"
-    a_summary.write_text(json.dumps({
-        "dataset": "tvspeech", "eps": fake.eps, "eps_dec": None, "leak_threshold": fake.leak, "git_commit": commit,
-        "prior_check": {"flag": False, "gap_points": 0.0},
-        "exclusions": {"clips": {"n_manifest": 570, "n_selected": 570, "n_error": 0}},
-    }), encoding="utf-8")
-    _, out = _fleurs(fake, out="gated", prior_check_summary=a_summary)
+# ---- the edge FLEURS gate (clarification 6) -------------------------------------------------------
+def _copy_run(fake, src: Path, edit=None, drop: str | None = None) -> Path:
+    """A copy of `src` under another parent with the same folder name (so the same run id)."""
+    import shutil
+
+    dst = fake.tmp / "copies" / src.name
+    assert not dst.exists()
+    shutil.copytree(src, dst)
+    if drop:
+        (dst / drop).unlink()
+    if edit:
+        doc = _json(dst / "summary.json")
+        edit(doc)
+        (dst / "summary.json").write_text(json.dumps(doc), encoding="utf-8")
+    return dst
+
+
+def _refused(fake, out="gated", **kw):
+    calls = fake.load_calls
+    man = _fleurs_manifest(fake)
+    with pytest.raises(ValueError):
+        fake.run(man, out, **kw)
+    assert fake.load_calls == calls, "the gate must refuse before the model loads"
+    assert not (fake.tmp / out).exists() or not any((fake.tmp / out).iterdir())
+
+
+def test_the_gate_opens_for_the_approved_run(fake):
+    # GATE-E01 (clarification 6: "TVSpeech run + review"): a finished edge TVSpeech run, made with
+    # the fixed constants and recorded as approved, lets the FLEURS run start; summary.json and
+    # run_manifest.json name it. No accuracy pass mark: the fake TVSpeech run is all ties.
+    tv = _approved(fake)
+    _, out = _fleurs(fake, tvspeech_run=tv)
     gate = _json(out.out_dir / "summary.json")["fleurs_report_gate"]
-    assert gate["reportable"] is False
-    assert "model" in gate["settings_mismatches"]
+    assert gate["reportable"] is True
+    assert gate["tvspeech_run_id"] == gate["approved_run_id"] == APPROVED
+    assert _json(out.out_dir / "run_manifest.json")["tvspeech_run_id"] == APPROVED
+
+
+def test_the_gate_needs_a_tvspeech_run(fake):
+    # GATE-E02 (clarification 6): no tvspeech_run -> refused, even with an approved id recorded
+    _approved(fake)
+    _refused(fake, tvspeech_run=None)
+
+
+def test_the_gate_needs_an_approved_id(fake, monkeypatch):
+    # GATE-E03 (clarification 6: "the one the user approved, as recorded"): nothing approved yet
+    tv = _approved(fake)
+    monkeypatch.setattr(mod("constants"), "EDGE_TVSPEECH_APPROVED_RUN_ID", None)
+    _refused(fake, tvspeech_run=tv)
+
+
+def test_the_gate_needs_the_approved_run_itself(fake):
+    # GATE-E04 (clarification 6): another finished edge TVSpeech run with the same constants,
+    # but not the approved one -> refused
+    _approved(fake)
+    other = fake.run(fake.manifest("tvspeech", "tvspeech", TV), "20261211-edge-tvspeech-full-other").out_dir
+    _refused(fake, tvspeech_run=other)
+
+
+@pytest.mark.parametrize("drop", sorted(FILES))
+def test_the_gate_needs_a_finished_run(fake, drop):
+    # GATE-E05 (clarification 6: "a finished edge TVSpeech run"): the approved id, but a folder
+    # missing one of the four run files -> refused
+    tv = _copy_run(fake, _approved(fake), drop=drop)
+    _refused(fake, tvspeech_run=tv)
+
+
+def _set(key, value):
+    def edit(doc):
+        doc[key] = value
+    return edit
+
+
+def _partial(doc):
+    doc["exclusions"]["clips"]["n_selected"] = doc["exclusions"]["clips"]["n_manifest"] - 1
+
+
+MISMATCH = {
+    "fleurs dataset": _set("dataset", "fleurs_th_th"),
+    "model A run": _set("model", "model_a"),
+    "no model key": lambda d: d.pop("model"),
+    "other revision": _set("model_revision", "0" * 40),
+    "other eps": _set("eps", 0.051),
+    "other leak threshold": _set("leak_threshold", 0.45),
+    "a --limit run": _partial,
+}
+
+
+@pytest.mark.parametrize("name", sorted(MISMATCH))
+def test_the_gate_needs_an_edge_tvspeech_run_with_the_same_constants(fake, name):
+    # GATE-E06 (clarification 6: "a finished edge TVSpeech run made with those same constants";
+    # decision 12: model A and edge are never pooled): the approved id on a run whose summary.json
+    # is not an edge TVSpeech run at EDGE_REVISION with EDGE_EPS / EDGE_LEAK_THRESHOLD over the
+    # whole manifest -> refused (a model A TVSpeech run, also with the 0002 prior check passed)
+    tv = _copy_run(fake, _approved(fake), edit=MISMATCH[name])
+    _refused(fake, tvspeech_run=tv)
+
+
+def test_an_edge_run_refuses_the_model_a_prior_check(fake):
+    # GATE-E07 (clarification 6 replaces the 0002 prior check for edge): passing a model A
+    # prior-check summary to an edge run is refused, with or without the approved run
+    a_summary = fake.tmp / "a_tv_summary.json"
+    a_summary.write_text(json.dumps({"dataset": "tvspeech", "prior_check": {"flag": False, "gap_points": 0.0}}),
+                         encoding="utf-8")
+    _refused(fake, out="g1", prior_check_summary=a_summary, tvspeech_run=_approved(fake))
+    _refused(fake, out="g2", prior_check_summary=a_summary)
+
+
+def test_an_edge_tvspeech_run_has_no_prior_check(fake):
+    # GATE-E08 (clarification 6: the user reviews edge's TVSpeech accuracy; no fixed pass mark):
+    # the run computes no 0002 prior check and keeps the silver-label accuracy for the review
+    s = _json(_approved(fake) / "summary.json")
+    assert s.get("prior_check") is None
+    o = s["summary"]["overall"]
+    assert "silver_accuracy" in o and o["n_silver"] == 0  # every fake span ties
+    assert s["exclusions"]["clips"]["n_selected"] == s["exclusions"]["clips"]["n_manifest"] == len(TV)
+
+
+def test_the_cli_passes_the_tvspeech_run(fake):
+    # GATE-E09 (clarification 6): `--tvspeech-run DIR` on the CLI; refused (non-zero exit or
+    # ValueError) without it
+    tv = _approved(fake)
+    man = _fleurs_manifest(fake)
+    rc = mod("eval.run").main(["--manifest", str(man), "--out", str(fake.tmp / "cli_f"), "--data-root",
+                               str(fake.data), "--tvspeech-run", str(tv)])
+    assert rc == 0
+    assert _json(fake.tmp / "cli_f" / "summary.json")["fleurs_report_gate"]["tvspeech_run_id"] == APPROVED
+    try:
+        rc2 = mod("eval.run").main(["--manifest", str(man), "--out", str(fake.tmp / "cli_g"), "--data-root",
+                                    str(fake.data)])
+    except (ValueError, SystemExit) as e:
+        rc2 = getattr(e, "code", 2) or 2
+    assert rc2 != 0
+    assert not (fake.tmp / "cli_g" / "summary.json").exists()
 
 
 # ---- FLEURS split (decision 13 (a)) ----------------------------------------------------------------
@@ -324,10 +492,41 @@ def test_the_cli_runs_edge_by_default(fake):
     man = fake.manifest("tvspeech", "tvspeech", TV)
     rc = mod("eval.run").main(["--manifest", str(man), "--out", str(fake.tmp / "cli"),
                                "--data-root", str(fake.data)])
-    assert rc in (0, 3)
+    assert rc == 0  # no 0002 prior check on edge (clarification 6), so never the STOP exit 3
     assert _json(fake.tmp / "cli" / "summary.json")["model"] == "edge"
     with pytest.raises(SystemExit):
         mod("eval.run").main(["--manifest", str(man), "--out", str(fake.tmp / "cli2"), "--model", "model_b"])
+
+
+# ---- zero-width characters and variants that do not fit (clarifications 8 (b), 9) -----------------
+def test_zero_width_characters_are_removed_in_edge_texts(fake):
+    # ERUN-19 (decision 8; clarification 8 (b)): a transcript with U+200B inside a word gives
+    # candidate texts with the character removed, not a space
+    man = fake.manifest("tvspeech", "tvspeech", {"vidZwsp0004_700_800": "ราคา\u200bพิเศษ ยี่สิบ บาท"})
+    out = fake.run(man, "out_zw")
+    texts = {r["reading"]: r["text"] for r in _records(out) if r["main"]}
+    assert texts == {"cardinal": "ราคาพิเศษ ยี่สิบบาท", "digit": "ราคาพิเศษ สองศูนย์บาท"}
+
+
+def test_a_variant_that_does_not_fit_is_skipped_and_counted(fake, monkeypatch):
+    # ERUN-20 (clarification 9: "A variant that cannot be aligned is skipped and counted; the
+    # main span is not excluded for it"): in a 5.5 s clip (69 frames) the phone mains need 43 and
+    # 62 frames; the "โอ" variants are made to need 79 and 117 (all pieces one id, so blanks
+    # between them). Both variants are skipped and counted; the span is scored and in n_main.
+    def enc(text):
+        ids, offs = E.fake_encode(text)
+        return ([77] * len(ids) if "โอแปด" in text else ids), offs
+
+    monkeypatch.setattr(mod("align.pieces"), "encode", enc)
+    man = fake.manifest("tts_kanya", "tts_kanya", {"phone01": "โทร 081-234-5678 ได้เลย"}, seconds=5.5)
+    out = fake.run(man, "out_var")
+    recs = _records(out)
+    assert {r["reading"] for r in recs} == {"digit", "cardinal"}
+    s = _json(out.out_dir / "summary.json")
+    c = s["exclusions"]["counts"]
+    assert c["variant_too_few_frames"]["phone"] == 2 and c["variant_too_few_frames"]["overall"] == 2
+    assert c.get("too_few_frames", {}).get("overall", 0) == 0
+    assert s["summary"]["overall"]["n_spans"] == s["summary"]["overall"]["n_main"] == 1
 
 
 # ---- model A history stays readable (decision 1) ---------------------------------------------------

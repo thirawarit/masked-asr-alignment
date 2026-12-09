@@ -152,6 +152,9 @@ class EdgeFake:
     `token_char_offsets` raise AssertionError if called.
     The edge thresholds are set on `constants` (`EDGE_EPS`, `EDGE_LEAK_THRESHOLD`) unless
     `fixed=False`, which sets both to None (not yet fixed, decision 11).
+    `EDGE_TVSPEECH_APPROVED_RUN_ID` starts as None (no TVSpeech run approved yet,
+    clarification 6); `approve(run_dir)` sets it to the run folder's name, as the lead
+    does after the user's review.
     """
 
     def __init__(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, fixed: bool = True,
@@ -162,6 +165,7 @@ class EdgeFake:
         consts = mod("constants")
         monkeypatch.setattr(consts, "EDGE_EPS", eps if fixed else None, raising=False)
         monkeypatch.setattr(consts, "EDGE_LEAK_THRESHOLD", leak if fixed else None, raising=False)
+        monkeypatch.setattr(consts, "EDGE_TVSPEECH_APPROVED_RUN_ID", None, raising=False)
         self.eps, self.leak = eps, leak
         self.models = tmp_path / "models"
         (self.models / EDGE_DIRNAME).mkdir(parents=True)
@@ -214,6 +218,12 @@ class EdgeFake:
         kw.setdefault("n_resamples", 50)
         kw.setdefault("model", "edge")
         return mod("eval.run").run_dataset(manifest, self.tmp / out, data_root=self.data, **kw)
+
+    def approve(self, run_dir: Path) -> str:
+        """Record `run_dir` as the user-approved edge TVSpeech run (0010 cl. 6); its id is the folder name."""
+        rid = Path(run_dir).name
+        self.mp.setattr(mod("constants"), "EDGE_TVSPEECH_APPROVED_RUN_ID", rid, raising=False)
+        return rid
 
 
 # ---- model A runs after the edge build (0010 decision 1; catalog "Retirement") -----------------
