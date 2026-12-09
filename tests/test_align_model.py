@@ -100,14 +100,15 @@ def test_load_tokenizer_real_is_fast(models_path, monkeypatch):
 
 @pytest.mark.model
 def test_load_model_a_real(models_path, monkeypatch):
-    # MOD-08: loaded once (cached), proj_out tied to the decoder embedding (0002 ch. 3), fp32
+    # MOD-08: loaded once (cached), proj_out tied to the decoder embedding (0002 ch. 3), fp32,
+    # on the device device() selects (0009 dec. 2, 9: cuda, mps or cpu; was `in ("mps", "cpu")`)
     import torch
 
     monkeypatch.setenv("MASKED_ASR_MODELS_DIR", str(models_path))
     m = model().load_model_a()
     assert m is model().load_model_a()
     assert m.symbols == VOCAB_SYMBOLS
-    assert m.device in ("mps", "cpu")
+    assert m.device == model().device()
     assert m.whisper.proj_out.weight.data_ptr() == m.whisper.model.decoder.embed_tokens.weight.data_ptr()
     assert next(m.whisper.parameters()).dtype == torch.float32
     assert next(m.head.parameters()).dtype == torch.float32

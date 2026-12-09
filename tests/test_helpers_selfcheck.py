@@ -42,6 +42,68 @@ def test_model_tests_are_gated_by_env(monkeypatch, value, enabled):
     assert conftest.model_tests_enabled() is enabled
 
 
+def _fake_devices(monkeypatch, cuda: bool, mps: bool, n_cuda: int) -> None:
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: cuda)
+    monkeypatch.setattr(torch.cuda, "device_count", lambda: n_cuda)
+    monkeypatch.setattr(torch.backends.mps, "is_available", lambda: mps)
+
+
+@pytest.mark.parametrize(
+    ("value", "cuda", "mps", "n_cuda", "skips"),
+    [
+        (None, False, False, 0, False),
+        ("", False, False, 0, False),
+        ("cpu", False, False, 0, False),
+        ("mps", False, True, 0, False),
+        ("mps", True, False, 1, True),
+        ("cuda", True, False, 1, False),
+        ("cuda", False, True, 0, True),
+        ("cuda:0", False, False, 0, True),
+        ("cuda:1", True, False, 2, False),
+        ("cuda:1", True, False, 1, True),
+        ("gpu", False, False, 0, False),  # invalid: not skipped, so device() fails loudly
+    ],
+)
+def test_model_device_gate(monkeypatch, value, cuda, mps, n_cuda, skips):
+    # SELF-05 (0009 decision 9): a requested device this machine lacks skips the `model` tests,
+    # with a reason that names MASKED_ASR_DEVICE and the value
+    import conftest
+
+    _fake_devices(monkeypatch, cuda, mps, n_cuda)
+    if value is None:
+        monkeypatch.delenv("MASKED_ASR_DEVICE", raising=False)
+    else:
+        monkeypatch.setenv("MASKED_ASR_DEVICE", value)
+    reason = conftest.model_device_skip_reason()
+    assert (reason is not None) is skips
+    if skips:
+        assert f"MASKED_ASR_DEVICE={value}" in reason
+
+
+def test_model_device_gate_marks_only_model_items(monkeypatch, tmp_path):
+    # SELF-06 (0009 decision 9): with MASKED_ASR_RUN_MODEL=1 and MASKED_ASR_DEVICE=cuda on a machine
+    # without CUDA, collection skips each `model` item with the device reason and leaves the others
+    import conftest
+
+    _fake_devices(monkeypatch, cuda=False, mps=True, n_cuda=0)
+    monkeypatch.setenv("MASKED_ASR_RUN_MODEL", "1")
+    monkeypatch.setenv("MASKED_ASR_DEVICE", "cuda")
+    monkeypatch.setenv("MASKED_ASR_MODELS_DIR", str(tmp_path))
+
+    class Item:
+        def __init__(self, *kw):
+            self.keywords, self.marks = set(kw), []
+
+        def add_marker(self, m):
+            self.marks.append(m)
+
+    model_item, plain = Item("model"), Item()
+    conftest.pytest_collection_modifyitems(None, [model_item, plain])
+    assert [m.name for m in model_item.marks] == ["skip"]
+    assert "MASKED_ASR_DEVICE=cuda" in model_item.marks[0].kwargs["reason"]
+    assert plain.marks == []
+
+
 def test_torchaudio_forced_align_reference_path():
     # SELF-03
     lp = peaked_log_probs(["a", "a", "b", "-", "c", "d", "d", "-", "e", "-"])
