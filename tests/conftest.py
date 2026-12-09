@@ -55,7 +55,10 @@ def model_tests_enabled() -> bool:
 
 
 DEVICE_ENV = "MASKED_ASR_DEVICE"
-_DEVICE_VALUE = re.compile(r"^(?:cuda(?::(\d+))?|mps|cpu)$")
+# The same rule as align.model.device(), used with fullmatch: ASCII digits only (`\d` would take Thai or
+# Arabic-Indic digits), no leading zero (torch rejects "cuda:01"), and no trailing newline (`$` allows one).
+# A value this rejects is not skipped, so device() fails on it with its ValueError (Phase B of 0009).
+_DEVICE_VALUE = re.compile(r"cuda(?::(0|[1-9][0-9]*))?|mps|cpu")
 
 
 def model_device_skip_reason() -> str | None:
@@ -66,7 +69,7 @@ def model_device_skip_reason() -> str | None:
     tests then fail on `align.model.device()`'s ValueError, which is louder.
     """
     want = os.environ.get(DEVICE_ENV, "")
-    m = _DEVICE_VALUE.match(want)
+    m = _DEVICE_VALUE.fullmatch(want)
     if not want or m is None:
         return None
     import torch
