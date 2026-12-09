@@ -148,6 +148,18 @@ These are lead decisions within the accepted text:
     - A "finished" TVSpeech run must cover the whole manifest, so a `--limit` run doesn't count.
     - The git commits of the two runs are not compared.
     - Zero-width removal for edge goes through `prenormalize(..., zwsp_as_space=False)`. Model A's default is unchanged, so old runs reproduce.
+11. **A conversion command is committed (decided by the user, 2026-12-09; extends decision 3).** The answer, verbatim: "Commit a convert command (Recommended)".
+    - alignment-engineer adds a command to the 0010 build that turns `typhoon_asr_edge.nemo` into `model.safetensors` and `model_config.json`, so a server can download the `.nemo` and convert it itself. The command:
+      - verifies the `.nemo` sha256 (`5a66e44b…aa3b9`) first;
+      - lists the tar, rejects unsafe members, and extracts only the checkpoint, config and tokenizer;
+      - loads with `torch.load(weights_only=True)` only, and stops if that refuses;
+      - reads the config with `yaml.safe_load`;
+      - makes no network calls and imports no NeMo;
+      - writes its outputs and checks their sha256 against the Mac's: `model.safetensors` `b1d44889…7a30`, `model_config.json` `37df1e8a…f1f9`.
+    - It is the **only** place in the project allowed to unpickle anything, and only with `weights_only=True`.
+    - qa's SAFE-E tests must allow exactly this module and nothing else. qa adjusts them before or with the build.
+    - The edge loader itself still loads only `model.safetensors`.
+    - The README replaces "There is no conversion command in this repository" with the command.
 4. **The offline install workaround is accepted.** Exact lock pins with `--no-deps`, including torch's runtime dependencies, all from the local cache; nothing was fetched.
 
 ## Open questions for the user (at the gate)

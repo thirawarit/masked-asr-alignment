@@ -68,6 +68,19 @@ Dispatched (SIDE_TASK): evaluation-analyst `evaluation-analyst/readme-model-cuda
 Done: the user, verbatim: "merge the 0010 test branch and commit"
   - a helper commits 0010 and this file
   - then merges `qa-reviewer/phase-a-0010-edge` @ 0a03eb6 with --no-ff into `claude-opus-5-5/masked-asr-alignment`; no push
+Done: evaluation-analyst `evaluation-analyst/readme-model-cuda` @ 778388b (README only, +130/−5)
+  - the model A and edge download steps, files listed positionally (all verified with --dry-run)
+  - a CUDA section: the install shown inline as "not available yet", so CDOC-01 still fails for devops
+  - suite unchanged at 1078 / 14 / 55
+Correction to the earlier `--include` note: in hf 2.4.0, `--include a b c` treats b and c as file names and drops a, with a UserWarning. The earlier note had it the other way round. The user is told
+Done: the user, verbatim: "Commit a convert command (Recommended)" → 0010 clarification 11 (a convert module, the only place with weights_only=True; qa adjusts SAFE-E)
+Done: the user, verbatim: "Short qa, then merge" (README)
+  - qa short PASS: `qa-reviewer/phase-b-readme-model-cuda` @ 94f9d60
+  - N1: lines to update when the 0010 build lands; N2: a small wording point
+Done: docs commit 3f8cb20; merge 5b2596e (`qa-reviewer/phase-a-0010-edge`, no conflicts)
+  - suite 1337 = 1109 / 116 failed / 34 errors / 78 skipped; all failures are in test_edge_* or the 14 known 0009 items
+  - 10 more pass and 10 fewer skip than qa's count; which ones is unknown, probably environment-gated (models present). Noted, not blocking
+Dispatched: a helper merges `evaluation-analyst/readme-model-cuda` @ 778388b and `qa-reviewer/phase-b-readme-model-cuda` @ 94f9d60, then commits 0010 cl. 11 and this file
 Next (BUILD for 0010), in parallel:
   - devops (sentencepiece)
   - alignment-engineer (loader, check, pieces, W, leak)
