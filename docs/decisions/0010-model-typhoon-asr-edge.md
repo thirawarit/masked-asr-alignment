@@ -1,0 +1,179 @@
+# 0010: Replace model A with `typhoon-ai/typhoon-asr-edge` (amends 0000 decision 1 and its download conditions; 0001 §3, §5, §6, §7; 0002; 0004 decision 2)
+
+- Status: **Accepted** on 2026-12-09 (draft v1 with the options chosen). The user's answers at the gate, verbatim:
+  - Loader check (decision 6): "Published outputs (Recommended)". This approves the download of the 4 `eval/*.jsonl` files (2 `ctc_greedy`, 2 `tdt_greedy`; 1,323,646 bytes, text only). The option said "1.3 MB" and that it was a separate download approval. The lead's message to data-curator wrongly said "4 `*.ctc_greedy`" files; there are only 2. The approved size covers all 4, and all 4 were downloaded. The loader check uses `eval/tvspeech.ctc_greedy.jsonl`.
+  - Pieces across the span edge (decision 9): "Widen W, flag it (Recommended)", so option (a)
+  - FLEURS (decision 13): "Test split main (Recommended)", so option (a)
+  - The whole: "Approve 0010"
+- Date: 2026-12-09
+- Author: research-lead
+- Based on:
+  - docs/research/asr-models.md §8 (asr-model-scout, v3, 2026-12-09);
+  - the code in src/masked_asr_alignment/align/.
+- The user's words, verbatim:
+  - Request: "I want to change a model to `typhoon-ai/typhoon-asr-edge`."
+  - Role: "Replace model A"
+  - Download: "Approve, convert once". The question read: "Do you approve downloading it (about 0.133 GB, the .nemo file plus tokenizer files, skipping the pickle in keyword_boosting/) and a one-time conversion to .safetensors in an isolated, offline setup, recording both hashes?"
+  - Loader: "Write our own loader"
+  - Scorer: "Edge CTC only"
+
+## What the model is (from §8; V = verified there)
+- **Repo and revision:** `typhoon-ai/typhoon-asr-edge` @ `da33d5b3ddb219e9151baf2b4429dfe50cfdc0f8`. The weights file is `typhoon_asr_edge.nemo` (133,335,040 bytes, sha256 `5a66e44b…aa3b9`), last changed in `e45f5c9`.
+- **Licence:** CC-BY-SA-4.0 weights, Apache-2.0 code; not gated. V
+- **Architecture** (V):
+  - 33.1M parameters, FastConformer encoder (16 layers, d_model 256, 8× subsampling), trained from scratch;
+  - a TDT main head plus an auxiliary CTC head over 2,048 SentencePiece pieces plus blank;
+  - **80 ms frames (12.5 fps)**;
+  - no attention decoder.
+- **Vocabulary:** Arabic digits appear only as single pieces; there are no Thai digits; ๆ is present. The published greedy outputs contain no Arabic digits. V
+- **Training data:** 4,219 h, labels made by agreement of three teacher models; how they wrote numbers is not stated. FLEURS Thai train is included. MPS support is not stated.
+
+## Decisions taken by the user (recorded)
+1. **Edge replaces model A** as the project's model. Model A (`typhoon-whisper-medium-ctc` on `typhoon-whisper-medium`) is **retired**. Its runs and reports stay as history, labelled "model A", and are never pooled with edge results.
+2. **Download (approved, ≈ 0.133 GB):** the files in §8.4's "minimum" rows at `da33d5b`, skipping `keyword_boosting/` and `eval/`. data-curator downloads them to `models/typhoon-asr-edge/` with `hf download`, so the revision records exist. The `.nemo` is not opened during the download.
+3. **A one-time pickle exception, for conversion only (amends 0000 "Conditions on the downloads"):**
+   - Done once, by alignment-engineer, in an **isolated environment**:
+     - a scratch venv outside the repo;
+     - **network off**;
+     - no NeMo import.
+   - Steps:
+     1. List the `.nemo` tar first. Extract only the weights checkpoint, the model config YAML and the tokenizer files, and reject any path that escapes the extraction folder.
+     2. Load the checkpoint with `torch.load(..., weights_only=True)` only. **If `weights_only=True` refuses the file, stop and ask the user; `weights_only=False` is never used.**
+     3. Read the config with `yaml.safe_load` only.
+     4. Save the state dict as `models/typhoon-asr-edge/model.safetensors`, plus `model_config.json`, the parsed YAML as plain data.
+   - Record the sha256 of the `.nemo`, of the inner checkpoint and of the output `.safetensors`, in docs/research/models-downloaded.md.
+   - Check that the tokenizer inside the archive is byte-identical to the downloaded `tokenizer/tokenizer.model`.
+   - From then on, **project code loads only the `.safetensors` file**, and the rule ".safetensors only, nothing unpickled" applies again in full.
+4. **Our own loader, no NeMo dependency.** alignment-engineer re-implements:
+   - the feature front end: 80-bin log-mel, 25 ms window, 10 ms hop, NeMo's normalization;
+   - the FastConformer encoder;
+   - the CTC output layer.
+
+   They are built from the converted state dict and config, as was done for model A's head. NeMo is never added to `pyproject.toml`.
+5. **Scorer: edge's CTC head only.** The Whisper decoder scorer of 0002 is retired with model A, so 0002 changes 1–5 and its decoder clarifications no longer apply to new runs. The 3.06 GB model A files may stay on disk to reproduce old runs.
+
+## Proposed changes (each one needs the user's approval)
+6. **Loader check: does our loader match the original?** (Recommended: **(a)**.)
+   - (a) **Against the published greedy outputs.** Download the 4 `eval/*.ctc_greedy.jsonl` files (1,323,646 bytes ≈ 1.3 MB, text only; **a separate download approval**). Run our loader's greedy CTC decode on the TVSpeech clips and compare it with `eval/tvspeech.ctc_greedy.jsonl`.
+     - Pass: identical text on ≥ 99 % of the 570 clips `[ASSUMPTION]`. Every mismatch is listed.
+     - No NeMo is needed.
+   - (b) Also run NeMo itself once in a second isolated venv and compare log-probs (max |Δ| ≤ 1e-4 `[ASSUMPTION]`). This needs downloading NeMo and about 23 packages into that venv, and NeMo builds the model from the archive's config. Only if (a) is not decisive.
+7. **Frame rate and limits (amends 0001 §5.1):**
+   - 80 ms frames; `base_frames_per_sec` becomes 12.5; `frames_to_seconds` and W are recomputed. Clips stay ≤ 30 s (the training range is 0.3–30 s).
+   - `forced_align` needs enough frames for the target pieces. A candidate that cannot be aligned is **skipped and logged**, never forced. If one candidate of a span fails, the span is excluded as `too_few_frames`.
+   - **Known weakness:** a typical number span gets about 6 frames instead of about 25, so per-frame scores are coarser. Ties may become more common; that is reported as is.
+8. **Text and pieces (amends 0001 §3.5 and §3.6):**
+   - **Spaces:** keep the transcript's own spaces. Inside a candidate reading there are no spaces, and the spaces at the span edges are kept as in the transcript. SentencePiece encodes the text normally, with `▁`. The old "remove all spaces" rule (and 0002 cl. 17 for zero-width characters) is replaced: zero-width characters are still removed, and runs of spaces are collapsed to one.
+   - **Vocabulary check:** a candidate must encode with **no `<unk>` piece**. Otherwise the clip is skipped and logged. This replaces the 80-character check.
+   - ๆ expansion, Thai-digit conversion, abbreviations and punctuation rules (0001 §3.1–3.4) stay as they are. Edge writes repetition out, so expanding ๆ matches its outputs.
+9. **Pieces that cross the span edge (main scorer; replaces 0002 change 4 for CTC).** (Recommended: **(a)**.)
+   - (a) **Widen W.** Encode each full candidate normally, the canonical way. W is the union, over both candidates, of the frames of every piece that overlaps the span's characters. A span whose W was widened is flagged `piece_cross` and counted per format. Both readings are still scored on the same frames (0001 §5.3 holds).
+   - (b) Encode left context, span and right context separately and join the ids. W then matches the span exactly, but the text is cut into pieces in a way the model never saw in training.
+10. **Digit leak (amends 0001 §7 and 0002 change 1).**
+    - The detector stays: the maximum Arabic-digit-piece posterior over W from the unconstrained emissions. If it is above the threshold, the span is flagged `digit_leak`.
+    - With no decoder, flagged spans are **excluded from the main win rate and reported as a count and share per format** (0001 §7 option (a)).
+    - The threshold of 0.5 is re-checked on TVSpeech before FLEURS (decision 11).
+11. **Thresholds are set again before FLEURS (amends 0004 decision 2).**
+    - ε, in nats per frame at 80 ms frames, and the leak threshold are fixed again on the TTS and TVSpeech sets, by the 0004 procedure, **before any edge FLEURS run**, and are not changed afterwards.
+    - Model A's ε = 0.02 is not carried over. ε_dec no longer applies.
+12. **Scores and report (0001 §6 and §8):**
+    - The span score is unchanged: the mean best-path log-prob per frame over the shared W.
+    - The per-character sensitivity check stays, and a per-piece one is added.
+    - The sentence-level cross-check uses edge's full CTC loss.
+    - Every report states the model, revision and frame rate. "TVSpeech and FLEURS results are never pooled" stays, and model A and edge results are never pooled either.
+13. **FLEURS training overlap.** Edge's training includes FLEURS Thai train, and FLEURS keeps only **test** speakers apart from train. (Recommended: **(a)**.)
+    - (a) **The main FLEURS edge result uses the test split only.** The validation split is reported separately, with the caveat "edge's training data includes FLEURS Thai train; validation speakers may overlap with it."
+    - (b) Both splits together, with that caveat.
+14. **Number style of the training labels.** Unknown (§8.3). Every edge report carries the caveat: "How edge's training labels wrote numbers is not stated; a preference for one reading may reflect the label convention rather than the audio."
+15. **Devices:** 0009 applies unchanged: `MASKED_ASR_DEVICE`, CUDA, MPS, CPU, fp32 with TF32 off. MPS is not stated for edge. The smoke test checks it; if MPS fails, edge runs on the CPU, where a 33M model is fast enough `[ASSUMPTION]`.
+16. **Model tests:** the 3 GB memory note in 0002 cl. 11 no longer applies, since edge is about 0.13 GB. The `MASKED_ASR_RUN_MODEL=1` gate stays.
+
+## What stays the same
+- the research question (0001 §1);
+- data and clip rules (§2);
+- spans and candidates (§4);
+- the shared window W (§5.3, with decision 9);
+- the tie rule's form;
+- the bootstrap and group CIs (0004 §3);
+- report formats (0005 §4);
+- winners files (0007/0008);
+- TSV input (0006).
+
+## Clarifications after the conversion (`alignment-engineer/edge-conversion` @ db7fe0b)
+The conversion passed: `weights_only=True` loaded a plain OrderedDict of 667 tensors, nothing was dropped, and the round trip is exact. The hashes are recorded in docs/research/models-downloaded.md §2.
+
+These are lead decisions within the accepted text:
+1. **Front-end defaults the YAML does not state.** The loader uses:
+   - NeMo's usual defaults: pre-emphasis 0.97, log guard 2^-24, power 2, centered STFT, std + 1e-5, no dither at inference;
+   - the stored `window` and `fb` tensors.
+
+   These are `[ASSUMPTION]`. They are named constants in the code, and the decision 6 check against the published greedy outputs validates them. qa pins them as constants, not as truth.
+2. **The 16 int64 `num_batches_tracked` counters stay int64.** They are not used at inference. All weights are fp32, which is what "fp32" in decision 3 meant.
+3. **Blank id 2048 is provisional** until the decision 6 loader check passes. It rests on the head shape (2,049 = 2,048 + 1) and NeMo's layout. qa's tests treat it as a named constant, and the decision 6 check confirms it.
+5. **Tokenizer (decided by the user, 2026-12-09).** The answer, verbatim: "Add sentencepiece (Recommended)".
+   - `sentencepiece` is added to `pyproject.toml` and `uv.lock` by devops-builder. The lock diff may touch only that package.
+   - Candidates are encoded with the downloaded `tokenizer/tokenizer.model` (sha256 `583a8eff…f1f9`).
+   - No pure-Python re-implementation.
+6. **FLEURS gate (decided by the user, 2026-12-09; replaces the 0002 prior check for edge).** The answer, verbatim: "TVSpeech run + review (Recommended)".
+   - Edge first runs on TVSpeech to fix ε and the leak threshold (decision 11).
+   - The user then sees edge's accuracy against TVSpeech's silver labels and approves.
+   - Only then may an edge FLEURS run start. There is no fixed pass mark.
+   - In code, an edge FLEURS run refuses unless:
+     - the edge constants are fixed;
+     - it is given the run id of a finished edge TVSpeech run made with those same constants;
+     - that run id is the one the user approved, as recorded in the decision log.
+6b. **Model A code (decided by the user, 2026-12-09).** The answer, verbatim: "Keep, opt-in (Recommended)".
+   - Edge is the default model.
+   - Model A stays available with `model="model_a"` / `--model model_a`, so old runs can be reproduced.
+   - All existing model A tests stay (qa option K).
+   - `conftest.models_dir()` must not depend on model A's files being present for edge tests.
+7. **Literal report forms (lead):** qa's proposals are adopted:
+   - the `*-edge-*-run.md` naming;
+   - a `Model:` line;
+   - a `Settings:` line without eps_dec;
+   - the sentence "Model A and edge results are never pooled.";
+   - a `## Validation split` heading.
+
+   The existing model A reports are final history and are **not edited**; their file names already identify them.
+8. **qa's readings (lead):**
+   - (a) a piece that reaches outside the span only by its leading `▁` does not trigger `piece_cross`: confirmed;
+   - (b) U+200B, U+200C, U+200D and U+FEFF are **removed**, not turned into spaces, as decision 8 says;
+   - (c) the frame formula n//160+1 followed by three halvings: confirmed, and the loader check (decision 6) is the final test;
+   - (d) `make_candidates(..., spaced=...)` as the switch: confirmed.
+9. **Denominators (lead):** `digit_leak_share` and `piece_cross_share` are over all spans of the row. The per-piece score is the sum over W divided by the number of span pieces. A **variant** that cannot be aligned is skipped and counted; the main span is not excluded for it. Variants are secondary (0005 §3).
+10. **FLEURS gate mechanism (lead, after qa Phase A round 2 @ 0a03eb6).** qa's proposal is adopted:
+    - The approved run id lives in the constant `constants.EDGE_TVSPEECH_APPROVED_RUN_ID`, None until approved. A constant rather than a docs file, because the code and the Docker image cannot rely on docs/.
+    - After the user approves a TVSpeech run, a builder sets the constant on the lead's instruction. The same id is recorded here in 0010, with the user's words.
+    - The edge FLEURS run takes `--tvspeech-run DIR` and refuses unless the gate conditions hold.
+    - A "finished" TVSpeech run must cover the whole manifest, so a `--limit` run doesn't count.
+    - The git commits of the two runs are not compared.
+    - Zero-width removal for edge goes through `prenormalize(..., zwsp_as_space=False)`. Model A's default is unchanged, so old runs reproduce.
+4. **The offline install workaround is accepted.** Exact lock pins with `--no-deps`, including torch's runtime dependencies, all from the local cache; nothing was fetched.
+
+## Open questions for the user (at the gate)
+1. Loader check: (a) against the published greedy outputs, which needs the 1.3 MB `eval/` download approved (Recommended), or (a) + (b) NeMo once?
+2. Pieces crossing the span edge: (a) widen W and flag `piece_cross` (Recommended), or (b) encode the segments separately?
+3. FLEURS: (a) test split as the main result, with validation separate and caveated (Recommended), or (b) both splits with a caveat?
+4. Approve 0010 as a whole (decisions 6–16)?
+
+## Order of work, after approval
+1. data-curator finishes the approved download (decision 2) and, if approved, the `eval/` files.
+2. alignment-engineer does the one-time conversion (decision 3) and reports the hashes. If `weights_only=True` refuses, stop and go to the user.
+3. qa-reviewer Phase A writes tests for decisions 3–13:
+   - conversion records;
+   - the loader contract;
+   - frame rate and W;
+   - spacing and `<unk>`;
+   - `piece_cross`;
+   - leak exclusion;
+   - the threshold-fixing order;
+   - report labels and caveats;
+   - the FLEURS split rule.
+4. Build:
+   - alignment-engineer: loader, emissions, tokenization, alignment and W, and the loader check (decision 6);
+   - thai-number-builder: only if span offsets need to change for the spacing rule;
+   - evaluation-analyst: run labels, report caveats, the FLEURS split.
+
+   Each build is followed by qa Phase B and the user's merge.
+5. Calibration on TTS and TVSpeech fixes ε and the leak threshold (decision 11). Then the edge FLEURS run, and new reports, presented at Gate 4.
+6. 0009 continues independently, with devops still waiting for the server facts.

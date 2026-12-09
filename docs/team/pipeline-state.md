@@ -1,3 +1,86 @@
+## Pipeline State — v55 (2026-12-09)
+Done: the user, verbatim: "I want to change a model to `typhoon-ai/typhoon-asr-edge`."
+  - this revisits 0000 decision 1 (model A)
+  - the method (0001/0002/0004) assumes a 50 fps char-CTC head plus the Whisper decoder scorer, so a new model needs a new decision
+Dispatched (SCOUTING): asr-model-scout researches typhoon-asr-edge (research only, no download): license, architecture, emissions/frame rate/vocab, size, fit with 0001/0002, recommendation
+Done: asr-model-scout, docs/research/asr-models.md v3 §8 (uncommitted, in the scout's write location)
+  - edge @ da33d5b: 33.1M parameters, NeMo FastConformer, TDT plus an auxiliary CTC head (2,048 pieces + blank, 80 ms frames); no attention decoder
+  - CC-BY-SA-4.0 weights, Apache-2.0 code, not gated; minimum download ≈ 0.133 GB
+  - blockers:
+    - `.nemo` only, so a pickle (against the 0000 rule)
+    - NeMo or a re-implementation
+    - no decoder for 0002
+    - thresholds to re-fix
+    - alignment accuracy at 80 ms not evaluated
+    - training labels' number style unknown
+    - FLEURS train in its training data
+    - MPS not stated
+  - recommendation: (b) add as model B, with conditions
+Done: the user's answers at the model gate, verbatim:
+  - role: "Replace model A"
+  - download: "Approve, convert once" (about 0.133 GB: the .nemo plus tokenizer files, skipping keyword_boosting/; one-time offline conversion to .safetensors, both hashes recorded)
+  - loader: "Write our own loader"
+  - scorer: "Edge CTC only"
+Dispatched: data-curator downloads the edge files only, pinned to da33d5b, with a dry run first; no conversion and the .nemo is not opened
+Done: drafted docs/decisions/0010-model-typhoon-asr-edge.md (Proposed v1; uncommitted)
+  - decisions 1–5 are the user's answers
+  - decisions 6–16 are proposals
+Done: the user's answers at the 0010 gate, verbatim:
+  - "Published outputs (Recommended)"; this includes approving the 1.3 MB eval/ download
+  - "Widen W, flag it (Recommended)"
+  - "Test split main (Recommended)"
+  - "Approve 0010"
+  - 0010 is Accepted (uncommitted)
+Sent: data-curator also downloads the 4 eval/*.ctc_greedy.jsonl files (1,323,646 bytes)
+Done: data-curator download (`data-curator/edge-download` @ 2f614ee, docs/research/models-downloaded.md)
+  - 10 files, 134,765,264 bytes, all verified (sha256 and LFS oids; the .metadata records name da33d5b)
+  - the .nemo was not opened
+  - 4 eval files (2 ctc, 2 tdt) = exactly the approved 1,323,646 bytes; the lead's message miscounted them
+  - CLI note: `hf download --include a b c` takes only `a` as a pattern. The lead's manual-download instructions of 2026-12-09 used that form, so they are corrected to the user
+Dispatched: alignment-engineer, the one-time conversion (`alignment-engineer/edge-conversion`)
+Done: conversion PASS (`alignment-engineer/edge-conversion` @ db7fe0b, which includes data-curator 2f614ee; docs only)
+  - weights_only=True loaded 667 tensors; model.safetensors sha256 b1d44889…7a30; round trip exact; 33,139,847 parameters
+  - CTC head 256→2049; blank 2048 provisional
+Lead decisions: 0010 conversion clarifications 1–4 (front-end defaults as named [ASSUMPTION] constants, int64 counters kept, blank provisional, the offline workaround accepted)
+Done: the user, verbatim: "Add sentencepiece (Recommended)" → 0010 clarification 5 (devops adds it to pyproject/lock)
+Dispatched (TEST_SPEC): qa Phase A `qa-reviewer/phase-a-0010-edge`
+Done: qa Phase A @ cf53d87: 152 new items (107 fail on missing interfaces, 22 pass, 23 skip); existing 1147 items unchanged
+Done: the user, verbatim:
+  - FLEURS gate: "TVSpeech run + review (Recommended)"
+  - model A: "Keep, opt-in (Recommended)"
+  - recorded as 0010 clarifications 6 and 6b
+Lead decisions: 0010 clarifications 7–9
+  - report forms adopted
+  - qa readings (a), (c), (d) confirmed; (b) changed: zero-width characters are removed
+  - denominators adopted; an unalignable variant is skipped and counted
+Sent to qa: update the tests (gate mechanism, PLAN-E02/E03, zero-width removal)
+Done: qa Phase A round 2 @ 0a03eb6
+  - 1337 items: 1099 passed / 116 failed / 34 errors / 88 skipped
+  - the existing 1147 are unchanged (1068 / 14 / 65)
+  - 190 new: 136 fail on missing interfaces, 31 pass, 23 skip
+  - GATE-E01..E09; PCE-07 and ERUN-20; ERUN-11 retired and replaced by GATE-E06/E07
+  - thai-number-builder now owns CANDS-E01..E06
+Lead decision: 0010 clarification 10 (gate mechanism: the constant, full-manifest runs, commits not compared)
+Done: the user, verbatim: "modify README make sure that we add some steps for downloading a model and using cuda when run this project."
+Dispatched (SIDE_TASK): evaluation-analyst `evaluation-analyst/readme-model-cuda` (README only, assigned for this task)
+  - model A download with files listed positionally (not `--include`), plus edge's download and its conversion status
+  - a CUDA section: device selection, the cuda extra pending (0009 step 2), the smoke check, the CUDA image planned
+Done: the user, verbatim: "merge the 0010 test branch and commit"
+  - a helper commits 0010 and this file
+  - then merges `qa-reviewer/phase-a-0010-edge` @ 0a03eb6 with --no-ff into `claude-opus-5-5/masked-asr-alignment`; no push
+Next (BUILD for 0010), in parallel:
+  - devops (sentencepiece)
+  - alignment-engineer (loader, check, pieces, W, leak)
+  - thai-number-builder (CANDS-E)
+  - evaluation-analyst (runs, reports, gate) after alignment-engineer
+Earlier GATE_MERGE: waiting for the user to merge `qa-reviewer/phase-a-0010-edge` @ 0a03eb6 (contains edge-conversion db7fe0b and data-curator 2f614ee) and to commit 0010 and this file
+Next:
+  1. after the download, alignment-engineer does the one-time conversion (0010 decision 3)
+  2. qa Phase A for 0010
+  3. the build
+Earlier: GATE (model change), where the user chooses replace or add as model B, and approves the download with its size; then a new decision 0010
+0009 (CUDA) stays open: devops waits for the server facts. Uncommitted
+
 ## Pipeline State — v54 (2026-12-09)
 Done: merges 39f9187 (`alignment-engineer/cuda-device`) and 78d119f (`qa-reviewer/phase-b-cuda-device-2`); docs commit 6bced37
   - suite 1147 = 1078 / 14 / 55 (PKG×13 and CDOC-01, both devops')
