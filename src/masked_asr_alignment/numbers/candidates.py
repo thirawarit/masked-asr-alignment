@@ -1,4 +1,5 @@
-"""Candidate transcripts, 0001 §3.4-3.6 and §4 with 0002 clarifications 1, 3 and 4.
+"""Candidate transcripts, 0001 §3.4-3.6 and §4 with 0002 clarifications 1, 3 and 4,
+and 0010 decision 8 (spaced targets for edge).
 
 Public interface (docs/quality/catalog.md):
 
@@ -9,7 +10,7 @@ Public interface (docs/quality/catalog.md):
   `text` is the finished alignment target for the whole transcript
   (`finalize_target` applied, no spaces), and `text[span_start:span_end]` is the
   span's reading with its unit words.
-- `make_candidates(text, span, other_spans=()) -> list[Candidate]`.
+- `make_candidates(text, span, other_spans=(), *, spaced=False) -> list[Candidate]`.
   `text` is the `prenormalize()` output the spans were found in. The list is the
   main `digit` candidate, the main `cardinal` candidate, then the variants
   (`main=False`). Every candidate has the same left and right context: each
@@ -18,6 +19,23 @@ Public interface (docs/quality/catalog.md):
   are dropped. Text outside the spans keeps any Arabic digits as written, so
   TVSpeech digits (พระราม 9) stay as transcribed (0003 decision 3), and
   approximations such as สามสี่ stay as transcribed context (decision 4).
+
+Spaces (`spaced`):
+- `spaced=False` (default; model A, 0001 §3.5): `text` has no spaces at all.
+  Unchanged, so model A runs reproduce (0010 cl. 6b).
+- `spaced=True` (edge, 0010 decision 8, cl. 8 (b) and (d)): the context keeps
+  the transcript's own spaces (any whitespace character counts as one space);
+  runs are collapsed to one space and there is none at either end. Zero-width
+  characters, punctuation, symbols and Latin words are removed exactly as with
+  `finalize_target`, so a removed word leaves its surrounding spaces, which are
+  then collapsed (รุ่น iPhone 15 -> รุ่น หนึ่งห้า). No reading contains a space,
+  neither the scored span's nor the other spans' readings in the context
+  ("ยี่สิบ บาท" -> ยี่สิบบาท). The spaces at the span's edges are those of the
+  transcript. The caller should prenormalize with `zwsp_as_space=False`; any
+  zero-width character left is removed here, never turned into a space.
+  `text[span_start:span_end]` is still exactly the reading, and the context
+  left and right of it is identical across the candidates of a span. Span
+  offsets from `detect_spans` / `recover_spoken_spans` do not change.
 
 Readings of the number (the unit words are kept and finalized):
 - integer: digit = `digit_reading`; cardinal = pythainlp `num_to_thaiword`,
@@ -59,7 +77,7 @@ from masked_asr_alignment.numbers._thai import (
     cardinal_number,
     read_digits,
 )
-from masked_asr_alignment.numbers.normalize import finalize_target
+from masked_asr_alignment.numbers.normalize import _finalize_spaced, finalize_target
 from masked_asr_alignment.numbers.spans import Span
 
 __all__ = ["Candidate", "digit_reading", "make_candidates"]
@@ -180,8 +198,14 @@ def _context_reading(span: Span) -> str:
     return next(r for name, _, r in _readings(span) if name == CARDINAL)
 
 
-def make_candidates(text: str, span: Span, other_spans: Sequence[Span] = ()) -> list[Candidate]:
+_SPACE_RUN_RE = re.compile(" {2,}")
+
+
+def make_candidates(
+    text: str, span: Span, other_spans: Sequence[Span] = (), *, spaced: bool = False
+) -> list[Candidate]:
     """Full-transcript candidates for `span` (see the module docstring)."""
+    fin = _finalize_spaced if spaced else finalize_target
     if text[span.start : span.end] != span.text:
         raise ValueError("span offsets do not match the text")
     others = sorted(other_spans, key=lambda s: s.start)
@@ -194,17 +218,25 @@ def make_candidates(text: str, span: Span, other_spans: Sequence[Span] = ()) -> 
     right: list[str] = []
     pos = 0
     for o in (o for o in others if o.end <= span.start):
-        left.append(finalize_target(text[pos : o.start]))
+        left.append(fin(text[pos : o.start]))
         left.append(_context_reading(o))
         pos = o.end
-    left.append(finalize_target(text[pos : span.start]))
+    left.append(fin(text[pos : span.start]))
     pos = span.end
     for o in (o for o in others if o.start >= span.end):
-        right.append(finalize_target(text[pos : o.start]))
+        right.append(fin(text[pos : o.start]))
         right.append(_context_reading(o))
         pos = o.end
-    right.append(finalize_target(text[pos:]))
+    right.append(fin(text[pos:]))
     left_text, right_text = "".join(left), "".join(right)
+    readings = _readings(span)
+    if spaced:
+        # Readings never contain whitespace, so the space runs on either side of the
+        # reading collapse independently and the offsets stay exact.
+        if any(ch.isspace() for _, _, r in readings for ch in r):
+            raise ValueError("a candidate reading contains whitespace")
+        left_text = _SPACE_RUN_RE.sub(" ", left_text).lstrip(" ")
+        right_text = _SPACE_RUN_RE.sub(" ", right_text).rstrip(" ")
     return [
         Candidate(
             reading=name,
@@ -213,5 +245,5 @@ def make_candidates(text: str, span: Span, other_spans: Sequence[Span] = ()) -> 
             span_start=len(left_text),
             span_end=len(left_text) + len(reading),
         )
-        for name, main, reading in _readings(span)
+        for name, main, reading in readings
     ]

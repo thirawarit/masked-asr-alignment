@@ -3,19 +3,28 @@
 Two steps, with span detection in between (0001 §4 needs the digits, spaces and
 Latin words that the second step removes):
 
-- `prenormalize(text) -> str` (§3.1-3.3). Folds ํ+า into ำ, maps ฌ -> ช,
-  expands ฯ from `PAIYANNOI_TABLE` (any other ฯ is dropped), converts Thai digits
-  to Arabic, verbalizes the abbreviations in `ABBREVIATIONS`, and expands ๆ by
-  repeating the previous word (pythainlp newmm). U+200B becomes a space and
-  U+200C, U+200D, U+FEFF are removed. Spaces, punctuation, Arabic digits and
-  Latin words are kept.
+- `prenormalize(text, *, zwsp_as_space=True) -> str` (§3.1-3.3). Folds ํ+า
+  into ำ, maps ฌ -> ช, expands ฯ from `PAIYANNOI_TABLE` (any other ฯ is
+  dropped), converts Thai digits to Arabic, verbalizes the abbreviations in
+  `ABBREVIATIONS`, and expands ๆ by repeating the previous word (pythainlp
+  newmm). Zero-width characters are handled before anything else:
+  - `zwsp_as_space=True` (default, model A, 0002 cl. 17): U+200B becomes a
+    space and U+200C, U+200D, U+FEFF are removed. Unchanged, so model A runs
+    reproduce (0010 cl. 6b).
+  - `zwsp_as_space=False` (edge, 0010 decision 8, cl. 8 (b) and 10): all four,
+    U+200B, U+200C, U+200D and U+FEFF, are removed; none becomes a space.
+  Spaces, punctuation, Arabic digits and Latin words are kept; runs of spaces
+  are not collapsed here (span offsets refer to this text).
 - `finalize_target(text) -> str` (§3.4-3.5). Removes Latin words, punctuation
   and symbols (Unicode categories P* and S*), spaces and zero-width characters.
   Anything else is kept as is, so a character outside model A's vocabulary
   (e.g. ¾) survives and the §3.6 vocabulary check skips the clip.
 
 `finalize_target` is idempotent. Numbers are verbalized by `numbers.candidates`,
-never here.
+never here. The spaced targets of 0010 decision 8 are built by
+`numbers.candidates.make_candidates(..., spaced=True)` with the private
+`_finalize_spaced` below, which applies the same removals but keeps whitespace
+(as " ") for the caller to collapse.
 """
 
 from __future__ import annotations
@@ -109,9 +118,13 @@ def _expand_mai_yamok(text: str) -> str:
     return "".join(out)
 
 
-def prenormalize(text: str) -> str:
-    """0001 §3.1-3.3 (see the module docstring). Keeps spaces, punctuation and Latin."""
-    text = text.replace("\u200b", " ")
+def prenormalize(text: str, *, zwsp_as_space: bool = True) -> str:
+    """0001 §3.1-3.3 (see the module docstring). Keeps spaces, punctuation and Latin.
+
+    `zwsp_as_space=False` is edge's setting (0010 cl. 8 (b), 10): U+200B is removed
+    like the other zero-width characters instead of becoming a space."""
+    if zwsp_as_space:
+        text = text.replace("\u200b", " ")
     text = "".join(ch for ch in text if ch not in ZERO_WIDTH)
     text = _fold_sara_am(text)
     text = text.replace("ฌ", "ช")
@@ -136,3 +149,16 @@ def finalize_target(text: str) -> str:
             or is_punct_or_symbol(ch)
         )
     )
+
+
+def _finalize_spaced(text: str) -> str:
+    """0010 decision 8: `finalize_target` except that each whitespace character becomes
+    " " instead of being removed. Runs are not collapsed here; the caller collapses
+    them once the whole candidate text is assembled."""
+    out: list[str] = []
+    for ch in text:
+        if ch in SPACE_CHARS or ch.isspace():
+            out.append(" ")
+        elif not (ch in ZERO_WIDTH or is_latin_letter(ch) or is_punct_or_symbol(ch)):
+            out.append(ch)
+    return "".join(out)
