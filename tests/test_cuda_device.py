@@ -131,7 +131,9 @@ def test_dev04_requested_but_unavailable_device_raises(fake_devices, monkeypatch
 
 
 INVALID = ["gpu", "auto", "tpu", "xla", "meta", "CUDA", "Cuda", " cuda", "cuda ", "cuda:", "cuda:x",
-           "cuda:-1", "cuda:0,1", "cuda:1:0", "cuda0", "cpu:0", "mps:0"]
+           "cuda:-1", "cuda:0,1", "cuda:1:0", "cuda0", "cpu:0", "mps:0",
+           # Phase B of 0009: torch.device rejects these too; ASCII digits only, no leading zero, no newline
+           "cuda:01", "cuda:00", "cuda:๑", "cuda:١", "cuda\n", "cpu\n"]
 
 
 @pytest.mark.parametrize("value", INVALID)
