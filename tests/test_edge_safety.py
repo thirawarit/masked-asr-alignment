@@ -2,6 +2,23 @@
 `model.safetensors` (and `model_config.json`); ".safetensors only, nothing
 unpickled" applies again in full. Decision 4: no NeMo dependency.
 
+Clarification 11 (the user: "Commit a convert command (Recommended)"): the
+committed convert command `masked_asr_alignment.align.edge_convert`
+(src/masked_asr_alignment/align/edge_convert.py, tests in test_edge_convert.py)
+is the ONLY place allowed to unpickle anything, and only with
+`torch.load(..., weights_only=True)`. So:
+- SAFE-E01: outside that one file, no reference to torch.load in any form
+  (aliases resolved); inside it, only `torch.load(..., weights_only=True)` calls
+  with the literal True, no `**kwargs`, no `pickle_module` (SAFE-E18);
+- SAFE-E02, E04, E05 hold everywhere, the convert module included;
+- SAFE-E03: `tarfile` only in data/fleurs.py and the convert module;
+- SAFE-E06: the convert module may name the `.nemo` and the inner `.ckpt`, nothing
+  else (`.pt/.pth/.pkl/.pickle` stay forbidden there too); other files unchanged;
+- SAFE-E19: no `add_safe_globals` / `safe_globals`, no `weights_only` other than
+  the literal True, no `pickle_module=`, no TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD, anywhere;
+- SAFE-E20, E21: no other module imports the convert module, and importing the
+  edge loader does not load it.
+
 Static checks over src/ and the packaging files (they pass now and guard every
 later delivery), plus the file checks of the loader on fake models folders.
 
@@ -48,8 +65,11 @@ from _helpers import mod
 REPO = Path(__file__).resolve().parents[1]
 SRC = REPO / "src" / "masked_asr_alignment"
 PY_FILES = sorted(SRC.rglob("*.py"))
-# 0001 §2: the FLEURS audio archives are extracted with tarfile (filter="data"); nothing else may use it
-TARFILE_ALLOWED = {SRC / "data" / "fleurs.py"}
+# 0010 clarification 11: the one module allowed to read the .nemo tar and to torch.load (weights_only=True)
+CONVERT_PY = SRC / "align" / "edge_convert.py"
+CONVERT_MODULE = "masked_asr_alignment.align.edge_convert"
+# 0001 §2: the FLEURS audio archives are extracted with tarfile (filter="data"); cl. 11: the convert command
+TARFILE_ALLOWED = {SRC / "data" / "fleurs.py", CONVERT_PY}
 
 
 def trees():
@@ -82,28 +102,170 @@ def _imports(tree: ast.AST):
                 yield node, node.module or "", a.name
 
 
+def _aliases(tree: ast.AST) -> dict[str, str]:
+    """Local name -> full dotted name, from absolute imports (`import torch as T`, `from torch import load`)."""
+    out: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                if a.asname:
+                    out[a.asname] = a.name
+                else:
+                    top = a.name.split(".")[0]
+                    out[top] = top
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            for a in node.names:
+                out[a.asname or a.name] = f"{node.module}.{a.name}"
+    return out
+
+
+def _resolved(node: ast.AST, aliases: dict[str, str]) -> str:
+    d = _dotted(node)
+    if not d:
+        return ""
+    head, _, rest = d.partition(".")
+    full = aliases.get(head, head)
+    return f"{full}.{rest}" if rest else full
+
+
+TORCH_LOADERS = {"torch.load", "torch.serialization.load", "torch.jit.load"}
+
+
+def _compliant_torch_load(call: ast.Call, aliases: dict[str, str]) -> bool:
+    """`torch.load(<f>, ..., weights_only=True)`: literal True, given once, no **kwargs, no pickle_module."""
+    if _resolved(call.func, aliases) != "torch.load":
+        return False
+    kws = [k for k in call.keywords if k.arg == "weights_only"]
+    if len(kws) != 1 or not (isinstance(kws[0].value, ast.Constant) and kws[0].value.value is True):
+        return False
+    if any(k.arg is None or k.arg == "pickle_module" for k in call.keywords):
+        return False
+    return not any(isinstance(a, ast.Starred) for a in call.args)
+
+
 # ---- static: src/ -----------------------------------------------------------------------------
 def test_no_torch_load_in_any_form():
-    # SAFE-E01 (decision 3: "project code loads only the .safetensors file"): no torch.load,
-    # torch.serialization.load, torch.jit.load, or `from torch[...] import load`
+    # SAFE-E01 (decision 3: "project code loads only the .safetensors file"; cl. 11: the convert
+    # command is the only exception): outside align/edge_convert.py, no torch.load,
+    # torch.serialization.load or torch.jit.load in any form (call, alias, reference, getattr is
+    # SAFE-E19), and no `from torch[...] import load`. Inside it, every reference to a torch
+    # loader is the function of a compliant `torch.load(..., weights_only=True)` call (SAFE-E18).
     bad = []
     for py, tree in trees():
+        aliases = _aliases(tree)
+        allowed_funcs = set()
+        if py == CONVERT_PY:
+            allowed_funcs = {id(n.func) for n in ast.walk(tree)
+                             if isinstance(n, ast.Call) and _compliant_torch_load(n, aliases)}
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call):
-                name = _dotted(node.func)
-                if name in {"torch.load", "torch.serialization.load", "torch.jit.load", "serialization.load"}:
+            if isinstance(node, (ast.Attribute, ast.Name)) and _resolved(node, aliases) in TORCH_LOADERS:
+                if id(node) not in allowed_funcs:
                     bad.append(where(py, node))
         for node, module, name in _imports(tree):
-            if module in {"torch", "torch.serialization", "torch.jit"} and name == "load":
+            if module.split(".")[0] == "torch" and name == "load":
                 bad.append(where(py, node))
     assert not bad, bad
+
+
+def test_the_convert_module_loads_only_with_weights_only_true():
+    # SAFE-E18 (cl. 11: "loads with torch.load(weights_only=True) only"): in the convert module
+    # every torch.load call passes weights_only=True as a literal keyword, once, with no
+    # **kwargs and no pickle_module; and there is at least one (the statically checked call is
+    # the one that loads). Fails until the module exists (alignment-engineer's definition of done).
+    assert CONVERT_PY.is_file(), "align/edge_convert.py not delivered yet (0010 cl. 11, alignment-engineer)"
+    tree = ast.parse(CONVERT_PY.read_text(encoding="utf-8"), filename=str(CONVERT_PY))
+    aliases = _aliases(tree)
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and _resolved(n.func, aliases) in TORCH_LOADERS]
+    assert calls, "the convert module has no torch.load(..., weights_only=True) call"
+    bad = [where(CONVERT_PY, c) for c in calls if not _compliant_torch_load(c, aliases)]
+    assert not bad, bad
+
+
+UNSAFE_NAMES = {"add_safe_globals", "safe_globals", "_weights_only_unpickler", "_get_safe_globals",
+                "_get_allowed_globals"}
+
+
+def test_no_weights_only_escape_hatch_anywhere():
+    # SAFE-E19 (decision 3: "weights_only=False is never used"; cl. 11): in every file of src/,
+    # the convert module included: no add_safe_globals / safe_globals / weights-only unpickler
+    # internals; no `weights_only=` keyword other than the literal True; no `pickle_module=`;
+    # no getattr(torch..., "load"); no string naming TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD
+    bad = []
+    for py, tree in trees():
+        aliases = _aliases(tree)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id in UNSAFE_NAMES:
+                bad.append(where(py, node))
+            elif isinstance(node, ast.Attribute) and node.attr in UNSAFE_NAMES:
+                bad.append(where(py, node))
+            elif isinstance(node, ast.alias) and (node.name.split(".")[-1] in UNSAFE_NAMES
+                                                  or (node.asname or "") in UNSAFE_NAMES):
+                bad.append(f"{py.relative_to(REPO)} import {node.name}")
+            elif isinstance(node, ast.keyword) and node.arg == "weights_only" \
+                    and not (isinstance(node.value, ast.Constant) and node.value.value is True):
+                bad.append(where(py, node.value))
+            elif isinstance(node, ast.keyword) and node.arg == "pickle_module":
+                bad.append(where(py, node.value))
+            elif isinstance(node, ast.Call) and _dotted(node.func) == "getattr" and len(node.args) >= 2 \
+                    and isinstance(node.args[1], ast.Constant) and node.args[1].value == "load" \
+                    and _resolved(node.args[0], aliases).split(".")[0] in {"torch", "pickle", "_pickle"}:
+                bad.append(where(py, node))
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str) \
+                    and "TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD" in node.value:
+                bad.append(where(py, node))
+    assert not bad, bad
+
+
+def _imports_convert_module(py: Path, tree: ast.AST) -> list[str]:
+    hits = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            hits += [where(py, node) for a in node.names if a.name.split(".")[-1] == "edge_convert"]
+        elif isinstance(node, ast.ImportFrom):
+            if (node.module or "").split(".")[-1] == "edge_convert" \
+                    or any(a.name == "edge_convert" for a in node.names):
+                hits.append(where(py, node))
+        elif isinstance(node, ast.Call) and _dotted(node.func) in {"importlib.import_module", "import_module",
+                                                                   "__import__", "runpy.run_module", "run_module"}:
+            if any(isinstance(a, ast.Constant) and isinstance(a.value, str) and "edge_convert" in a.value
+                   for a in node.args):
+                hits.append(where(py, node))
+    return hits
+
+
+def test_no_module_imports_the_convert_module():
+    # SAFE-E20 (cl. 11: "the edge loader itself still loads only model.safetensors"): no file of
+    # src/ other than the convert module itself imports or runs it (import statements, importlib,
+    # __import__, runpy); it runs only as `python -m masked_asr_alignment.align.edge_convert`.
+    # A message that merely names the command is allowed.
+    bad = []
+    for py, tree in trees():
+        if py != CONVERT_PY:
+            bad += _imports_convert_module(py, tree)
+    assert not bad, bad
+
+
+def test_importing_the_edge_loader_does_not_load_the_convert_module():
+    # SAFE-E21 (cl. 11): in a fresh interpreter, importing align.edge (the loader) leaves the
+    # convert module out of sys.modules
+    import subprocess
+    import sys
+
+    code = ("import sys, masked_asr_alignment.align.edge\n"
+            f"print(sorted(m for m in sys.modules if m == {CONVERT_MODULE!r}))\n")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
+    proc = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, env=env, timeout=300)
+    assert proc.returncode == 0, proc.stderr[-3000:]
+    assert proc.stdout.strip() == "[]", proc.stdout
 
 
 PICKLE_MODULES = ("pickle", "_pickle", "cPickle", "dill", "joblib", "cloudpickle", "shelve", "marshal")
 
 
 def test_no_pickle_family_import():
-    # SAFE-E02 (decision 3: "nothing unpickled"): no pickle-family module is imported
+    # SAFE-E02 (decision 3: "nothing unpickled"; cl. 11): no pickle-family module is imported,
+    # anywhere, the convert module included (it may only use torch.load(weights_only=True))
     bad = []
     for py, tree in trees():
         for node, module, name in _imports(tree):
@@ -113,15 +275,22 @@ def test_no_pickle_family_import():
     assert not bad, bad
 
 
-def test_tarfile_and_zipfile_only_for_fleurs_data():
-    # SAFE-E03 (decision 3: the .nemo tar is never opened again): tarfile is imported only
-    # in data/fleurs.py (0001 §2, the FLEURS audio archives); zipfile nowhere
+def test_tarfile_and_zipfile_only_for_fleurs_data_and_the_convert_command():
+    # SAFE-E03 (decision 3: the .nemo tar is never opened by project code; cl. 11: except by the
+    # convert command): tarfile is imported only in data/fleurs.py (0001 §2, the FLEURS audio
+    # archives) and align/edge_convert.py; zipfile nowhere; no importlib/__import__ of either
     bad = []
     for py, tree in trees():
         for node, module, name in _imports(tree):
-            top = module.split(".")[0]
+            top = module.split(".")[0] if module else (name or "").split(".")[0]
             if top == "zipfile" or (top == "tarfile" and py not in TARFILE_ALLOWED):
                 bad.append(where(py, node))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and _dotted(node.func) in {"importlib.import_module", "import_module",
+                                                                     "__import__"}:
+                arg = node.args[0] if node.args else None
+                if isinstance(arg, ast.Constant) and arg.value in {"tarfile", "zipfile"}:
+                    bad.append(where(py, node))
     assert not bad, bad
 
 
@@ -166,19 +335,24 @@ def _docstring_nodes(tree: ast.AST) -> set[int]:
 
 
 PICKLE_FILE = re.compile(r"\.(nemo|ckpt|pt|pth|pkl|pickle)\b")
+# cl. 11: the convert command names typhoon_asr_edge.nemo (its input and the safetensors
+# `source_file`) and the inner model_weights.ckpt; nothing else
+PICKLE_FILE_IN_CONVERT = re.compile(r"\.(pt|pth|pkl|pickle)\b")
 
 
 def test_no_code_names_a_pickle_or_nemo_file():
-    # SAFE-E06 (decision 3: the .nemo and the extracted .ckpt "are never opened again"): no
-    # string in src/ code (docstrings excepted) names a .nemo, .ckpt, .pt, .pth, .pkl or
-    # .pickle file, so nothing can open one. Provenance of the .nemo comes from the
-    # safetensors header and the constants, not from the archive.
+    # SAFE-E06 (decision 3: the .nemo and the extracted .ckpt are not opened by project code;
+    # cl. 11: except by the convert command): no string in src/ code (docstrings excepted)
+    # names a .nemo, .ckpt, .pt, .pth, .pkl or .pickle file, so nothing can open one.
+    # Provenance of the .nemo comes from the safetensors header and the constants, not from
+    # the archive. In align/edge_convert.py only `.nemo` and `.ckpt` may be named.
     bad = []
     for py, tree in trees():
         docs = _docstring_nodes(tree)
+        pattern = PICKLE_FILE_IN_CONVERT if py == CONVERT_PY else PICKLE_FILE
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs:
-                if PICKLE_FILE.search(node.value):
+                if pattern.search(node.value):
                     bad.append(f"{where(py, node)} {node.value!r}")
     assert not bad, bad
 
@@ -263,7 +437,12 @@ def _expect(monkeypatch, shas: dict) -> None:
 
 @pytest.fixture
 def no_nemo_access(monkeypatch):
-    """Any attempt to open the .nemo, read a tar, torch.load or unpickle fails the test."""
+    """Any attempt to open the .nemo, read a tar, torch.load or unpickle fails the test.
+
+    Cl. 11: the loader's file checks never reach the convert command either; if the module
+    exists, its entry points fail the test too. torch.serialization.load, tarfile.TarFile
+    construction and pickle.Unpickler are covered as well.
+    """
     real_open, real_os_open = builtins.open, os.open
 
     def guarded_open(file, *a, **k):
@@ -284,11 +463,22 @@ def no_nemo_access(monkeypatch):
     monkeypatch.setattr(os, "open", guarded_os_open)
     monkeypatch.setattr(tarfile, "open", boom)
     monkeypatch.setattr(tarfile.TarFile, "open", boom)
+    monkeypatch.setattr(tarfile.TarFile, "__init__", boom)
     monkeypatch.setattr(torch, "load", boom)
+    monkeypatch.setattr(torch.serialization, "load", boom)
     import pickle
 
     monkeypatch.setattr(pickle, "load", boom)
     monkeypatch.setattr(pickle, "loads", boom)
+    monkeypatch.setattr(pickle, "Unpickler", boom)
+    try:
+        conv = mod("align.edge_convert")
+    except ImportError:
+        conv = None
+    if conv is not None:
+        for name in ("convert_nemo", "main"):
+            if hasattr(conv, name):
+                monkeypatch.setattr(conv, name, boom)
 
 
 def test_check_edge_files_accepts_matching_files_and_never_touches_the_nemo(tmp_path, monkeypatch, no_nemo_access):

@@ -80,7 +80,7 @@ def test_no_models_skips_both(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("module", ["test_edge_constants", "test_edge_loader", "test_edge_pieces",
-                                    "test_edge_safety"])
+                                    "test_edge_safety", "test_edge_convert"])
 def test_every_edge_model_item_takes_edge_path(module):
     # SELF-E07: each `model` test in the edge files takes `edge_path`, so the gate treats it as
     # an edge item (else it would need model A's files)

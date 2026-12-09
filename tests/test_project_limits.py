@@ -89,14 +89,27 @@ def test_no_network_inference_calls(pattern):
     assert not hits, hits
 
 
+CONVERT_PY = SRC / "align" / "edge_convert.py"
+
+
+def _weights_only_true(node: ast.Call) -> bool:
+    kws = [k for k in node.keywords if k.arg == "weights_only"]
+    return (len(kws) == 1 and isinstance(kws[0].value, ast.Constant) and kws[0].value.value is True
+            and not any(k.arg is None or k.arg == "pickle_module" for k in node.keywords))
+
+
 def test_no_pickle_weight_loading():
-    # LIM-03 (0000): .safetensors only; no torch.load / pickle.load
+    # LIM-03 (0000): .safetensors only; no torch.load / pickle.load. The one exception is
+    # 0010 clarification 11: align/edge_convert.py may call torch.load(..., weights_only=True)
+    # and nothing else (SAFE-E01, E18, E19 check the details); pickle.load(s) nowhere.
     bad = []
     for py, _, tree in trees():
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):
                 f = node.func
                 if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
+                    if (f.value.id, f.attr) == ("torch", "load") and py == CONVERT_PY and _weights_only_true(node):
+                        continue
                     if (f.value.id, f.attr) in {("torch", "load"), ("pickle", "load"), ("pickle", "loads")}:
                         bad.append(where(py, node))
             if isinstance(node, (ast.Import, ast.ImportFrom)):
