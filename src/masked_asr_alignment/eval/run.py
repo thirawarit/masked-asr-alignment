@@ -519,7 +519,7 @@ def run_dataset(
     `clip_ids` and `limit` select clips (manifest order). Raises
     FileExistsError if `out_dir` already holds a run, unless `overwrite`.
     """
-    from masked_asr_alignment.align.model import head_symbols, load_model_a
+    from masked_asr_alignment.align.model import head_symbols, load_model_a, torch_provenance
     from masked_asr_alignment.data.manifest import read_manifest
     from masked_asr_alignment.data.paths import data_root as find_data_root
 
@@ -663,6 +663,7 @@ def run_dataset(
             "bootstrap_seed": seed,
             "device": model.device,
             "dtype": "float32",
+            **torch_provenance(model.device),  # 0009 dec. 5: torch_version, cuda_version, gpu_name, tf32
             "selection": {"clip_ids": None if clip_ids is None else list(clip_ids), "limit": limit,
                           "n_selected": len(clips), "n_manifest": n_manifest},
             "exclusion_counts": exclusions["counts"],

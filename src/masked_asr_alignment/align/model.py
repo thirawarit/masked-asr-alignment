@@ -17,7 +17,8 @@ Safety rules (hard):
 The full Whisper model (encoder + decoder) is loaded once and shared: the encoder
 feeds the CTC head (emissions) and the decoder (0002 teacher-forced scorer). The
 checkpoint has no `proj_out` tensor, so it is tied to the decoder embedding.
-Everything runs in fp32, on MPS when available, else on the CPU.
+Everything runs in exact fp32 (TF32 off) on the device `device()` selects:
+`$MASKED_ASR_DEVICE` if set, else CUDA, else MPS, else the CPU (0009).
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ import functools
 import hashlib
 import json
 import os
+import re
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
@@ -63,8 +65,77 @@ def models_dir() -> Path:
     raise FileNotFoundError(f"no models/{HEAD_DIRNAME} found above {Path(__file__).resolve()}; set {MODELS_DIR_ENV}")
 
 
+DEVICE_ENV = "MASKED_ASR_DEVICE"
+# cuda, cuda:N (decimal, no leading zero: torch rejects "cuda:01"), mps, cpu; matched exactly
+_DEVICE_VALUE = re.compile(r"cuda(?::(0|[1-9][0-9]*))?|mps|cpu")
+
+
 def device() -> str:
-    return "mps" if torch.backends.mps.is_available() else "cpu"
+    """The device of model A (0009 decision 2).
+
+    `$MASKED_ASR_DEVICE` if set and not empty, matched exactly against `cuda`,
+    `cuda:N`, `mps`, `cpu` and returned as given; else `cuda` if CUDA is
+    available, else `mps` if MPS is available, else `cpu`.
+
+    Raises ValueError for any other value, and RuntimeError when the requested
+    device is not available. Never falls back to another device.
+    """
+    want = os.environ.get(DEVICE_ENV, "")
+    if want:
+        m = _DEVICE_VALUE.fullmatch(want)
+        if m is None:
+            raise ValueError(f"{DEVICE_ENV}={want!r} is not one of cuda, cuda:N, mps, cpu")
+        if want.startswith("cuda"):
+            if not torch.cuda.is_available():
+                raise RuntimeError(
+                    f"{DEVICE_ENV}={want} requested, but CUDA is not available "
+                    f"(torch {torch.__version__}, torch.version.cuda={torch.version.cuda}); "
+                    "on an NVIDIA machine install with `uv sync --frozen --extra cuda`"
+                )
+            n, idx = torch.cuda.device_count(), int(m.group(1) or 0)
+            if idx >= n:
+                raise RuntimeError(f"{DEVICE_ENV}={want} requested, but this machine has {n} CUDA device(s)")
+        elif want == "mps" and not torch.backends.mps.is_available():
+            raise RuntimeError(f"{DEVICE_ENV}=mps requested, but MPS is not available")
+        return want
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
+def configure_fp32_numerics() -> None:
+    """Exact fp32 (0009 decision 3): TF32 off for cuBLAS matmul and cuDNN.
+
+    Uses the legacy `allow_tf32` flags only: torch 2.15 raises on reading them
+    once the newer `fp32_precision` API has been used. Needs no GPU; idempotent.
+    """
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+
+
+def torch_provenance(dev: str) -> dict:
+    """torch build and numerics of a run on `dev` (0009 decision 5), JSON-ready.
+
+    `cuda_version` is the CUDA version torch was built with (None on a CPU or
+    MPS build), not the driver's. `gpu_name` is the name of the GPU `dev` uses
+    (the current device for plain `cuda`), None for `mps` and `cpu`. `tf32` is
+    read when called.
+    """
+    d = torch.device(dev)
+    gpu_name = None
+    if d.type == "cuda":
+        gpu_name = str(torch.cuda.get_device_name(torch.cuda.current_device() if d.index is None else d.index))
+    return {
+        "torch_version": str(torch.__version__),
+        "cuda_version": torch.version.cuda,
+        "gpu_name": gpu_name,
+        "tf32": {
+            "cuda_matmul": bool(torch.backends.cuda.matmul.allow_tf32),
+            "cudnn": bool(torch.backends.cudnn.allow_tf32),
+        },
+    }
 
 
 def _check_revision(repo_dir: Path, filename: str, revision: str) -> None:
@@ -190,7 +261,7 @@ def load_tokenizer():
 
 
 @functools.lru_cache(maxsize=1)
-def _load(root: str) -> ModelA:
+def _load(root: str, dev: str) -> ModelA:
     from transformers import WhisperFeatureExtractor
 
     base = Path(root)
@@ -201,7 +272,6 @@ def _load(root: str) -> ModelA:
     tok = _load_tokenizer(root)
     if fe.sampling_rate != SAMPLE_RATE or fe.hop_length != 160:
         raise RuntimeError("unexpected feature extractor settings")
-    dev = device()
     whisper.to(dev)
     head.to(dev)
     if whisper.proj_out.weight.data_ptr() != whisper.model.decoder.embed_tokens.weight.data_ptr():
@@ -210,8 +280,14 @@ def _load(root: str) -> ModelA:
 
 
 def load_model_a() -> ModelA:
-    """Model A from `models_dir()`, loaded once per process (about 3 GB, fp32)."""
-    return _load(str(models_dir()))
+    """Model A from `models_dir()` on `device()`, loaded once per process (about 3 GB, fp32).
+
+    The device is resolved first, so an invalid or missing device stops the run
+    before any model file is read. TF32 is turned off on every call (0009 dec. 3).
+    """
+    dev = device()
+    configure_fp32_numerics()
+    return _load(str(models_dir()), dev)
 
 
 def head_symbols() -> list[str]:
@@ -247,7 +323,7 @@ def prepare_audio(audio: np.ndarray, sr: int) -> np.ndarray:
     return np.ascontiguousarray(a)
 
 
-_ENCODER_CACHE: OrderedDict[tuple[str, str], tuple[torch.Tensor, int]] = OrderedDict()
+_ENCODER_CACHE: OrderedDict[tuple[str, str, str], tuple[torch.Tensor, int]] = OrderedDict()
 _ENCODER_CACHE_SIZE = 3  # the current clip, the 1 s of silence, one spare
 
 
@@ -260,12 +336,11 @@ def encoder_states(audio: np.ndarray, sr: int) -> tuple[torch.Tensor, int]:
     the 1 s of silence used by the prior-subtracted score.
     """
     a = prepare_audio(audio, sr)
-    root = str(models_dir())
-    key = (root, hashlib.sha256(a.tobytes()).hexdigest())
+    m = load_model_a()
+    key = (str(models_dir()), m.device, hashlib.sha256(a.tobytes()).hexdigest())
     if key in _ENCODER_CACHE:
         _ENCODER_CACHE.move_to_end(key)
         return _ENCODER_CACHE[key]
-    m = _load(root)
     fb = m.feature_extractor(a, sampling_rate=SAMPLE_RATE, return_attention_mask=True, return_tensors="pt")
     mel_len = int(fb.attention_mask.sum())
     n_frames = (mel_len - 1) // 2 + 1
