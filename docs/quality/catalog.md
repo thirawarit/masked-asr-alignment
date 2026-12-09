@@ -1175,7 +1175,7 @@ Phase A on `qa-reviewer/phase-a-0010-edge` (base `alignment-engineer/edge-conver
 | CANDS-E01 (×9) | spaced texts and reading offsets: plain, price, collapsed runs and stripped ".", ZWNJ removed, ZWSP removed (not a space), BOM + ZWJ removed, date with ปี, Latin removed, phone | dec. 8; cl. 8 (b) | active |
 | CANDS-E02 | another span in the context, no spaces inside its reading | dec. 8; 0002 cl. 1 | active |
 | CANDS-E03 | spoken TVSpeech span "ยี่สิบ บาท" → reading without the space | dec. 8 | active |
-| CANDS-E04 (×12) | invariants: no zero-width char, no double or edge space, no whitespace in the reading, identical context across candidates | dec. 8 | active |
+| CANDS-E04 (×14) | invariants: no zero-width char, no double or edge space, no whitespace in the reading, identical context across candidates | dec. 8 | active |
 | CANDS-E05 | `spaced=False` (default) keeps the old texts | 0001 §3.5 (history) | active |
 | CANDS-E06 (×4) | `prenormalize(..., zwsp_as_space=False)` removes each of U+200B/C/D and U+FEFF (inside, at the ends, before ๆ) | dec. 8; cl. 8 (b) | active |
 | CANDS-E07 | the default `prenormalize` is unchanged for model A (U+200B → space) | cl. 6b | active (passes now; a guard) |
