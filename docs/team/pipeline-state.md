@@ -1,3 +1,67 @@
+## Pipeline State — v56 (2026-12-09)
+Done:
+  - README merges c2ab24e and ed82f07; docs commit b20893e
+  - suite 1337 = 1109 / 116 / 34 / 78; failures only in the edge and 0009 items
+  - the branch is 17 ahead of origin; nothing pushed
+Dispatched (BUILD for 0010), in parallel from b20893e:
+  - devops-builder `devops-builder/sentencepiece` (SPM-01..05)
+  - qa-reviewer `qa-reviewer/edge-convert-tests`: SAFE-E allows exactly the convert module; new CONV tests; identify the 10 count differences
+  - thai-number-builder `thai-number-builder/edge-spaced-candidates` (CANDS-E01..06)
+Done: devops `devops-builder/sentencepiece` @ 82f3c33 (28db3f6 pyproject/lock, 82f3c33 docker.md)
+  - sentencepiece 0.2.3; the lock only adds it; cp313 wheels for macOS arm64 and Linux x86_64/aarch64 (glibc ≥ 2.27)
+  - suite 1114 / 111 / 34 / 78; SPM-01..05 flipped to pass
+  - image not rebuilt (no daemon)
+Lead decisions:
+  - rebuild later
+  - add the sentencepiece import to the Dockerfile's final check (devops, same branch)
+  - glibc goes with the 0009 server facts
+Done: devops a276cb6: sentencepiece added to the Dockerfile's final import check; docker.md wording; glibc note under the GPU server notes; Docker static tests 68 passed / 21 skipped (unchanged)
+  - branch head is a276cb6; waiting for qa Phase B, together with the thai-number-builder branch
+Done: thai-number-builder `thai-number-builder/edge-spaced-candidates` @ d5971fd
+  - prenormalize zwsp_as_space; make_candidates spaced
+  - suite 1139 / 86 / 34 / 78; exactly 30 CANDS items flipped; model A unchanged
+Lead decisions: 0010 clarification 12 (all whitespace counts as a space, removed words leave their spaces, collapse only at assembly, edge callers own the wiring)
+Dispatched: qa Phase B short on both branches (`qa-reviewer/phase-b-0010-spm-cands`); expected combined 1144 / 81 / 34 / 78
+Done: qa Phase B short: both PASS (`qa-reviewer/phase-b-0010-spm-cands` @ 647b600: report plus CANDS-E04 catalog count ×14)
+  - scratch merge 1144 / 81 / 34 / 78 (+35)
+  - model A candidates byte-identical over 26,178 candidates
+  - the worktree check after the classifier timeout was clean
+  - the 10 count difference is explained: without the animations extra, 10 ANIM items skip
+  - notes: N1 image not rebuilt; N2 the whitespace guard covers only the scored span; N3 the edge wiring is pending (evaluation-analyst / alignment-engineer)
+Done: qa convert tests (`qa-reviewer/edge-convert-tests` @ 122c4f5): module `masked_asr_alignment.align.edge_convert`, CLI `--nemo <path> --out <dir>`
+  - counts 1368 items: 1103 / 141 / 34 / 90 (31 new: 25 fail until build, 4 pass, 2 model-gated); no existing outcome changed
+  - SAFE-E01/02/03/06/09–14/17, LIM-03 and SELF-E07 tightened; SAFE-E18–21, CONV-01…13 and SELF-C01/C02 added
+  - finding: safetensors 0.8.0 writes `__metadata__` keys in a random order, so a plain save matches b1d44889… about 1 time in 5,040; the tests pin the Mac file's key order (a stand-in reproduced both hashes)
+  - the 10 count difference: ANIM items run only where the animations extra is installed
+  - open questions for the user: Q1 pin the key order or relax the hash check; Q2 refuse the whole archive for any unsafe member; Q3 check the tokenizer sha; Q4 make pyyaml a direct dependency; Q5 refuse a non-empty out folder and remove a mismatched output
+User answers (2026-12-10), verbatim:
+  - merge: "Merge all four (Recommended)"
+  - hash: "Pin the key order (Recommended)"
+  - convert: "Check tokenizer hash, Refuse unsafe archives"
+  - pyyaml: "Yes, add it (Recommended)"
+  These are recorded as 0010 clarification 13.
+Next:
+  1. a merge helper merges the four branches and commits 0010 cl. 12–13 and this file
+  2. in parallel, from the merged base: qa adds the tokenizer-hash CONV test; devops adds pyyaml
+  3. short qa on both, then merge
+  4. alignment-engineer starts the 0010 core build
+GATE_MERGE (approved 2026-12-10, "Merge all four (Recommended)"); branches:
+  - `devops-builder/sentencepiece` @ a276cb6
+  - `thai-number-builder/edge-spaced-candidates` @ d5971fd
+  - `qa-reviewer/phase-b-0010-spm-cands` @ 647b600
+  - `qa-reviewer/edge-convert-tests` @ 122c4f5
+Resumed after the usage limit: both qa agents were sent a continue message (the Phase B one had failed with a rate-limit error; its work so far is saved).
+Earlier paused (usage limit reached, 2026-12-09). Still running with no report yet:
+  - qa Phase B short on sentencepiece and candidates (`qa-reviewer/phase-b-0010-spm-cands`); it noted the safety classifier timed out, so verify its output
+  - qa convert tests (`qa-reviewer/edge-convert-tests`)
+Resume:
+  1. read both reports
+  2. GATE_MERGE: `devops-builder/sentencepiece` @ a276cb6, `thai-number-builder/edge-spaced-candidates` @ d5971fd, the qa branches
+  3. dispatch alignment-engineer for the 0010 core build
+This file and 0010 clarification 12 are uncommitted
+Next: alignment-engineer (loader, convert, check, pieces, W, leak) once the convert tests are merged; then evaluation-analyst (runs, reports, gate)
+Uncommitted
+
 ## Pipeline State — v55 (2026-12-09)
 Done: the user, verbatim: "I want to change a model to `typhoon-ai/typhoon-asr-edge`."
   - this revisits 0000 decision 1 (model A)

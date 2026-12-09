@@ -160,6 +160,27 @@ These are lead decisions within the accepted text:
     - qa's SAFE-E tests must allow exactly this module and nothing else. qa adjusts them before or with the build.
     - The edge loader itself still loads only `model.safetensors`.
     - The README replaces "There is no conversion command in this repository" with the command.
+12. **Spaced candidates (lead, after thai-number-builder d5971fd).**
+    - For edge, every whitespace character in the transcript counts as a space: ASCII space, NBSP, tab and newline each become one " " before runs are collapsed. Zero-width characters are removed (clarification 8 (b)).
+    - A removed Latin word leaves its surrounding spaces behind, collapsed to one. Punctuation is still removed, not spaced (0001 §3.4).
+    - Collapsing happens only when the candidate text is assembled, never in `prenormalize`, so span offsets don't move.
+    - Edge callers own the wiring: the run driver (evaluation-analyst) and any align/ entry point (alignment-engineer) must call `prenormalize(..., zwsp_as_space=False)` and `make_candidates(..., spaced=True)`. numbers/ does not switch automatically on the model.
+13. **Convert command details (decided by the user, 2026-12-10; extends clarification 11, after qa `qa-reviewer/edge-convert-tests` @ 122c4f5).**
+    - The module is `masked_asr_alignment.align.edge_convert`, run as `python -m masked_asr_alignment.align.edge_convert --nemo <path> --out <dir>`.
+    - **(a) Hash check: the metadata key order is pinned.**
+      - The user's answer, verbatim: "Pin the key order (Recommended)".
+      - Why: safetensors 0.8.0 writes the `__metadata__` keys in a random order on every save, so a plain `save_file` matches `b1d44889…7a30` only about 1 time in 5,040.
+      - The command writes the keys in the Mac file's order and keeps the exact sha256 check. qa's stand-in reproduced both hashes this way.
+    - **(b) Safety behaviors.** The user's answer, verbatim: "Check tokenizer hash, Refuse unsafe archives".
+      - The command refuses the whole `.nemo` if any member is unsafe (absolute path, `..`, link, FIFO), even one it would not extract. The tests already require this.
+      - The command checks the tokenizer inside the archive against `EDGE_TOKENIZER_SHA256` and refuses on a mismatch. qa adds a test for this.
+      - Not chosen, so not required:
+        - refusing an out folder that already holds outputs;
+        - deleting an output whose hash does not match.
+    - **(c) pyyaml becomes a direct dependency.**
+      - The user's answer, verbatim: "Yes, add it (Recommended)".
+      - devops-builder adds pyyaml to `pyproject.toml` and the lock; qa runs a short check.
+    - **(d)** The README edit that replaces "There is no conversion command in this repository" (CONV-12) belongs to alignment-engineer's delivery.
 4. **The offline install workaround is accepted.** Exact lock pins with `--no-deps`, including torch's runtime dependencies, all from the local cache; nothing was fetched.
 
 ## Open questions for the user (at the gate)
