@@ -4,6 +4,8 @@
 - Skips marked tests when the git-ignored files they need are absent.
 - Skips `model` tests unless MASKED_ASR_RUN_MODEL=1, even when models/ is
   present (0002 clarification 11: they load ~3 GB, peak ~5 GB).
+- Skips `model` tests, with a reason naming MASKED_ASR_DEVICE, when that
+  variable asks for a device this machine does not have (0009 decision 9).
 - Blocks outbound network connections in every test (tests must be offline).
 
 Owned by qa-reviewer. Builders must not edit anything under tests/.
@@ -12,6 +14,7 @@ Owned by qa-reviewer. Builders must not edit anything under tests/.
 from __future__ import annotations
 
 import os
+import re
 import socket
 from pathlib import Path
 
@@ -51,6 +54,36 @@ def model_tests_enabled() -> bool:
     return os.environ.get("MASKED_ASR_RUN_MODEL") == "1"
 
 
+DEVICE_ENV = "MASKED_ASR_DEVICE"
+_DEVICE_VALUE = re.compile(r"^(?:cuda(?::(\d+))?|mps|cpu)$")
+
+
+def model_device_skip_reason() -> str | None:
+    """0009 decision 9: why the `model` tests cannot run on the requested device, or None.
+
+    A valid MASKED_ASR_DEVICE naming a device this machine does not have skips
+    the `model` tests with this reason. An invalid value does not skip: the
+    tests then fail on `align.model.device()`'s ValueError, which is louder.
+    """
+    want = os.environ.get(DEVICE_ENV, "")
+    m = _DEVICE_VALUE.match(want)
+    if not want or m is None:
+        return None
+    import torch
+
+    if want.startswith("cuda"):
+        if not torch.cuda.is_available():
+            return (f"{DEVICE_ENV}={want} requested, but CUDA is not available here "
+                    f"(torch {torch.__version__}, torch.version.cuda={torch.version.cuda}; "
+                    f"on an NVIDIA machine install with `uv sync --frozen --extra cuda`)")
+        n, idx = torch.cuda.device_count(), int(m.group(1) or 0)
+        if idx >= n:
+            return f"{DEVICE_ENV}={want} requested, but this machine has {n} CUDA device(s)"
+    elif want == "mps" and not torch.backends.mps.is_available():
+        return f"{DEVICE_ENV}=mps requested, but MPS is not available here"
+    return None
+
+
 def data_dir() -> Path | None:
     env = os.environ.get("MASKED_ASR_DATA_DIR")
     if env:
@@ -83,11 +116,14 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     skip_model = pytest.mark.skip(reason="models/ not found (set MASKED_ASR_MODELS_DIR)")
     skip_data = pytest.mark.skip(reason="data/raw/ not found (set MASKED_ASR_DATA_DIR)")
     skip_synth = pytest.mark.skip(reason="data/synthetic/ not found")
+    dev_reason = model_device_skip_reason() if run_model and mdir is not None else None
     for item in items:
         if "model" in item.keywords and not run_model:
             item.add_marker(skip_model_off)
         elif "model" in item.keywords and mdir is None:
             item.add_marker(skip_model)
+        elif "model" in item.keywords and dev_reason is not None:
+            item.add_marker(pytest.mark.skip(reason=dev_reason))
         if "data" in item.keywords and ddir is None:
             item.add_marker(skip_data)
         if "synthetic" in item.keywords and not have_synth:
