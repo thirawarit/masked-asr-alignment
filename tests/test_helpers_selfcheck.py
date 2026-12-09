@@ -62,6 +62,11 @@ def _fake_devices(monkeypatch, cuda: bool, mps: bool, n_cuda: int) -> None:
         ("cuda:1", True, False, 2, False),
         ("cuda:1", True, False, 1, True),
         ("gpu", False, False, 0, False),  # invalid: not skipped, so device() fails loudly
+        # Phase B of 0009: values device() rejects with ValueError are not skipped either, even where a
+        # looser rule would read them as a missing device (index 1 of 1 GPU, or CUDA absent)
+        ("cuda:01", True, False, 1, False),     # leading zero
+        ("cuda:๑", True, False, 1, False),  # Thai digit one
+        ("cuda\n", False, True, 0, False),      # trailing newline
     ],
 )
 def test_model_device_gate(monkeypatch, value, cuda, mps, n_cuda, skips):
