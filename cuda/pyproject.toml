@@ -1,0 +1,58 @@
+# The CUDA install for a Linux x86_64 GPU server (0009, Clarifications 9 and 10).
+#
+# The root project stays as it is: macOS takes torch from PyPI (MPS) and Linux
+# from the PyTorch CPU index. This sub-project has its own lock, cuda/uv.lock,
+# installs the root package (editable, by path) and swaps in torch and
+# torchaudio built for CUDA 13.2. That build runs on an R580 driver (CUDA 13.0)
+# only through NVIDIA's CUDA 13.x minor-version compatibility; the server smoke
+# check in README.md is the real test.
+#
+# From the repo root, on the server:
+#   uv sync --frozen --project cuda        # creates cuda/.venv
+#   uv run --frozen --project cuda <cmd>   # working directory stays the repo root
+#
+# Re-locking after the root uv.lock changes: seed the lock from the root one, so
+# every package the two share keeps the root's version, then lock:
+#   cp uv.lock cuda/uv.lock
+#   uv lock --project cuda
+[project]
+name = "masked-asr-alignment-cuda"
+version = "0.1.0"
+description = "CUDA (cu132) install of masked-asr-alignment for a Linux x86_64 server"
+requires-python = ">=3.13"
+dependencies = [
+    "masked-asr-alignment",
+    # The same torch release as the root lock on every device (0009 PKG-06).
+    "torch==2.15.0",
+    "torchaudio==2.11.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.uv]
+# Nothing to build here: this project only holds the environment.
+package = false
+# Lock and install for Linux x86_64 only.
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+# uv applies the root package's own [tool.uv.sources] to its requirements, so
+# without these overrides its Linux `pytorch-cpu` source clashes with cu132
+# ("conflicting indexes for package `torch`"). An override replaces every torch
+# and torchaudio requirement, the root package's included, and takes this
+# project's cu132 source.
+override-dependencies = [
+    "torch==2.15.0",
+    "torchaudio==2.11.1",
+]
+
+[tool.uv.sources]
+masked-asr-alignment = { path = "..", editable = true }
+torch = { index = "pytorch-cu132" }
+torchaudio = { index = "pytorch-cu132" }
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true

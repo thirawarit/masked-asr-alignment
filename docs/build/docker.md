@@ -389,6 +389,7 @@ docker run --rm --network none \
 
 **A future direction only. Not supported now, and nothing in the image or the code changes for it.** User's decision, 2026-12-02: "Note it for later (Recommended)". The image may later run on a Linux server with an H100.
 
+- **Outside Docker, 0009 added a CUDA install:** the `cuda/` sub-project with its own `cuda/uv.lock` (cu132, Linux x86_64 only; `uv sync --frozen --project cuda`, see README, "Run on an NVIDIA GPU (CUDA)"). This image does not use it: the Dockerfile copies only its allowlist, so `cuda/` never enters the image, and the root lock and the CUDA guard are unchanged.
 - **Today the image is CPU-only on purpose** (0005 §7, "Verification build, CPU-only torch on Linux"):
   - the Linux lock installs `torch 2.15.0+cpu`;
   - the build fails if `torch.version.cuda` is not `None` (the CUDA guard);
