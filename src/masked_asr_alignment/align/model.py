@@ -90,7 +90,9 @@ def device() -> str:
                 raise RuntimeError(
                     f"{DEVICE_ENV}={want} requested, but CUDA is not available "
                     f"(torch {torch.__version__}, torch.version.cuda={torch.version.cuda}); "
-                    "on an NVIDIA machine install with `uv sync --frozen --extra cuda`"
+                    "on an NVIDIA machine install with `uv sync --frozen --project cuda` "
+                    "and run with `uv run --frozen --project cuda ...` "
+                    "(plain `uv run` uses the root .venv with CPU torch)"
                 )
             n, idx = torch.cuda.device_count(), int(m.group(1) or 0)
             if idx >= n:
