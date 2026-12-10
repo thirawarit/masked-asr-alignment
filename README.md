@@ -156,7 +156,13 @@ HF_HUB_DISABLE_XET=1 uv run --frozen hf download typhoon-ai/typhoon-asr-edge \
 - **Checked on 2026-12-09** with `--dry-run` at `da33d5b`: the 6 model files (`typhoon_asr_edge.nemo` 133.3 MB) and the 4 `eval/` files exist.
 - **Do not download `keyword_boosting/`.** It holds a pickle.
 - **The `.nemo` is never loaded by the project.** It is an archive with a pickled checkpoint inside. It must be converted once to `models/typhoon-asr-edge/model.safetensors` (plus `model_config.json`) in an isolated, offline environment, without NeMo, under 0010 decision 3. The project loads only the converted `.safetensors`.
-- **There is no conversion command in this repository.** The one-time conversion of 2026-12-09, with its steps and hashes, is recorded in `docs/research/models-downloaded.md` §2, which arrives with the 0010 work.
+- **Convert it with the committed command** (0010 clarifications 11, 13), offline, no NeMo:
+
+  ```sh
+  uv run --frozen python -m masked_asr_alignment.align.edge_convert --nemo models/typhoon-asr-edge/typhoon_asr_edge.nemo --out models/typhoon-asr-edge
+  ```
+
+  It checks the `.nemo` sha256 first, refuses the whole archive if any member is unsafe (absolute path, `..`, link, special file), checks the archive's tokenizer against the pinned hash, loads the checkpoint only with `torch.load(..., weights_only=True)` and stops if that refuses, and reads the config with `yaml.safe_load`. It then writes `model.safetensors` and `model_config.json` and checks them against the Mac's sha256 (`b1d44889…7a30`, `37df1e8a…f1f9`); a refusal exits non-zero. The one-time conversion of 2026-12-09, with its steps and hashes, is recorded in `docs/research/models-downloaded.md` §2.
 
 ## Run on an NVIDIA GPU (CUDA)
 
