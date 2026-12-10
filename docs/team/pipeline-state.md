@@ -1,3 +1,269 @@
+## Pipeline State — v56 (2026-12-09)
+Done:
+  - README merges c2ab24e and ed82f07; docs commit b20893e
+  - suite 1337 = 1109 / 116 / 34 / 78; failures only in the edge and 0009 items
+  - the branch is 17 ahead of origin; nothing pushed
+Dispatched (BUILD for 0010), in parallel from b20893e:
+  - devops-builder `devops-builder/sentencepiece` (SPM-01..05)
+  - qa-reviewer `qa-reviewer/edge-convert-tests`: SAFE-E allows exactly the convert module; new CONV tests; identify the 10 count differences
+  - thai-number-builder `thai-number-builder/edge-spaced-candidates` (CANDS-E01..06)
+Done: devops `devops-builder/sentencepiece` @ 82f3c33 (28db3f6 pyproject/lock, 82f3c33 docker.md)
+  - sentencepiece 0.2.3; the lock only adds it; cp313 wheels for macOS arm64 and Linux x86_64/aarch64 (glibc ≥ 2.27)
+  - suite 1114 / 111 / 34 / 78; SPM-01..05 flipped to pass
+  - image not rebuilt (no daemon)
+Lead decisions:
+  - rebuild later
+  - add the sentencepiece import to the Dockerfile's final check (devops, same branch)
+  - glibc goes with the 0009 server facts
+Done: devops a276cb6: sentencepiece added to the Dockerfile's final import check; docker.md wording; glibc note under the GPU server notes; Docker static tests 68 passed / 21 skipped (unchanged)
+  - branch head is a276cb6; waiting for qa Phase B, together with the thai-number-builder branch
+Done: thai-number-builder `thai-number-builder/edge-spaced-candidates` @ d5971fd
+  - prenormalize zwsp_as_space; make_candidates spaced
+  - suite 1139 / 86 / 34 / 78; exactly 30 CANDS items flipped; model A unchanged
+Lead decisions: 0010 clarification 12 (all whitespace counts as a space, removed words leave their spaces, collapse only at assembly, edge callers own the wiring)
+Dispatched: qa Phase B short on both branches (`qa-reviewer/phase-b-0010-spm-cands`); expected combined 1144 / 81 / 34 / 78
+Done: qa Phase B short: both PASS (`qa-reviewer/phase-b-0010-spm-cands` @ 647b600: report plus CANDS-E04 catalog count ×14)
+  - scratch merge 1144 / 81 / 34 / 78 (+35)
+  - model A candidates byte-identical over 26,178 candidates
+  - the worktree check after the classifier timeout was clean
+  - the 10 count difference is explained: without the animations extra, 10 ANIM items skip
+  - notes: N1 image not rebuilt; N2 the whitespace guard covers only the scored span; N3 the edge wiring is pending (evaluation-analyst / alignment-engineer)
+Done: qa convert tests (`qa-reviewer/edge-convert-tests` @ 122c4f5): module `masked_asr_alignment.align.edge_convert`, CLI `--nemo <path> --out <dir>`
+  - counts 1368 items: 1103 / 141 / 34 / 90 (31 new: 25 fail until build, 4 pass, 2 model-gated); no existing outcome changed
+  - SAFE-E01/02/03/06/09–14/17, LIM-03 and SELF-E07 tightened; SAFE-E18–21, CONV-01…13 and SELF-C01/C02 added
+  - finding: safetensors 0.8.0 writes `__metadata__` keys in a random order, so a plain save matches b1d44889… about 1 time in 5,040; the tests pin the Mac file's key order (a stand-in reproduced both hashes)
+  - the 10 count difference: ANIM items run only where the animations extra is installed
+  - open questions for the user: Q1 pin the key order or relax the hash check; Q2 refuse the whole archive for any unsafe member; Q3 check the tokenizer sha; Q4 make pyyaml a direct dependency; Q5 refuse a non-empty out folder and remove a mismatched output
+User answers (2026-12-10), verbatim:
+  - merge: "Merge all four (Recommended)"
+  - hash: "Pin the key order (Recommended)"
+  - convert: "Check tokenizer hash, Refuse unsafe archives"
+  - pyyaml: "Yes, add it (Recommended)"
+  These are recorded as 0010 clarification 13.
+Next:
+  1. a merge helper merges the four branches and commits 0010 cl. 12–13 and this file
+  2. in parallel, from the merged base: qa adds the tokenizer-hash CONV test; devops adds pyyaml
+  3. short qa on both, then merge
+  4. alignment-engineer starts the 0010 core build
+Done 2026-12-10: four merges and the docs commit (fef368a) on `claude-opus-5-5/masked-asr-alignment`
+  - merges: 3b792ec, a0c1f5a, 0934166, 6aaf1e9
+  - suite 1148 / 106 / 34 / 80 (1368 items), as expected; nothing pushed
+Done: devops `devops-builder/pyyaml` @ 1f955f4
+  - `pyyaml>=6.0.3` added; lock +2 lines, pyyaml still 6.0.3; `yaml` added to the Dockerfile import check; docker.md updated
+  - counts 1138 / 106 / 34 / 90 (worktree, no animations extra); 0 outcome changes
+  - image not rebuilt: the daemon is down. Open question: one rebuild later to cover Manim, sentencepiece and pyyaml together
+  - short qa Phase B: PASS (`qa-reviewer/phase-b-pyyaml` @ 7675ef3)
+    - 4 files changed; lock +2 lines, 104 packages
+    - outcomes identical over 1368 items; Docker static tests 68 / 21
+    - GATE_MERGE: waiting for the user (merge together with the tokenizer test branch when it is ready)
+Done: qa `qa-reviewer/edge-convert-tokenizer` @ 5ac0695 (tests 4663747, catalog 5ac0695)
+  - new: CONV-14 ×4, CONV-15, CONV-16, CONV-17; CONV-03 tightened
+  - contract order: tokenizer check after the member listing and before `torch.load`
+  - expected counts in the main checkout: 1148 / 113 / 34 / 80
+  - `EDGE_TOKENIZER_SHA256` = the downloaded tokenizer.model, byte-identical to the archive member (models-downloaded §2)
+  - open questions: CLI refusal style (raise vs non-zero exit); a missing tokenizer member is refused; leave `.vocab`/`vocab.txt` unchecked?
+User answers (2026-12-10), verbatim:
+  - merge: "Merge all three (Recommended)"
+  - CLI refusal: "Either is fine (Recommended)"
+  - no tokenizer: "Yes, refuse (Recommended)"
+  - vocab files: "Leave unchecked (Recommended)"
+  These are recorded as 0010 clarification 14; no test change is needed.
+Next:
+  1. a merge helper merges `devops-builder/pyyaml` @ 1f955f4, `qa-reviewer/phase-b-pyyaml` @ 7675ef3 and `qa-reviewer/edge-convert-tokenizer` @ 5ac0695, and commits the docs
+  2. alignment-engineer starts the 0010 core build
+Done 2026-12-10: three merges and the docs commit (262dde6) on `claude-opus-5-5/masked-asr-alignment`
+  - merges: f803715, a46d3a3, f0df41f
+  - suite 1148 / 113 / 34 / 80 (1375 items), as expected; nothing pushed
+BUILD: alignment-engineer dispatched on `alignment-engineer/edge-core` from 262dde6
+  - the 0010 core build: loader, convert command, loader check, pieces and W, leak
+  - its definition of done is the alignment-engineer line of the 0010 catalog
+Delivered: alignment-engineer `alignment-engineer/edge-core` @ 67baa53
+  - DoD passes except LOAD-E11, PCE-02 (4th assertion) and PIECE-E02 (dummy-prefix case)
+    - LOAD-E11: 304 / 570 identical, 0.73 % CER; diagnosis: the publisher's inference noise (bf16, batching)
+    - PCE-02 and PIECE-E02: the builder says the tests are wrong
+  - convert command reproduces both hashes
+  - counts: gate off 1223 / 62 / 0 / 90; gate on 1266 / 64 / 0 / 45
+  - open questions for the user:
+    - the LOAD-E11 criterion: accept with a new criterion, or run decision 6 (b) (NeMo once)
+    - PCE-02 and PIECE-E02 corrections
+    - README line 134 is partly stale
+User (2026-12-10), verbatim: "do short qa review, commit and merge when it's done"
+  - qa narrowed to a short Phase B
+  - merge `alignment-engineer/edge-core` and the qa report branch after qa, unless qa finds a NEW blocking problem beyond the three known items
+  - merging does not settle LOAD-E11, PCE-02 or PIECE-E02; they stay open for the user
+QUALITY_CHECK: qa Phase B (short) → `qa-reviewer/phase-b-edge-core` @ e744f06
+  - FAIL only on the 3 known items; no new blocking problem
+  - counts confirmed: gate off 1223 / 62 / 0 / 90, gate on 1266 / 64 / 0 / 45; no pass→fail; safety, models/ and model A clean
+  - LOAD-E11 confirmed: 304 / 570, CER 0.728 %
+    - testable alternatives: (A) corpus CER ≤ 1.0 %; (B) ≥ 542 clips within 10 edits (observed 551)
+    - or decision 6 (b), running NeMo once
+  - PCE-02: the test is wrong (span should be (3, 6)); fix proposed
+  - PIECE-E02: the test is too strict for the dummy-prefix `▁` (id 1880, range (0, 0)); fix proposed
+  - both test fixes need the user's approval
+Merging per the user's instruction: a helper merges edge-core @ 67baa53 and the qa report @ e744f06
+Done 2026-12-10: edge-core merged on `claude-opus-5-5/masked-asr-alignment`
+  - merges 43b2ce7 and d52fc4f; docs commit 5c0cbf0
+  - suite 1233 / 62 / 0 / 80; nothing pushed
+User answers (2026-12-10), verbatim:
+  - loader check: "CER ≤ 1.0 % (Recommended)"
+  - test fixes: "Approve both (Recommended)"
+  - ▁ marker: "Yes, left context (Recommended)"
+  These are recorded as 0010 clarification 15.
+TEST_SPEC: qa Phase A update dispatched → `qa-reviewer/edge-load-cer`, from 5c0cbf0
+  - LOAD-E11 changes to CER ≤ 1.0 %, after checking that the wrong front-end settings fail it
+  - the PCE-02 and PIECE-E02 fixes
+Delivered: qa `qa-reviewer/edge-load-cer` @ 3dbd579 (tests 2ea9779, catalog 3dbd579)
+  - stopped at the discrimination check: clamp 2^-24 gives 0.869 % and pre-emphasis 0.95 gives 0.863 %, both pass 1.0 %, so LOAD-E11 is unchanged
+  - the PCE-02 and PIECE-E02 fixes applied, plus a PCE-01 dummy-prefix assertion
+  - counts: gate off 1224 / 61 / 0 / 90; gate on 1268 / 62 / 0 / 45
+User answers (2026-12-10), verbatim:
+  - bound: "≤ 0.80 % + settings test (Recommended)"
+  - CUDA: "Wait for the server"
+  - merge: "Merge now (Recommended)"
+  These are recorded as 0010 cl. 15 (d)–(e).
+Next:
+  - a merge helper merges `qa-reviewer/edge-load-cer` @ 3dbd579 and commits 0010 cl. 15 and this file
+  - the LOAD-E11 bound change waits for the CUDA CER from the server
+  - BLOCKED on the server: `nvidia-smi` and `uname -m` (0009 step 2), then the CUDA LOAD-E11 measurement
+Done 2026-12-10: `qa-reviewer/edge-load-cer` merged (eecd3d7); docs commit 72f835b
+  - suite 1234 / 61 / 0 / 80; nothing pushed
+User (2026-12-10), verbatim: "make pr". A helper pushes `claude-opus-5-5/masked-asr-alignment` and opens a PR to main (or updates the open one).
+Waiting for the user:
+  - (1) `nvidia-smi` and `uname -m` from the server
+  - (2) whether to start, during the wait, the settings test (qa) and the edge run driver as code only (evaluation-analyst)
+Answered (were the decisions for the user after the merge):
+  - the LOAD-E11 criterion
+  - the two test fixes
+  - the dummy prefix counts as left context
+  - LOAD-E11 questions the approved spec (decision 6 (a): ≥ 99 % [ASSUMPTION]), so it goes to the user (GATE_2 path)
+Earlier, running from fef368a:
+  - qa `qa-reviewer/edge-convert-tokenizer` (tokenizer-hash CONV test)
+  - devops `devops-builder/pyyaml`
+GATE_MERGE (approved 2026-12-10, "Merge all four (Recommended)"; merged); branches:
+  - `devops-builder/sentencepiece` @ a276cb6
+  - `thai-number-builder/edge-spaced-candidates` @ d5971fd
+  - `qa-reviewer/phase-b-0010-spm-cands` @ 647b600
+  - `qa-reviewer/edge-convert-tests` @ 122c4f5
+Resumed after the usage limit: both qa agents were sent a continue message (the Phase B one had failed with a rate-limit error; its work so far is saved).
+Earlier paused (usage limit reached, 2026-12-09). Still running with no report yet:
+  - qa Phase B short on sentencepiece and candidates (`qa-reviewer/phase-b-0010-spm-cands`); it noted the safety classifier timed out, so verify its output
+  - qa convert tests (`qa-reviewer/edge-convert-tests`)
+Resume:
+  1. read both reports
+  2. GATE_MERGE: `devops-builder/sentencepiece` @ a276cb6, `thai-number-builder/edge-spaced-candidates` @ d5971fd, the qa branches
+  3. dispatch alignment-engineer for the 0010 core build
+This file and 0010 clarification 12 are uncommitted
+Next: alignment-engineer (loader, convert, check, pieces, W, leak) once the convert tests are merged; then evaluation-analyst (runs, reports, gate)
+Uncommitted
+
+## Pipeline State — v55 (2026-12-09)
+Done: the user, verbatim: "I want to change a model to `typhoon-ai/typhoon-asr-edge`."
+  - this revisits 0000 decision 1 (model A)
+  - the method (0001/0002/0004) assumes a 50 fps char-CTC head plus the Whisper decoder scorer, so a new model needs a new decision
+Dispatched (SCOUTING): asr-model-scout researches typhoon-asr-edge (research only, no download): license, architecture, emissions/frame rate/vocab, size, fit with 0001/0002, recommendation
+Done: asr-model-scout, docs/research/asr-models.md v3 §8 (uncommitted, in the scout's write location)
+  - edge @ da33d5b: 33.1M parameters, NeMo FastConformer, TDT plus an auxiliary CTC head (2,048 pieces + blank, 80 ms frames); no attention decoder
+  - CC-BY-SA-4.0 weights, Apache-2.0 code, not gated; minimum download ≈ 0.133 GB
+  - blockers:
+    - `.nemo` only, so a pickle (against the 0000 rule)
+    - NeMo or a re-implementation
+    - no decoder for 0002
+    - thresholds to re-fix
+    - alignment accuracy at 80 ms not evaluated
+    - training labels' number style unknown
+    - FLEURS train in its training data
+    - MPS not stated
+  - recommendation: (b) add as model B, with conditions
+Done: the user's answers at the model gate, verbatim:
+  - role: "Replace model A"
+  - download: "Approve, convert once" (about 0.133 GB: the .nemo plus tokenizer files, skipping keyword_boosting/; one-time offline conversion to .safetensors, both hashes recorded)
+  - loader: "Write our own loader"
+  - scorer: "Edge CTC only"
+Dispatched: data-curator downloads the edge files only, pinned to da33d5b, with a dry run first; no conversion and the .nemo is not opened
+Done: drafted docs/decisions/0010-model-typhoon-asr-edge.md (Proposed v1; uncommitted)
+  - decisions 1–5 are the user's answers
+  - decisions 6–16 are proposals
+Done: the user's answers at the 0010 gate, verbatim:
+  - "Published outputs (Recommended)"; this includes approving the 1.3 MB eval/ download
+  - "Widen W, flag it (Recommended)"
+  - "Test split main (Recommended)"
+  - "Approve 0010"
+  - 0010 is Accepted (uncommitted)
+Sent: data-curator also downloads the 4 eval/*.ctc_greedy.jsonl files (1,323,646 bytes)
+Done: data-curator download (`data-curator/edge-download` @ 2f614ee, docs/research/models-downloaded.md)
+  - 10 files, 134,765,264 bytes, all verified (sha256 and LFS oids; the .metadata records name da33d5b)
+  - the .nemo was not opened
+  - 4 eval files (2 ctc, 2 tdt) = exactly the approved 1,323,646 bytes; the lead's message miscounted them
+  - CLI note: `hf download --include a b c` takes only `a` as a pattern. The lead's manual-download instructions of 2026-12-09 used that form, so they are corrected to the user
+Dispatched: alignment-engineer, the one-time conversion (`alignment-engineer/edge-conversion`)
+Done: conversion PASS (`alignment-engineer/edge-conversion` @ db7fe0b, which includes data-curator 2f614ee; docs only)
+  - weights_only=True loaded 667 tensors; model.safetensors sha256 b1d44889…7a30; round trip exact; 33,139,847 parameters
+  - CTC head 256→2049; blank 2048 provisional
+Lead decisions: 0010 conversion clarifications 1–4 (front-end defaults as named [ASSUMPTION] constants, int64 counters kept, blank provisional, the offline workaround accepted)
+Done: the user, verbatim: "Add sentencepiece (Recommended)" → 0010 clarification 5 (devops adds it to pyproject/lock)
+Dispatched (TEST_SPEC): qa Phase A `qa-reviewer/phase-a-0010-edge`
+Done: qa Phase A @ cf53d87: 152 new items (107 fail on missing interfaces, 22 pass, 23 skip); existing 1147 items unchanged
+Done: the user, verbatim:
+  - FLEURS gate: "TVSpeech run + review (Recommended)"
+  - model A: "Keep, opt-in (Recommended)"
+  - recorded as 0010 clarifications 6 and 6b
+Lead decisions: 0010 clarifications 7–9
+  - report forms adopted
+  - qa readings (a), (c), (d) confirmed; (b) changed: zero-width characters are removed
+  - denominators adopted; an unalignable variant is skipped and counted
+Sent to qa: update the tests (gate mechanism, PLAN-E02/E03, zero-width removal)
+Done: qa Phase A round 2 @ 0a03eb6
+  - 1337 items: 1099 passed / 116 failed / 34 errors / 88 skipped
+  - the existing 1147 are unchanged (1068 / 14 / 65)
+  - 190 new: 136 fail on missing interfaces, 31 pass, 23 skip
+  - GATE-E01..E09; PCE-07 and ERUN-20; ERUN-11 retired and replaced by GATE-E06/E07
+  - thai-number-builder now owns CANDS-E01..E06
+Lead decision: 0010 clarification 10 (gate mechanism: the constant, full-manifest runs, commits not compared)
+Done: the user, verbatim: "modify README make sure that we add some steps for downloading a model and using cuda when run this project."
+Dispatched (SIDE_TASK): evaluation-analyst `evaluation-analyst/readme-model-cuda` (README only, assigned for this task)
+  - model A download with files listed positionally (not `--include`), plus edge's download and its conversion status
+  - a CUDA section: device selection, the cuda extra pending (0009 step 2), the smoke check, the CUDA image planned
+Done: the user, verbatim: "merge the 0010 test branch and commit"
+  - a helper commits 0010 and this file
+  - then merges `qa-reviewer/phase-a-0010-edge` @ 0a03eb6 with --no-ff into `claude-opus-5-5/masked-asr-alignment`; no push
+Done: evaluation-analyst `evaluation-analyst/readme-model-cuda` @ 778388b (README only, +130/−5)
+  - the model A and edge download steps, files listed positionally (all verified with --dry-run)
+  - a CUDA section: the install shown inline as "not available yet", so CDOC-01 still fails for devops
+  - suite unchanged at 1078 / 14 / 55
+Correction to the earlier `--include` note: in hf 2.4.0, `--include a b c` treats b and c as file names and drops a, with a UserWarning. The earlier note had it the other way round. The user is told
+Done: the user, verbatim: "Commit a convert command (Recommended)" → 0010 clarification 11 (a convert module, the only place with weights_only=True; qa adjusts SAFE-E)
+Done: the user, verbatim: "Short qa, then merge" (README)
+  - qa short PASS: `qa-reviewer/phase-b-readme-model-cuda` @ 94f9d60
+  - N1: lines to update when the 0010 build lands; N2: a small wording point
+Done: docs commit 3f8cb20; merge 5b2596e (`qa-reviewer/phase-a-0010-edge`, no conflicts)
+  - suite 1337 = 1109 / 116 failed / 34 errors / 78 skipped; all failures are in test_edge_* or the 14 known 0009 items
+  - 10 more pass and 10 fewer skip than qa's count; which ones is unknown, probably environment-gated (models present). Noted, not blocking
+Dispatched: a helper merges `evaluation-analyst/readme-model-cuda` @ 778388b and `qa-reviewer/phase-b-readme-model-cuda` @ 94f9d60, then commits 0010 cl. 11 and this file
+Next (BUILD for 0010), in parallel:
+  - devops (sentencepiece)
+  - alignment-engineer (loader, check, pieces, W, leak)
+  - thai-number-builder (CANDS-E)
+  - evaluation-analyst (runs, reports, gate) after alignment-engineer
+Earlier GATE_MERGE: waiting for the user to merge `qa-reviewer/phase-a-0010-edge` @ 0a03eb6 (contains edge-conversion db7fe0b and data-curator 2f614ee) and to commit 0010 and this file
+Next:
+  1. after the download, alignment-engineer does the one-time conversion (0010 decision 3)
+  2. qa Phase A for 0010
+  3. the build
+Earlier: GATE (model change), where the user chooses replace or add as model B, and approves the download with its size; then a new decision 0010
+0009 (CUDA) stays open: devops waits for the server facts. Uncommitted
+
+## Pipeline State — v54 (2026-12-09)
+Done: merges 39f9187 (`alignment-engineer/cuda-device`) and 78d119f (`qa-reviewer/phase-b-cuda-device-2`); docs commit 6bced37
+  - suite 1147 = 1078 / 14 / 55 (PKG×13 and CDOC-01, both devops')
+  - the qa branch was based on origin/main 7f65a72 (PR #3 merged on GitHub), so the merge also brought in GitHub's PR #2 and #3 merge commits (no file change)
+  - origin/main is now an ancestor of HEAD
+  - the branch is 11 ahead of origin; nothing pushed
+Done: the user, verbatim: "make pr after merge"
+  - pushed a4520e0..6bced37 (no force)
+  - PR #4 https://github.com/thirawarit/masked-asr-alignment/pull/4 "0009: CUDA device selection, TF32 off, and run provenance"
+  - 9 commits, 11 files, +324/−28; assigned to thirawarit
+Current stage: BUILD for 0009. alignment-engineer's part is done; devops step 2 (the cuda extra and lock) and step 5 (the CUDA image) wait for the server facts (Q1: nvidia-smi, uname -m). This note is uncommitted
+
 ## Pipeline State — v53 (2026-12-09)
 Done: the user asked, verbatim, "how to download model by manual". Answered from 0000 decision 1 and align/model.py:
   - `hf download` with the pinned revisions into models/<repo>/ (the `.cache` metadata is needed for _check_revision)

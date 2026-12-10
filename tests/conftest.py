@@ -40,13 +40,28 @@ def _find_upwards(relative: str) -> Path | None:
     return None
 
 
-def models_dir() -> Path | None:
+def model_a_dir() -> Path | None:
+    """The models folder holding model A (its CTC head), or None. MASKED_ASR_MODELS_DIR wins."""
     env = os.environ.get("MASKED_ASR_MODELS_DIR")
     if env:
         p = Path(env)
         return p if p.is_dir() else None
     found = _find_upwards(f"models/{HEAD_DIRNAME}/ctc_vocab.json")
     return found.parent.parent if found else None
+
+
+def models_dir() -> Path | None:
+    """Any models folder: model A's, else the one holding typhoon-asr-edge (0010 cl. 6b).
+
+    It does not need model A's files: with only models/typhoon-asr-edge/ present it
+    returns that folder's parent. Which `model` items run is decided per item in
+    `pytest_collection_modifyitems` (edge items need edge_dir(), the others model_a_dir()).
+    """
+    a = model_a_dir()
+    if a is not None:
+        return a
+    e = edge_dir()
+    return e.parent if e is not None else None
 
 
 def model_tests_enabled() -> bool:
@@ -110,20 +125,32 @@ def pytest_configure(config: pytest.Config) -> None:
     )
 
 
+def is_edge_item(item) -> bool:  # type: ignore[no-untyped-def]
+    """0010: an edge `model` item is one that takes the `edge_path` fixture."""
+    return "edge_path" in getattr(item, "fixturenames", ())
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     mdir = models_dir()
+    mdir_a = model_a_dir()
+    edir = edge_dir()
     ddir = data_dir()
     have_synth = ddir is not None and (ddir / "synthetic").is_dir()
     run_model = model_tests_enabled()
     skip_model_off = pytest.mark.skip(reason="model tests are off (set MASKED_ASR_RUN_MODEL=1)")
-    skip_model = pytest.mark.skip(reason="models/ not found (set MASKED_ASR_MODELS_DIR)")
+    skip_model = pytest.mark.skip(reason=f"models/{HEAD_DIRNAME} not found (set MASKED_ASR_MODELS_DIR)")
+    skip_edge = pytest.mark.skip(reason=f"models/{EDGE_DIRNAME}/model.safetensors not found "
+                                        "(set MASKED_ASR_MODELS_DIR)")
     skip_data = pytest.mark.skip(reason="data/raw/ not found (set MASKED_ASR_DATA_DIR)")
     skip_synth = pytest.mark.skip(reason="data/synthetic/ not found")
     dev_reason = model_device_skip_reason() if run_model and mdir is not None else None
     for item in items:
+        edge = is_edge_item(item)
         if "model" in item.keywords and not run_model:
             item.add_marker(skip_model_off)
-        elif "model" in item.keywords and mdir is None:
+        elif "model" in item.keywords and edge and edir is None:
+            item.add_marker(skip_edge)
+        elif "model" in item.keywords and not edge and mdir_a is None:
             item.add_marker(skip_model)
         elif "model" in item.keywords and dev_reason is not None:
             item.add_marker(pytest.mark.skip(reason=dev_reason))
@@ -160,7 +187,8 @@ def _block_network(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def models_path() -> Path:
-    p = models_dir()
+    """Model A's models folder (the model A `model` tests)."""
+    p = model_a_dir()
     if p is None:
         pytest.skip("models/ not found")
     return p
@@ -171,4 +199,32 @@ def data_path() -> Path:
     p = data_dir()
     if p is None:
         pytest.skip("data/ not found")
+    return p
+
+
+# --------------------------------------------------------------------------
+# 0010: typhoon-asr-edge files (models/typhoon-asr-edge/, git-ignored).
+# Edge tests that read them are marked `model` (decision 16: the
+# MASKED_ASR_RUN_MODEL=1 gate stays) and also take `edge_path`, which skips
+# when the converted weights are absent. They never open the .nemo archive.
+# --------------------------------------------------------------------------
+EDGE_DIRNAME = "typhoon-asr-edge"
+
+
+def edge_dir() -> Path | None:
+    env = os.environ.get("MASKED_ASR_MODELS_DIR")
+    if env:
+        p = Path(env) / EDGE_DIRNAME
+        return p if (p / "model.safetensors").is_file() else None
+    found = _find_upwards(f"models/{EDGE_DIRNAME}/model.safetensors")
+    return found.parent if found else None
+
+
+@pytest.fixture
+def edge_path(monkeypatch: pytest.MonkeyPatch) -> Path:
+    """models/typhoon-asr-edge/; MASKED_ASR_MODELS_DIR is set to its parent for the loaders."""
+    p = edge_dir()
+    if p is None:
+        pytest.skip("models/typhoon-asr-edge/model.safetensors not found")
+    monkeypatch.setenv("MASKED_ASR_MODELS_DIR", str(p.parent))
     return p

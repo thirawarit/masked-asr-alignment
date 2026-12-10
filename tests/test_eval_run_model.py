@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pytest
 
+from _edge_helpers import model_a_kw
 from _helpers import mod
 
 pytestmark = pytest.mark.model
@@ -53,7 +54,7 @@ def _tts_run(tmp_path_factory, data_path):
         man = base / "tts_kanya.jsonl"
         mod("data.manifest").write_manifest(man, [f.as_clip() for f in fixtures])
         before = (_snapshot(data_path), (data_path / "runs").exists())
-        out = mod("eval.run").run_dataset(man, base / "out", data_root=data_path)
+        out = mod("eval.run").run_dataset(man, base / "out", data_root=data_path, **model_a_kw())
         _CACHE["tts"] = (fixtures, man, out, before, (_snapshot(data_path), (data_path / "runs").exists()))
     return _CACHE["tts"]
 
@@ -121,7 +122,7 @@ def test_tvspeech_subset_summary_and_prior_check_fields(tmp_path, data_path, mod
     monkeypatch.setenv("MASKED_ASR_MODELS_DIR", str(models_path))
     manifest = data_path / "interim" / "manifests" / "tvspeech.jsonl"
     before = (_snapshot(data_path), (data_path / "runs").exists())
-    out = mod("eval.run").run_dataset(manifest, tmp_path / "tv", data_root=data_path, limit=12)
+    out = mod("eval.run").run_dataset(manifest, tmp_path / "tv", data_root=data_path, limit=12, **model_a_kw())
     assert (_snapshot(data_path), (data_path / "runs").exists()) == before
     doc = json.loads(out.files["summary"].read_text(encoding="utf-8"))
     assert doc["exclusions"]["clips"]["n_selected"] == 12

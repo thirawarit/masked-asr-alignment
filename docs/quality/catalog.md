@@ -11,7 +11,7 @@
   - `docs/decisions/0007-winners-by-span-export.md` (2026-12-03; the per-span winners file from a finished run). Accepted by the user, verbatim: "Approve as proposed (Recommended)". Not yet committed when WIN-01 … 18 were written (branch `qa-reviewer/phase-a-0007-winners`, base d6940b7); they follow the Accepted text in the main checkout.
   - `docs/decisions/0008-winners-by-clip-export.md` (2026-12-04; the per-clip winners file, replacing 0007's per-span output; 0007 decisions 2, 5, 6 and its clarifications still apply). Accepted by the user, verbatim: "Approve as proposed (Recommended)", including decisions 3a, 3b and 4. Not yet committed when WINC-01 … 32 were written (branch `qa-reviewer/phase-a-0008-winners-by-clip`, base c09055f); they follow the Accepted text in the main checkout. Its "Clarifications after qa Phase A" (lead decisions of 2026-12-04, on the three Phase A questions) are pinned by WINC-33 … 36, and its clarification 4 adopts the qa readings below.
   - `docs/decisions/0009-cuda-gpu-support.md` (2026-12-09; amends 0005 §7: an opt-in `cuda` extra, device selection with `MASKED_ASR_DEVICE`, exact fp32 with TF32 off, device provenance in the run manifest, a CUDA Docker image, the server smoke check). Accepted by the user, verbatim: "approve 0009 as written". Q1 (server facts) is still open, so no test pins a CUDA version or a CPU architecture. Not yet committed when DEV, TF32, PROV, PKG, DOCK-08 … 10, CDK, CDOC, SMK and SELF-05/06 were written (branch `qa-reviewer/phase-a-0009-cuda`, base 67184c2); they follow the Accepted text in the main checkout.
-- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); updated on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31); latest update on `qa-reviewer/phase-b-n1-n3-fix` (Phase B of the N1–N3 fix: RGRP-32 … 34 for `out` paths that are ancestors of run_dir or pass through it; then RGRP-35 … 37 and stricter RGRP-32/33 for the lead's answers on B1, PLAN-19 and PLAN-20); latest update on `qa-reviewer/phase-b-fleurs-run` (Phase B of the FLEURS run report: PLAN-02 retired; check proposals PROP-08 and PROP-10 for PLAN-08 and PLAN-10, not built); latest update on `qa-reviewer/phase-a-0005` (Phase A for 0005 §3 and §4: VAR-01 … 21, RVAR-00 … 04, RPT-00 … 09; PROP-08a/b and PROP-10a–e became tests; PLAN-08 and PLAN-10 closed, PLAN-21 … 23 opened; then, for the lead decisions of 0005 §6, VAR-22 … 25, RVAR-05 and RPT-10 … 15, closing PLAN-21 … 23); latest update on `qa-reviewer/phase-b-0005-build` (Phase B of the 0005 §3/§4/§6 build: VAR-26 for the accepted symmetric tie band, RPT-16 for printed hashes outside the Provenance run blocks); latest update on `qa-reviewer/phase-b-side-tasks-2` (Phase B of the 0005 §5 side tasks: DOCK-01 … 07, committed from the staged copy of the first run's review; then re-check round 1 and the merge of main at 12bdb66); latest update on `qa-reviewer/phase-b-verification-build` (Phase B of the Docker verification build: P1–P3, user-approved, for RUND-09, RPT-00 and the DOCK skip reason in the image; no item added); latest update on `qa-reviewer/phase-b-container-font` (Phase B of `manim-animator/container-font`: ANIM-01 and ANIM-02, the frame check of the animations, a lead decision; then the merge of `qa-reviewer/phase-b-verification-build` @ 9ff642c and the final re-check before the merge gate); latest update on `qa-reviewer/phase-a-0008-winners-by-clip` (Phase A for 0008: WINC-01 … 32; the 0007 items WIN-01 … 18 retired; then WINC-33 … 36 for the lead's clarifications); latest update on `qa-reviewer/phase-a-0009-cuda` (Phase A for 0009: DEV-00 … 08, TF32-01 … 04, PROV-01 … 06, PKG-01 … 11, DOCK-08 … 10, CDK-01 … 12, CDOC-01 … 05, SMK-01 … 03, SELF-05/06; MOD-08 changed; the `model` gate in conftest extended); latest update on `qa-reviewer/phase-b-cuda-device` (Phase B of `alignment-engineer/cuda-device`: DEV-05 +6, SELF-05 +3, the `model` gate uses `device()`'s exact rule)
+- Branch: `qa-reviewer/phase-a-0001-tests`; updated on `qa-reviewer/phase-b-eval-build` (Phase B of the eval build and the fixture manifest); updated on `qa-reviewer/phase-a-0004-group-ci` (Phase A for 0004 decision 3); updated on `qa-reviewer/phase-b-group-ci-build` (Phase B of the 0004 decision 3 build: RGRP-19 … 23 for the accepted deviations); updated on `qa-reviewer/phase-a-n1-n3` (hardening round before FLEURS: qa notes N1–N3, GRP-12 ×9 more, RGRP-24 … 31); latest update on `qa-reviewer/phase-b-n1-n3-fix` (Phase B of the N1–N3 fix: RGRP-32 … 34 for `out` paths that are ancestors of run_dir or pass through it; then RGRP-35 … 37 and stricter RGRP-32/33 for the lead's answers on B1, PLAN-19 and PLAN-20); latest update on `qa-reviewer/phase-b-fleurs-run` (Phase B of the FLEURS run report: PLAN-02 retired; check proposals PROP-08 and PROP-10 for PLAN-08 and PLAN-10, not built); latest update on `qa-reviewer/phase-a-0005` (Phase A for 0005 §3 and §4: VAR-01 … 21, RVAR-00 … 04, RPT-00 … 09; PROP-08a/b and PROP-10a–e became tests; PLAN-08 and PLAN-10 closed, PLAN-21 … 23 opened; then, for the lead decisions of 0005 §6, VAR-22 … 25, RVAR-05 and RPT-10 … 15, closing PLAN-21 … 23); latest update on `qa-reviewer/phase-b-0005-build` (Phase B of the 0005 §3/§4/§6 build: VAR-26 for the accepted symmetric tie band, RPT-16 for printed hashes outside the Provenance run blocks); latest update on `qa-reviewer/phase-b-side-tasks-2` (Phase B of the 0005 §5 side tasks: DOCK-01 … 07, committed from the staged copy of the first run's review; then re-check round 1 and the merge of main at 12bdb66); latest update on `qa-reviewer/phase-b-verification-build` (Phase B of the Docker verification build: P1–P3, user-approved, for RUND-09, RPT-00 and the DOCK skip reason in the image; no item added); latest update on `qa-reviewer/phase-b-container-font` (Phase B of `manim-animator/container-font`: ANIM-01 and ANIM-02, the frame check of the animations, a lead decision; then the merge of `qa-reviewer/phase-b-verification-build` @ 9ff642c and the final re-check before the merge gate); latest update on `qa-reviewer/phase-a-0008-winners-by-clip` (Phase A for 0008: WINC-01 … 32; the 0007 items WIN-01 … 18 retired; then WINC-33 … 36 for the lead's clarifications); latest update on `qa-reviewer/phase-a-0009-cuda` (Phase A for 0009: DEV-00 … 08, TF32-01 … 04, PROV-01 … 06, PKG-01 … 11, DOCK-08 … 10, CDK-01 … 12, CDOC-01 … 05, SMK-01 … 03, SELF-05/06; MOD-08 changed; the `model` gate in conftest extended); latest update on `qa-reviewer/phase-b-cuda-device` (Phase B of `alignment-engineer/cuda-device`: DEV-05 +6, SELF-05 +3, the `model` gate uses `device()`'s exact rule); latest update on `qa-reviewer/edge-convert-tests` (0010 clarification 11, the convert command: CONV-01 … 13, SELF-C01/02, SAFE-E18 … E21; SAFE-E01, E03, E06, the SAFE-E09 … E14 fixture and LIM-03 changed to allow exactly `align/edge_convert.py`); latest update on `qa-reviewer/edge-convert-tokenizer` (0010 clarification 13, base fef368a: CONV-14 … 17 for the tokenizer hash; CONV-03 stricter; the contract cites cl. 13)
 - Status values:
   - `active`: written; it runs now and fails until the module is built.
   - `planned`: not written; a number or a rule is missing.
@@ -286,7 +286,7 @@ Counts are collected items, with each parametrized case counted. Total: 1147 ite
 | `test_data_manifests.py` | built data vs raw sources | 11 (all `data`) | new (PLAN-13) |
 | `test_data_tsv_input.py` | data.tsv_input, data.build TSV input (0006 dec. 2–4) | 44 (1 `data`) | new (TSV-01 … 27) |
 | `test_eval_winners.py` | eval.winners, the per-clip winners file (0008; was the per-span file of 0007) | 54 (1 `data`) | new (WIN-01 … 18, 27 items); rewritten for 0008 (WINC-01 … 36; WIN-01 … 18 retired) |
-| `test_project_limits.py` | all of src/ (static) | 22 | +1 LIM-07 |
+| `test_project_limits.py` | all of src/ (static) | 22 | +1 LIM-07; LIM-03 allows `torch.load(..., weights_only=True)` in `align/edge_convert.py` only (0010 cl. 11) |
 | `test_helpers_selfcheck.py` | test oracles and the `model` gate | 22 | +4 in round 2 (SELF-04); +12 SELF-05/06 (0009 dec. 9); +3 SELF-05 (0009 Phase B) |
 | `test_cuda_device.py` | align.model device selection and numerics, align.emissions CUDA sync (0009 dec. 2, 3) | 60 | new (DEV-00 … 08, TF32-01 … 04); +6 DEV-05 (0009 Phase B) |
 | `test_cuda_provenance.py` | align.model `torch_provenance`, run_manifest.json device provenance, fake model (0009 dec. 5) | 11 | new (PROV-01 … 06) |
@@ -1087,6 +1087,273 @@ Phase A on `qa-reviewer/phase-a-0009-cuda` (base 67184c2), from the Accepted tex
 
 **How these were checked (scratch, session scratchpad, not committed):** a stand-in in a copy of the tree (`device()`, `configure_fp32_numerics()` called first in `_load`, `torch_provenance()`, the CUDA sync, the four manifest keys; a `Dockerfile.cuda` derived from `Dockerfile` on an `nvidia/cuda:…-cudnn-runtime-…@sha256` base with `--extra cuda --extra animations` and `assert torch.version.cuda`; README and docker.md commands; a hand-written pyproject/uv.lock with a cu128 index, the `cuda` extra, a conflict and uv's conflict markers) passes all 131 items of the five static/fake files plus the self-checks; `uv export` reads the hand-written lock, so PKG-09 … 11 ran on it. Seven mutants are each caught: a silent CPU fallback (DEV-04 ×3, DEV-06), no configure call in the loader (TF32-03), no CUDA sync (DEV-08 ×2), a GPU name for MPS (PROV-03, PROV-06), the CUDA image with the CPU guard, an unpinned `-devel` base, `USER root` and its own `.dockerignore` (CDK-01, 02, 05, 09, 11), a bumped CPU digest (DOCK-08), and a CUDA torch for macOS (PKG-11).
 
+### 0010: typhoon-asr-edge replaces model A (decisions 1–16, clarifications 1–9)
+Phase A on `qa-reviewer/phase-a-0010-edge` (base `alignment-engineer/edge-conversion` @ db7fe0b), from the Accepted text in the main checkout (uncommitted when written; the user: "Approve 0010", "Add sentencepiece (Recommended)"; choices 6 (a), 9 (a), 13 (a)). 152 new items in 8 files plus `tests/_edge_helpers.py` (pinned values, a reference frame count, a fake tokenizer, synthetic emissions, `EdgeFake`). No test opens the `.nemo`; SAFE-E09 … E14 make any open of it, `tarfile`, `torch.load` or `pickle` fail the test. `model` items read `models/typhoon-asr-edge/` through the new `edge_path` fixture (same `MASKED_ASR_RUN_MODEL=1` gate). Real-tokenizer and real-encoder items are `model`; everything else runs on fakes.
+
+**Counts (model gate off), after clarifications 6–9 (round 2):** the 1147 existing items give 1068 passed, 14 failed (PKG/CDOC of 0009, unchanged), 65 skipped, the same as before any 0010 edit. The 190 new items: 102 failed + 34 errors (the `EdgeFake` fixture cannot patch the missing `align.edge`) = 136 failing for a missing interface; 31 pass now (guards and qa self-checks: CONE-08, CONE-12, SAFE-E01 … E08, CANDS-E07, ERPT-00, ERPT-03, SELF-E01 … E07); 23 skip (21 `model` items, ERPT-01/02 until an edge report exists). With `MASKED_ASR_RUN_MODEL=1` the 21 `model` items run and fail on the missing interface (the 570-clip manifest and the published outputs are found). Round 1 (152 items) is in commits 8f001ce … cf53d87.
+
+**Edits to existing tests (no assertion loosened):** `conftest.py` adds `edge_dir()`, `edge_path`, `model_a_dir()` and `is_edge_item()`; `models_dir()` now returns model A's folder, else the folder holding `typhoon-asr-edge/`, and the collection gate checks per item: an item taking `edge_path` needs `models/typhoon-asr-edge/model.safetensors`, any other `model` item needs model A's folder, as before (cl. 6b; SELF-E04 … E07; SELF-06 unchanged and passing). `models_path` uses `model_a_dir()`. `test_report_format.run_reports()` leaves out `*-edge-*-run.md`. `test_eval_run.Fake.run`, its 3 CLI calls (RUND-13, 14, 22) and the 2 calls in `test_eval_run_model.py` pass `model="model_a"` / `--model model_a` once `run_dataset` has a `model` parameter (`model_a_kw()`, `model_a_argv()`); a no-op today. Option K is decided (cl. 6b), so these stay.
+
+**Proposed interface (qa):**
+- `constants`: `EDGE_ID`, `EDGE_REVISION`, `EDGE_NEMO_SHA256`, `EDGE_CKPT_SHA256`, `EDGE_SAFETENSORS_SHA256`, `EDGE_CONFIG_SHA256`, `EDGE_TOKENIZER_SHA256`; front end `EDGE_SAMPLE_RATE` 16000, `EDGE_N_MELS` 80, `EDGE_WIN_LENGTH` 400, `EDGE_HOP_LENGTH` 160, `EDGE_N_FFT` 512, `EDGE_PREEMPH` 0.97, `EDGE_LOG_GUARD` 2^-24, `EDGE_MAG_POWER` 2.0, `EDGE_NORM_EPS` 1e-5, `EDGE_DITHER` 0.0, `EDGE_STFT_CENTER` True; `EDGE_N_LAYERS` 16, `EDGE_D_MODEL` 256, `EDGE_SUBSAMPLING` 8, `EDGE_FRAME_SECONDS` 0.08, `EDGE_FRAMES_PER_SECOND` 12.5; `EDGE_NUM_CLASSES` 2049, `EDGE_BLANK_ID` 2048 (provisional), `EDGE_UNK_ID` 0, `EDGE_DIGIT_PIECE_IDS` 2033 … 2042; `EDGE_EPS`, `EDGE_LEAK_THRESHOLD` (None until fixed). `MAX_CLIP_SECONDS` stays 30.
+- `align.edge`: `EDGE_DIRNAME`; `check_edge_files(edge_dir=None) -> {model_id, revision, files}` (sha256 of the three files against constants; the safetensors header's `source_repo` / `source_revision` / `source_nemo_sha256` / `source_ckpt_sha256`; the tokenizer's download record names `EDGE_REVISION`; RuntimeError naming the file; FileNotFoundError when missing; never opens the `.nemo`); `log_mel_features(audio, window, fb)`; `build_edge(state_dict, config)` (strict except `decoder.*` / `joint.*`); `load_edge() -> EdgeModel(module, device, record)` (device first, then the file check, cached).
+- `align.emissions.edge_log_probs(audio, sr) -> Tensor[T, 2049]`; `align.window.edge_n_frames(n)`, `frames_to_seconds(window, frame_seconds=FRAME_SECONDS)`; `align.ctc.TooFewFrames(ValueError)`, `ctc_greedy_ids(log_probs, blank)`.
+- `align.pieces` (imports `sentencepiece`): `load_tokenizer()`, `encode(text) -> (ids, offsets)`, `encode_target(text)` (VocabError on `<unk>`), `decode(ids)`, `vocabulary()`, `span_pieces(offsets, s, e)`, `piece_cross(offsets, text, s, e)`.
+- `numbers.prenormalize(text, *, zwsp_as_space=True)`; edge passes `False`, which removes U+200B, U+200C, U+200D and U+FEFF (cl. 8 (b)); the default keeps model A's behaviour.
+- `numbers.make_candidates(..., *, spaced=False)`; edge uses `spaced=True` (cl. 8 (d)).
+- `scoring.span_score`: `CandidateScore` gains `n_pieces`, `per_piece`, `piece_cross`; `score_span_edge(log_probs, candidates, encodings, blank=EDGE_BLANK_ID)`; `digit_leak_pieces(log_probs, window, *, threshold, digit_ids=EDGE_DIGIT_PIECE_IDS)`.
+- `eval.metrics`: `MODEL_A`, `EDGE`; `SpanResult.model` (default `"model_a"`), `per_piece_digit`, `per_piece_cardinal`, `piece_cross`; edge leak spans left out; `per_piece_flip_share`; `summarize` refuses mixed models and adds `n_piece_cross`, `piece_cross_share`, `digit_leak_share`, `per_piece_flip_share`, `n_per_piece_flip`.
+- `constants.EDGE_TVSPEECH_APPROVED_RUN_ID: str | None = None` (cl. 6): the run id (folder name) of the edge TVSpeech run the user approved; set by the lead after the approval, in the same change that records it in 0010's decision log (CONE-11/12 check both).
+- `scoring.span_score.score_span_edge` leaves a variant that does not fit out of its result; the driver counts it as `variant_too_few_frames` (cl. 9).
+- `eval.run.run_dataset(..., model="edge", eps=None, eps_dec=None, leak_threshold=None, tvspeech_run=None)` and `--model`, `--eps`, `--leak-threshold`, `--tvspeech-run`; records, summary.json and run_manifest.json as in the docstring of `tests/test_edge_run.py`; FLEURS: `main_split`, `validation_summary`, `validation_caveat`. `eval.run_io.span_results_from_records` reads `model` (absent → `"model_a"`). `eval.winners` / `eval.resummarize` accept an edge run.
+
+**Definition of done, by builder (0010 order of work):**
+- devops-builder (clarification 5): SPM-01 … 05 (SPM-06 with alignment-engineer); SAFE-E07/E08 keep passing. Phase B also checks by hand that the `uv.lock` diff touches only sentencepiece and the project's own dependency lists.
+- alignment-engineer (decisions 3, 4, 6 (a), 7, 8, 9 (a), 10; cl. 11): CONE-01 … 10, SAFE-E09 … E17, LOAD-E01 … E11 (E07 … E11 with `MASKED_ASR_RUN_MODEL=1`; LOAD-E11 is the loader check, ≥ 565 of 570 identical, mismatches listed in a warning), PIECE-E01 … E04, SPM-06, PCE-01 … 07, LEAK-E01 … E03; SAFE-E01 … E06 keep passing. CONE-07 passes with None until PLAN-E01. (Round 2 added PCE-07.) **Cl. 11 and 13 add:** CONV-01 … 12 and CONV-14 … 17, SAFE-E18 and SAFE-E21 (fail until delivered), SAFE-E19/E20 and LIM-03 keep passing, and with `MASKED_ASR_RUN_MODEL=1` CONV-13 (the real `.nemo` converts to b1d44889…7a30 and 37df1e8a…f1f9, and its tokenizer member passes the check against `EDGE_TOKENIZER_SHA256`) and SELF-C02. The command is `masked_asr_alignment.align.edge_convert` (cl. 13); it writes the `__metadata__` keys in the Mac file's order and keeps the exact sha256 check (cl. 13 (a)); it refuses the whole archive for any unsafe member (cl. 13 (b), CONV-06) and refuses a tokenizer member whose sha256 is not `EDGE_TOKENIZER_SHA256`, checked after the listing and before `torch.load` (cl. 13 (b), CONV-14 … 17). It is not required to refuse an out folder that already holds outputs, or to delete an output whose hash does not match (not chosen by the user, cl. 13 (b)). CONV-12, the README line, belongs to this delivery (cl. 13 (d)). `pyyaml` as a direct dependency (cl. 13 (c)) is devops-builder's, with a short qa check; no test item pins it yet. **Cl. 15 adds:** PCE-02 and PIECE-E02 as corrected (cl. 15 (b)), and PCE-01's assertion that a standalone dummy-prefix `▁` at (0, 0) is never a span piece (cl. 15 (c)); the delivered code (`alignment-engineer/edge-core` @ 67baa53) passes all three. LOAD-E11 is **not** changed yet: it still asks for ≥ 565 of 570 identical, because qa's discrimination check found a wrong front-end setting under the proposed 1.0 % CER bound (see "0010 clarification 15 questions").
+- thai-number-builder (decision 8; cl. 8 (b)): CANDS-E01 … E06, with CANDS-E07 kept passing. Round 2 added the `prenormalize(..., zwsp_as_space=False)` keyword, so this builder has work even though span offsets do not change (candidate texts and their offsets change; `detect_spans` / `recover_spoken_spans` offsets do not, and all 0001/0003 number tests stay as they are).
+- evaluation-analyst (decisions 1, 5, 10 … 14; cl. 6, 6b, 9): EM-E01 … E08, ERUN-01 … 20 (no ERUN-11), GATE-E01 … E09, and at the first edge report ERPT-01 … 03; all existing model A driver tests keep passing with `model="model_a"` (option K). The edge constant `EDGE_TVSPEECH_APPROVED_RUN_ID` (CONE-11) is added as None by whoever adds the other edge constants; the lead sets it later.
+
+#### Constants (`tests/test_edge_constants.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| CONE-01 | `EDGE_ID`, `EDGE_REVISION` (da33d5b…, 40 hex) | dec. 1, 2 | active |
+| CONE-02 | the five sha256 values (nemo, ckpt, safetensors, config, tokenizer) | dec. 3; cl. 5 | active |
+| CONE-03 | front-end constants as named values, no dither, centered STFT | dec. 4; cl. 1 | active |
+| CONE-04 | 16 layers, d256, 8× subsampling, 0.08 s frames, 12.5 fps, consistent with the hop | dec. 4, 7 | active |
+| CONE-05 | 2,049 classes, blank 2048 (provisional, named), `<unk>` 0 | dec. 4; cl. 2 | active |
+| CONE-06 | `EDGE_DIGIT_PIECE_IDS` = 2033 … 2042 | dec. 10 | active |
+| CONE-07 | `EDGE_EPS`, `EDGE_LEAK_THRESHOLD` exist; None or a positive float, leak < 1 | dec. 11 | active (PLAN-E01 pins the values) |
+| CONE-08 | `MAX_CLIP_SECONDS` stays 30 | dec. 7 | active (passes now) |
+| CONE-11 | `EDGE_TVSPEECH_APPROVED_RUN_ID` exists; None, or a plain run folder name | cl. 6 | active |
+| CONE-12 | once set, that id appears in docs/decisions/0010-model-typhoon-asr-edge.md | cl. 6 ("as recorded in the decision log") | active (passes while None) |
+| CONE-09 (`model`) | sha256 of the three files recomputed equals the constants | dec. 3 | active |
+| CONE-10 (`model`) | model_config.json agrees with the constants; labels have "0" … "9" at 2033 … 2042 and no other piece holds an Arabic digit | dec. 4, 10 | active |
+
+#### Safety (`tests/test_edge_safety.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| SAFE-E01 … E06 | static over `src/`: no `torch.load` in any form (since cl. 11: aliases resolved, any reference, not only calls; the only exception is a compliant `torch.load(..., weights_only=True)` call in `align/edge_convert.py`); no pickle-family import (everywhere, the convert module included); `tarfile` only in `data/fleurs.py` and `align/edge_convert.py` (since cl. 11; importlib strings too), no `zipfile`; no `np.load(allow_pickle=…)`; no nemo import (incl. importlib / `__import__`); no code string naming a `.nemo/.ckpt/.pt/.pth/.pkl/.pickle` file (since cl. 11 the convert module may name `.nemo` and `.ckpt` only) | dec. 3, 4; cl. 11 | active (pass now; guards) |
+| SAFE-E18 | in `align/edge_convert.py` every torch loader call is `torch.load(..., weights_only=True)`: literal True, given once, no `**kwargs`, no `pickle_module`; at least one call | cl. 11 | active (fails until the module exists) |
+| SAFE-E19 | everywhere, the convert module included: no `add_safe_globals` / `safe_globals` / weights-only unpickler internals, no `weights_only=` other than the literal True, no `pickle_module=`, no `getattr(torch…, "load")`, no `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD` string | dec. 3 ("weights_only=False is never used"); cl. 11 | active (passes now; guard) |
+| SAFE-E20 | no other file of `src/` imports or runs the convert module (import statements, importlib, `__import__`, runpy); a message naming the command is allowed | cl. 11 ("the edge loader itself still loads only model.safetensors") | active (passes now; guard) |
+| SAFE-E21 | in a fresh `python -I`, importing `align.edge` leaves `align.edge_convert` out of `sys.modules` | cl. 11 | active (fails until `align.edge` exists) |
+| SAFE-E07, E08 | pyproject and uv.lock have no nemo package | dec. 4 | active (pass now; guards) |
+| SAFE-E09 | `check_edge_files` accepts a matching fake folder, returns the record, never touches the `.nemo` / tar / torch.load / pickle | dec. 3 | active |
+| SAFE-E10 | another safetensors file → RuntimeError naming it | dec. 3 | active |
+| SAFE-E11 (×2) | wrong `source_revision` or `source_nemo_sha256` in the header → refused | dec. 3 | active |
+| SAFE-E12 | tokenizer download record naming another revision → refused | dec. 3; cl. 5 | active |
+| SAFE-E13 (×2) | changed config or tokenizer → refused | dec. 3 | active |
+| SAFE-E14 | missing safetensors → FileNotFoundError | dec. 3 | active |
+| SAFE-E15 | `load_edge` runs the file check before reading weights | dec. 3 | active |
+| SAFE-E16 | invalid `MASKED_ASR_DEVICE` → ValueError before the file check | 0009 dec. 2; dec. 15 | active |
+| SAFE-E17 (`model`) | the real folder passes | dec. 3 | active |
+
+Since cl. 11 the `no_nemo_access` fixture of SAFE-E09 … E14 and E17 also makes `tarfile.TarFile()`, `torch.serialization.load`, `pickle.Unpickler` and, when the module exists, `edge_convert.convert_nemo` / `main` fail the test (stricter; no assertion loosened).
+
+#### The convert command (`tests/test_edge_convert.py`; cl. 11, the user: "Commit a convert command (Recommended)"; cl. 13, the user: "Pin the key order (Recommended)", "Check tokenizer hash, Refuse unsafe archives")
+Module and CLI (fixed by cl. 13): `masked_asr_alignment.align.edge_convert`, `convert_nemo(nemo, out_dir) -> {"files": {"model.safetensors": sha256, "model_config.json": sha256}, …}`, `main(argv) -> int` (0 on success; a refusal lets the `RuntimeError` through or exits non-zero), `python -m masked_asr_alignment.align.edge_convert --nemo <path> --out <dir>`. Every refusal is a `RuntimeError`. Expected hashes are read from `constants` when called. The full contract is the test file's docstring. The order of the contract, since cl. 13:
+1. `.nemo` sha256, before the tar is opened (CONV-05);
+2. the member listing: the whole archive is refused for any unsafe member (CONV-06, cl. 13 (b)); a missing checkpoint, config (CONV-08) or `*_tokenizer.model` (CONV-16) is refused;
+3. only the wanted members are read (CONV-07);
+4. **the tokenizer member's sha256 against `EDGE_TOKENIZER_SHA256`** (CONV-14, CONV-15; after step 2, CONV-17; before `torch.load`, CONV-14);
+5. `torch.load(weights_only=True)` (CONV-09); 6. `yaml.safe_load` (CONV-11);
+7. the outputs, with the `__metadata__` keys in the Mac file's order (cl. 13 (a)), and their exact sha256 (CONV-03, CONV-10, CONV-13).
+
+Why the tokenizer check sits at step 4: it needs the member's bytes, so it follows the listing and the read; it is a cheap byte check, so it runs before anything is unpickled, as the `.nemo` check does. `EDGE_TOKENIZER_SHA256` (583a8eff…f1f9) is, by its origin (cl. 5), the sha256 of the **downloaded** `tokenizer/tokenizer.model`, not of the archive member. The conversion record (models-downloaded.md §2, "Tokenizer identity") found the member `b885fe0a…_tokenizer.model` byte-identical to that file, with the same sha256, so one value serves both; CONV-13 confirms it on the real archive with the model gate on. The other two tokenizer members (`*_tokenizer.vocab`, `*_vocab.txt`) have recorded hashes but no constants, and cl. 13 does not ask for them to be checked; no test does.
+
+Synthetic archive: a plain PAX tar with the real member names (`.`, the three tokenizer files, `model_config.yaml`, `model_weights.ckpt`), a 5-tensor checkpoint (fp32 plus an int64 counter) written with `torch.save` by the test, and a small YAML with Thai labels. The `Guard` records every `torch.load` (its kwargs), every member extracted or read (`extract`, `extractall`, `extractfile`, by data offset), and records and raises on pickle, safe globals, a load without `weights_only=True` and, for CONV-05, any tar access. A module that swallows those errors is still caught, because each test asserts `violations == []` and counts the loads.
+
+**Output oracle and a finding.** The Mac's `model.safetensors` header has its `__metadata__` keys in the order `source_nemo_sha256, source_file, source_revision, source_repo, source_ckpt_sha256, converted_by, format`. safetensors 0.8.0 writes the metadata map in a **random order on every call** (measured: 200 saves of the same 7-key metadata gave about 190 different hashes). So a plain `save_file(..., metadata=…)` reproduces b1d44889… only by chance (1 in 5,040). The command must write the header with that order itself; cl. 13 (a) adopts this (the user: "Pin the key order (Recommended)"), and the exact sha256 check stays. qa's oracle does this: safetensors' own bytes, then the header JSON re-serialized compactly with `__metadata__` first in that order, and padded with spaces to the same length. A scratch stand-in built on the oracle converted the real `.nemo` to **exactly** b1d44889…7a30 and 37df1e8a…f1f9 (CONV-13 and SELF-C02 pass with the model gate on). `model_config.json` = `json.dumps(cfg, indent=1, ensure_ascii=False, allow_nan=False) + "\n"`, which round-trips the real file exactly.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| CONV-01 | `align/edge_convert.py` defines `convert_nemo` and `main` and calls `main` under `if __name__ == "__main__"` | cl. 11 | active |
+| CONV-02 | `python -I -m masked_asr_alignment.align.edge_convert --help` exits 0 and names `--nemo` and `--out` | cl. 11 | active |
+| CONV-03 | a matching archive: out/ holds exactly the two files, equal to the oracle byte for byte; the returned sha256 values; tensors and dtypes unchanged (int64 kept); the header metadata and its order; the JSON equals the parsed YAML; one `torch.load`, `weights_only=True`; only wanted members read (checkpoint, config and, since cl. 13, the `*_tokenizer.model` among them); no `nemo` module | cl. 11; cl. 13 (a), (b); dec. 3; cl. 2 | active (stricter since cl. 13: the tokenizer member must be read) |
+| CONV-04 | `main([--nemo, --out])` returns 0 and writes the same bytes | cl. 11 | active |
+| CONV-05 (×2) | wrong `.nemo` sha256 (expected value differs; file changed by one byte) → `RuntimeError` naming the nemo; the tar is never opened (`tarfile.open`, `TarFile()` guarded), no `torch.load`, nothing written | cl. 11 ("verifies … first") | active |
+| CONV-06 (×8) | one unsafe member appended to a good archive (absolute path, `..`, nested `..`, symlink with a wanted name, symlink with another name, hardlink with a wanted name, hardlink inside the archive, FIFO) → `RuntimeError` naming it; nothing extracted or read, no `torch.load`, nothing written. The whole archive is refused, even for a member it would not extract (qa's reading, confirmed by cl. 13 (b): "Refuse unsafe archives") | cl. 11; cl. 13 (b); dec. 3 step 1 | active |
+| CONV-07 | extra safe members (`keyword_boosting/translit_nn.pt` holding a planted pickle, a README) are never extracted or read; the command may convert (then the oracle bytes) or refuse | cl. 11 ("extracts only …") | active |
+| CONV-08 (×2) | no checkpoint or no config member → `RuntimeError`, nothing written; without the checkpoint, no `torch.load` | cl. 11; dec. 3 | active |
+| CONV-09 (×2, API and CLI) | a checkpoint that `weights_only=True` refuses (a planted global) → `RuntimeError` naming `weights_only` (CLI: that or a non-zero exit); exactly one `torch.load`, with `weights_only=True`; the planted object never runs; no safe globals; nothing written; `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1` set and without effect | cl. 11; dec. 3 ("never used") | active |
+| CONV-10 (×2) | expected hash of `model.safetensors` or `model_config.json` changed → `RuntimeError` naming that file. It does not require the mismatching file to be deleted (cl. 13 (b): not chosen) | cl. 11 ("checks their sha256 against the Mac's"); cl. 13 (a) (exact check kept) | active |
+| CONV-14 (×4: expected sha256 differs / member changed by one byte × API / CLI) | the `.nemo` sha256 matches and every member is safe, but the `*_tokenizer.model` member's sha256 is not `EDGE_TOKENIZER_SHA256` → `RuntimeError` naming the tokenizer (CLI: that error, or a non-zero exit, as CONV-09); no `torch.load`; only wanted members read; nothing written | cl. 13 (b) ("checks the tokenizer inside the archive against `EDGE_TOKENIZER_SHA256` and refuses on a mismatch") | active (new) |
+| CONV-15 | the expected tokenizer hash is read when called: a matching conversion, then `EDGE_TOKENIZER_SHA256` changed, then the same call into a fresh folder refuses naming the tokenizer, with no second `torch.load` | cl. 13 (b); the contract ("read … when called") | active (new) |
+| CONV-16 | an archive without the `*_tokenizer.model` member → `RuntimeError`, no `torch.load`, nothing written. qa's reading: a hash that cannot be checked is not a match | cl. 13 (b) | active (new) |
+| CONV-17 | an archive with both an unsafe member (`../model_weights.ckpt`) and a wrong tokenizer is refused for the unsafe member, before any member is read; no `torch.load` | cl. 13 (b); the contract's order (listing before the tokenizer check) | active (new) |
+| CONV-11 | static: no HTTP, Hub, transformers or nemo import (importlib strings too); yaml used only through `safe_load` (and `YAMLError`), which is called | cl. 11 | active |
+| CONV-12 | README: the old sentence "There is no conversion command in this repository" is gone and a line shows `-m masked_asr_alignment.align.edge_convert` with `--nemo` and `--out` | cl. 11 (README) | active |
+| CONV-13 (`model`) | the real `typhoon_asr_edge.nemo` with the real constants converts into tmp_path to b1d44889…7a30 and 37df1e8a…f1f9; since cl. 13 this includes the real tokenizer member passing the check against `EDGE_TOKENIZER_SHA256` (583a8eff…f1f9); one `torch.load`, `weights_only=True`; models/ unchanged | cl. 11; cl. 13 (a), (b); models-downloaded.md §2 | active |
+| SELF-C01 | the oracle round-trips (tensors, metadata), fixes the key order, and is deterministic | qa self-check | active (passes) |
+| SELF-C02 (`model`) | the real file's JSON header (read as JSON, nothing unpickled) has `__metadata__` first in the pinned order with the recorded values, and is compact JSON padded with spaces | qa self-check | active |
+
+**Checked against a scratch stand-in** (session scratchpad, `conv-tests/standin`, not committed): every non-`model` item of `test_edge_convert.py`, `test_edge_safety.py` and `test_project_limits.py` passes (55 items; the loader items that need `align.edge` are left out). CONV-02, CONV-12 and SAFE-E21 were checked by hand, because the subprocess uses the editable install and the README was not edited. With the model gate on, CONV-13 and SELF-C02 pass. Each of 12 mutants is caught:
+- plain `save_file` metadata order: CONV-03/04/07;
+- a `weights_only=False` fallback: CONV-09 ×2, SAFE-E01, E18, E19, LIM-03;
+- the sha256 checked after listing: CONV-05 ×2;
+- links skipped instead of refused: CONV-06 ×4;
+- `extractall` of every member: CONV-07;
+- `yaml.load(FullLoader)`: CONV-11;
+- no output hash check: CONV-10 ×2;
+- `import pickle`: SAFE-E02, LIM-03;
+- `from torch import load`: SAFE-E01;
+- an ASCII-escaped config: CONV-03/04/07;
+- a `.pt` name in the module: SAFE-E06;
+- `align/edge.py` importing the module: SAFE-E20.
+
+**Counts (model gate off, this worktree, base b20893e):**
+- Before: 1337 items, 1099 passed, 116 failed, 34 errors, 88 skipped.
+- After: 1368 items (+31), **1103 passed, 141 failed, 34 errors, 90 skipped**.
+- The 31 new items: 26 in `test_edge_convert.py`, SAFE-E18 … E21, and SELF-E07 ×1 (it now covers `test_edge_convert`).
+  - 25 fail on the missing module: CONV-01 … 12, SAFE-E18, E21.
+  - 4 pass: SELF-C01, SAFE-E19, E20, SELF-E07[test_edge_convert].
+  - 2 skip: CONV-13, SELF-C02 (`model`).
+- Every existing item has the same outcome as before.
+
+**Cl. 13 round (branch `qa-reviewer/edge-convert-tokenizer`, base fef368a, 2026-12-10).** +7 items: CONV-14 ×4, CONV-15, CONV-16, CONV-17. CONV-03 is stricter (the `*_tokenizer.model` member must be among the members read). The synthetic archive's expected tokenizer hash is set by `ready()` to the synthetic member's sha256, as for the other hashes. No assertion loosened; no other file changed.
+- Checked against a scratch stand-in (session scratchpad, `tok-standin`, not committed; the cl. 11 stand-in plus the tokenizer check at step 4): every non-`model` item of `test_edge_convert.py` passes except CONV-12 (the README is not edited in the stand-in), 30 passed. Each of 6 mutants is caught:
+  - no tokenizer check: CONV-14 ×4, CONV-15;
+  - the check after `torch.load`: CONV-14 ×4, CONV-15;
+  - the tokenizer read and checked before the member listing: CONV-06 ×8, CONV-17;
+  - the expected value cached on the first call: CONV-15 (alone), CONV-14 ×2 in a full run;
+  - a missing tokenizer member let through: CONV-16;
+  - (control) `main` letting the `RuntimeError` through instead of returning non-zero: passes, as the contract allows.
+- **Counts (model gate off).** This worktree (no `animations` extra): before, at fef368a, 1138 passed, 106 failed, 34 errors, 90 skipped; after, **1138 passed, 113 failed, 34 errors, 90 skipped**. The 7 new failures are exactly CONV-14 ×4, CONV-15, CONV-16, CONV-17 (the module is missing). In the main checkout with the `animations` extra, the base is 1148 / 106 / 34 / 80, so the expected result there is **1148 / 113 / 34 / 80** (the 10 ANIM-02 items that skip here run there).
+
+**Main checkout vs agent worktree (1109 / 78 vs 1099 / 88 at 5b2596e).** The 10 items are ANIM-01 ×5 and ANIM-02[Verdana] ×5 (`tests/test_animation_frame.py`, the scenes AlignmentPathDigitYear, AlignmentPathCardinalYear, SpanMaskWindow, CandidateComparison, DigitLeakDecoder).
+- The main checkout's `.venv` has the optional `animations` extra: `manim` and `manimpango` are installed. A worktree's `uv sync --frozen` leaves the extra out, so all 20 ANIM items skip there ("manim is not installed").
+- In the main checkout, `media/animation_data` is found and Verdana is installed, so those 10 run and pass.
+- The other 10 (ANIM-02 with Waree and DejaVu Serif) skip in both places, because those fonts are not installed on the Mac.
+- models/ plays no part: it is found upwards from a worktree too, and the `model` items skip in both places unless `MASKED_ASR_RUN_MODEL=1`.
+
+#### Packaging (`tests/test_edge_packaging.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| SPM-01 | sentencepiece is a main dependency | cl. 5 | active |
+| SPM-02 | locked once from PyPI with cp313 wheels for macOS arm64, manylinux x86_64 and aarch64 | cl. 5 | active |
+| SPM-03 | the locked project lists it | cl. 5 | active |
+| SPM-04 | its lock entry has no dependencies | cl. 5 ("touch only that package") | active |
+| SPM-05 | importable after `uv sync --frozen` | cl. 5 | active |
+| SPM-06 | `align/pieces.py` imports sentencepiece | cl. 5 (no re-implementation) | active |
+
+#### Loader and frames (`tests/test_edge_loader.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| LOAD-E01 (×8) | `edge_n_frames`: 1 s → 13, 2 s → 26, 30 s → 376 (qa derivation: n//160+1, then three halvings) | dec. 7; cl. 1 | active |
+| LOAD-E02 (×4) | 0, negative, over 30 s → ValueError | dec. 7 | active |
+| LOAD-E03 | `frames_to_seconds` at 0.08 s; 20 ms default kept for model A | dec. 7 | active |
+| LOAD-E04 | `TooFewFrames(ValueError)` from `force_align` (incl. repeats) | dec. 7 | active |
+| LOAD-E05 | `ctc_greedy_ids` collapses repeats, drops blank | dec. 6 | active |
+| LOAD-E06a … d (×7) | `log_mel_features`: shape (80, n//160+1), fp32; deterministic; per-feature mean 0 / std 1; zero fb row finite and constant; uses the given window and fb | dec. 4; cl. 1 | active |
+| LOAD-E07 (`model`) | `load_edge`: cached, on `device()`, state dict = file keys minus TDT, equal tensors, fp32, 16 layers, CTC head (2049, 256, 1) | dec. 4; cl. 2 | active |
+| LOAD-E08 (`model`) | `build_edge` strict: missing or extra non-TDT key → RuntimeError | dec. 4 | active |
+| LOAD-E09 (`model`, ×5) | `edge_log_probs`: (edge_n_frames, 2049), CPU fp32, log-softmax, deterministic | dec. 4, 7 | active |
+| LOAD-E10 (`model`) | over 30 s → ValueError | dec. 7 | active |
+| LOAD-E11 (`model`, `data`) | loader check: greedy decode of the 570 TVSpeech clips (`interim/manifests/tvspeech.jsonl`, `load_audio`) equals `eval/tvspeech.ctc_greedy.jsonl` on ≥ 99 % (≥ 565); every mismatch listed | dec. 6 (a); cl. 3 | active |
+
+#### Spaced candidates, pieces, W, leak (`tests/test_edge_pieces.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| CANDS-E01 (×9) | spaced texts and reading offsets: plain, price, collapsed runs and stripped ".", ZWNJ removed, ZWSP removed (not a space), BOM + ZWJ removed, date with ปี, Latin removed, phone | dec. 8; cl. 8 (b) | active |
+| CANDS-E02 | another span in the context, no spaces inside its reading | dec. 8; 0002 cl. 1 | active |
+| CANDS-E03 | spoken TVSpeech span "ยี่สิบ บาท" → reading without the space | dec. 8 | active |
+| CANDS-E04 (×14) | invariants: no zero-width char, no double or edge space, no whitespace in the reading, identical context across candidates | dec. 8 | active |
+| CANDS-E05 | `spaced=False` (default) keeps the old texts | 0001 §3.5 (history) | active |
+| CANDS-E06 (×4) | `prenormalize(..., zwsp_as_space=False)` removes each of U+200B/C/D and U+FEFF (inside, at the ends, before ๆ) | dec. 8; cl. 8 (b) | active |
+| CANDS-E07 | the default `prenormalize` is unchanged for model A (U+200B → space) | cl. 6b | active (passes now; a guard) |
+| PCE-01 | `span_pieces` overlap rule; none → ValueError; a dummy-prefix piece at (0, 0) is never a span piece, even for a span starting at 0 | dec. 9 (a); cl. 15 (c) | active (changed: + the (0, 0) assertion, cl. 15 (c)) |
+| PCE-02 | `piece_cross` on either edge; a leading `▁` space alone does not cross; a span piece with a space inside still crosses through the characters after it (`"ab uvw cd"`, span (3, 6), last piece (5, 9)) | dec. 9 (a); cl. 8 (a); cl. 15 (b) | active (changed: 4th assertion was span (3, 5), offsets to 8; cl. 15 (b), the user: "Approve both (Recommended)") |
+| PCE-03 | hand case: W = (2, 7) from the union | dec. 9 (a) | active |
+| PCE-04 (×3) | `score_span_edge` against an oracle on random emissions: shared W, sums, per-piece, per-char, sentence CTC (blank 2048), per-candidate piece_cross; a variant never widens W | dec. 9 (a), 12; 0001 §5.3, §6 | active |
+| PCE-05 | a main candidate that does not fit → TooFewFrames | dec. 7 | active |
+| PCE-06 | exactly one main pair | 0001 §4 | active |
+| PCE-07 | a variant that does not fit (7 pieces, 4 repeats, 8 frames) is left out; the mains are scored exactly as without it | cl. 9 | active (was PLAN-E03) |
+| LEAK-E01 | max posterior of pieces 2033 … 2042 over W; other pieces and frames do not count | dec. 10 | active |
+| LEAK-E02 | `threshold` keyword-only with no default; default ids are the digit pieces | dec. 10, 11 | active |
+| LEAK-E03 | exactly the threshold is not flagged | 0001 §7 | active |
+| PIECE-E01 (`model`) | vocabulary = config labels; ▁ 1880, digits 2033 … 2042, `<unk>` 0 | cl. 5 | active |
+| PIECE-E02 (`model`, ×4) | offsets contiguous and covering; spaces only at a piece's start; decode round-trips; every range non-empty except a leading dummy-prefix `▁` (id 1880) at (0, 0) | dec. 8; cl. 5; cl. 15 (b), (c) | active (changed: the leading (0, 0) `▁` is allowed; an empty range anywhere else, or on another id, still fails; cl. 15 (b), the user: "Approve both (Recommended)") |
+| PIECE-E03 (`model`, ×4) | ½ € 数 ° → VocabError; ฅ ฦ ๆ encode without `<unk>` (the 80-char check is gone) | dec. 8 | active |
+| PIECE-E04 | `load_tokenizer` refuses another file before parsing | cl. 5 | active |
+
+#### Metrics (`tests/test_edge_metrics.py`; toy table in the file docstring)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| EM-E01 | edge spans are CTC-decided, decoder refused; model A rule unchanged | dec. 5 | active |
+| EM-E02 | `model` defaults to model A | dec. 1 | active |
+| EM-E03 | mixed models → ValueError | dec. 12 | active |
+| EM-E04 | leak spans left out: win rate 0.625 (not 0.7), mean Δ 0.0275 | dec. 10 | active |
+| EM-E05 | counts and shares per format: n_digit_leak, digit_leak_share, n_piece_cross, piece_cross_share (over n_spans), per-piece flip share | dec. 9 (a), 10, 12 | active |
+| EM-E06 | `per_piece_flip_share` = 1/3 | dec. 12 | active |
+| EM-E07 | leak spans out of agreement and silver accuracy | dec. 10 | active |
+| EM-E08 | reproducible with a fixed seed | 0001 §8 | active |
+
+#### Run driver (`tests/test_edge_run.py`, `EdgeFake`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| ERUN-01 | `model` defaults to "edge" | dec. 1 | active |
+| ERUN-02 | 4 files; model A and the decoder never called; edge loaded once | dec. 1, 5 | active |
+| ERUN-03 | records: model, scorer ctc, null decoder fields, shared W, per_piece, span_piece_cross, spaced texts | dec. 8, 9, 12 | active |
+| ERUN-04 | counted per format: too_few_frames, digit_leak, piece_cross, vocab_skip; ฅ scored | dec. 7 … 10 | active |
+| ERUN-05 | leak spans scored, counted, out of n_main | dec. 10 | active |
+| ERUN-06 | summary.json and run_manifest.json name model, id, revision, 0.08 s, 12.5 fps; weights record; edge constants only | dec. 12; dec. 1; 0009 dec. 5 | active |
+| ERUN-07 | edge thresholds used, model A's EPS / EPS_DEC / LEAK_THRESHOLD ignored | dec. 11 | active |
+| ERUN-08 | FLEURS refuses while the edge constants are None, even with explicit values and an approved TVSpeech run; nothing loaded or written | dec. 11 | active |
+| ERUN-09 (×2) | FLEURS refuses other eps / leak values, even with the approved run | dec. 11 | active |
+| ERUN-10 | calibration (TVSpeech) needs explicit values while unset; eps_dec refused | dec. 11 | active |
+| ERUN-11 | (retired in round 2: a model A TVSpeech summary marked the FLEURS run not reportable; cl. 6 makes the edge gate refuse instead, now GATE-E06 [model A run], GATE-E07) | dec. 12 | retired |
+| ERUN-12 | FLEURS main result = test split; validation separate with the caveat sentence | dec. 13 (a) | active |
+| ERUN-13 | records rebuild edge SpanResults; summary reproduced | dec. 12; 0001 §9 | active |
+| ERUN-14 (×2) | resummarize reads an edge run | dec. 1; 0004 §5.2 | active |
+| ERUN-15 | winners use 0.08 s frames | dec. 7; 0008 | active |
+| ERUN-16 | CLI runs edge by default with exit 0 (no prior-check STOP on edge); unknown model refused | dec. 1; cl. 6 | active |
+| ERUN-17 | records without `model` read as model A | dec. 1 | active |
+| ERUN-18 (`data`) | every recorded run under data/runs/ reads as model A | dec. 1 | active |
+| ERUN-19 | U+200B inside a TVSpeech word is removed in the candidate texts | dec. 8; cl. 8 (b) | active |
+| ERUN-20 | a phone span whose two "โอ" variants do not fit: both skipped, counted as `variant_too_few_frames` (phone 2), no `too_few_frames`, span scored and in n_main | cl. 9 | active (was PLAN-E03) |
+
+#### The edge FLEURS gate (`tests/test_edge_run.py`; cl. 6, "TVSpeech run + review")
+Mechanism (qa, cl. 6): `run_dataset(..., tvspeech_run=<folder>)` / `--tvspeech-run`; run id = folder name; approved id = `constants.EDGE_TVSPEECH_APPROVED_RUN_ID`, set by the lead after the user approves and recorded in 0010's decision log (CONE-12). All checks run before the model loads; a refusal is a ValueError with nothing written. No accuracy pass mark.
+
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| GATE-E01 | the approved, finished edge TVSpeech run with the same constants opens the gate; summary.json `fleurs_report_gate` {reportable, tvspeech_run_id, approved_run_id}; run_manifest.json `tvspeech_run_id` | cl. 6 | active (was PLAN-E02) |
+| GATE-E02 | no `tvspeech_run` → refused | cl. 6 | active |
+| GATE-E03 | no approved id (None) → refused | cl. 6 | active |
+| GATE-E04 | another finished edge TVSpeech run with the same constants, not the approved one → refused | cl. 6 | active |
+| GATE-E05 (×4) | the approved id on a folder missing any of the four run files → refused | cl. 6 ("finished") | active |
+| GATE-E06 (×7) | the approved id on a run whose summary.json says FLEURS, model A, no model key, another revision, other eps, other leak threshold, or a partial (--limit) run → refused | cl. 6; dec. 12 | active |
+| GATE-E07 | an edge run given a model A `prior_check_summary` → refused | cl. 6 | active |
+| GATE-E08 | an edge TVSpeech run has `prior_check` null, keeps `silver_accuracy` / `n_silver`, and selected the whole manifest | cl. 6 | active |
+| GATE-E09 | `--tvspeech-run` on the CLI (exit 0); without it, no summary and a non-zero exit or ValueError | cl. 6 | active |
+
+#### qa's own gate (`tests/test_edge_conftest.py`; cl. 6b)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| SELF-E04 | only `typhoon-asr-edge/` present: `models_dir()` finds it, `model_a_dir()` None; an edge `model` item runs, a model A one skips naming its folder | cl. 6b | active (passes) |
+| SELF-E05 | only model A present: its items run; an edge item skips naming typhoon-asr-edge | cl. 6b | active (passes) |
+| SELF-E06 | neither: both skip | cl. 6b | active (passes) |
+| SELF-E07 (×5) | every `model` test in the edge files takes `edge_path` (since cl. 11 also `test_edge_convert`) | cl. 6b | active (passes) |
+
+#### Reports (`tests/test_edge_report_format.py`)
+| ID | Checks | Spec | Status |
+|---|---|---|---|
+| ERPT-00 | `*-edge-*-run.md` are edge reports; 0005 §4's checker skips them | dec. 1, 12 | active (passes now) |
+| SELF-E01 … E03 | the checker accepts a complete synthetic report, rejects 8 mutants, needs the validation section for FLEURS | qa self-check | active (pass now) |
+| ERPT-01 | every edge report: Model line (id, full revision, 12.5 fps), Settings line without eps_dec, Provenance, Dropped clips, never-pooled (datasets and models), dec. 14 sentence; FLEURS: no-truth, grouping, `## Validation split` with the dec. 13 sentence, and never "Whether the model was trained on FLEURS is not stated." | dec. 12, 13, 14 | active (skips until the first edge report) |
+| ERPT-02 (`data`) | named runs are edge at the pinned revision; Settings = summary.json; FLEURS main split test | dec. 12, 13 | active (skips) |
+| ERPT-03 (`data`) | model A reports name only model A runs | dec. 1, 12 | active (passes now) |
+
+#### Planned (0010)
+| ID | What | Spec | Why planned |
+|---|---|---|---|
+| PLAN-E01 | the fixed values of `EDGE_EPS` and `EDGE_LEAK_THRESHOLD` (as CON-10 does for model A) | dec. 11 | not fixed until the TTS + TVSpeech edge runs; qa needs the numbers |
+
+Retired: PLAN-E02 (positive FLEURS gate) → GATE-E01 … E09 by cl. 6; PLAN-E03 (a variant that does not fit) → PCE-07, ERUN-20 by cl. 9.
+
+#### Model A tests: kept (cl. 6b, the user: "Keep, opt-in (Recommended)")
+Option K. Edge is the default; model A stays available with `model="model_a"` / `--model model_a`. No existing test is retired; the driver tests name model A through `model_a_kw()` / `model_a_argv()` once the driver takes `model`. `conftest.models_dir()` no longer needs model A's files for edge items (SELF-E04). The model A reports are history and not edited (cl. 7).
+
 ### Planned (not written)
 None open. PLAN-24 … 26 were decided by research-lead on 2026-12-03 (TSV-24 … 26), and PLAN-21 … 23 in 0005 §6 (see "Retired" below); their text as planned is kept for the record.
 
@@ -1200,3 +1467,66 @@ The questions as asked (branch `qa-reviewer/phase-a-0005` @ 8ff33aa), for the re
 3. **Provenance fields.** Confirm the names `torch_version`, `cuda_version`, `gpu_name`, `tf32: {cuda_matmul, cudnn}`, and that `cuda_version` is the CUDA version torch was built with (`torch.version.cuda`), not the driver's (`nvidia-smi`), and that `gpu_name` is null for an MPS run.
 4. **Where the CUDA image lives.** The tests accept `Dockerfile.cuda` or a `runtime-cuda` stage in `Dockerfile` (then `runtime` must stay the last stage, DOCK-09), a `-runtime-` or `-base-` CUDA image (only `-devel` is refused, CDK-02), and the image with or without `--extra animations`. Should one of these be fixed now?
 5. **One torch release on every device (PKG-06).** The tests require the PyPI, CPU and CUDA builds to be the same torch / torchaudio release (2.15.0 / 2.11.1 today). If the CUDA index for the server's driver (Q1) has no such build, the Mac and CPU torch would have to move too, against "the lock diff touches only the torch sources". Keep the rule? Related, for devops' [ASSUMPTION] check: uv's `conflicts` sets need at least two items, so "CPU unless `--extra cuda`" may need a second extra or group; the tests check only the result (PKG-09: plain `uv sync` stays `+cpu` on Linux; PKG-10: `--extra cuda` gives `+cu<NNN>`).
+
+## 0010 Phase A questions (resolved by 0010 clarifications 6–9, 2026-12-09)
+- Q1 → cl. 6 (the user: "TVSpeech run + review (Recommended)"): GATE-E01 … E09, CONE-11/12; ERUN-08/09 changed, ERUN-11 retired, ERUN-16 stricter (exit 0).
+- Q2 → cl. 6b (the user: "Keep, opt-in (Recommended)"): option K; conftest gate per item, SELF-E04 … E07.
+- Q3 → cl. 7: qa's literal forms adopted (ERPT-01, SELF-E01 … E03 as written); model A reports not edited.
+- Q4 → cl. 8: (a), (c), (d) confirmed; (b) changed: zero-width characters removed (CANDS-E01, E04, E06, ERUN-19), the model A default kept (CANDS-E07).
+- Q5 → cl. 9: denominators as proposed (EM-E05 as written); a variant that does not fit is skipped and counted (PCE-07, ERUN-20).
+
+The questions as asked, for the record:
+1. **Prior check and FLEURS gate on edge.** The 0002 prior check (TVSpeech digit- vs cardinal-spoken accuracy) and the FLEURS report gate are built on the decoder, which edge does not have. What gates an edge FLEURS report: the same check computed with the CTC span winner, a different check, or only the fixed-threshold order (ERUN-08/09)? Until then only the negative case is tested (ERUN-11); PLAN-E02 waits.
+2. **Model A tests: option K or R** (the R list is in commit cf53d87). qa proposes K for now: nothing is retired, the driver keeps `model="model_a"`.
+3. **Literal report forms.** Accept: file names `*-edge-*-run.md`; the line `Model: typhoon-ai/typhoon-asr-edge @ <40-hex revision>, 12.5 frames per second`; `Settings: eps=…, leak_threshold=…, n_resamples=…, seed=…` (no eps_dec); the sentence "Model A and edge results are never pooled."; and the decision 13 sentence under a `## Validation split` heading? Should old model A reports get a "model A" label? (Not required by any test.)
+4. **qa readings to confirm.** (a) `piece_cross` ignores a span piece that reaches outside only by its leading `▁` space (PCE-02, ERUN-03); otherwise almost every span after a space would be flagged. (b) U+200B: prenormalize turns it into a space today; the tests only require no zero-width character and no double space. (c) The frame count n//160+1 then three halvings (LOAD-E01), checked against the real encoder by LOAD-E09. (d) `make_candidates(..., spaced=False)` as the switch, so model A texts stay unchanged.
+5. **Denominators and the variant case.** `digit_leak_share` and `piece_cross_share` over all `n_spans` of the row (EM-E05); per-piece score = sum over W / number of span pieces of that candidate; and a variant that does not fit when both mains do: skip and count it (qa proposal), or exclude the span (PLAN-E03)?
+
+## 0010 clarification 11 questions (resolved by 0010 clarification 13, 2026-12-10)
+- Q1 → cl. 13 (a) (the user: "Pin the key order (Recommended)"): the command writes the keys in the Mac file's order and the exact sha256 check stays. CONV-03, CONV-13 and SELF-C02 as written.
+- Q2 → cl. 13 (b) (the user: "… Refuse unsafe archives"): the whole archive is refused for any unsafe member, even one it would not extract. CONV-06 as written.
+- Q3 → cl. 13 (b) (the user: "Check tokenizer hash, …"): the tokenizer member is checked against `EDGE_TOKENIZER_SHA256` and a mismatch is refused. New: CONV-14 … 17; CONV-03 stricter.
+- Q4 → cl. 13 (c) (the user: "Yes, add it (Recommended)"): devops-builder adds `pyyaml` as a direct dependency; qa runs a short check in that Phase B. No test item yet.
+- Q5 → cl. 13 (b), the options not chosen: the command is **not** required to refuse an out folder that already holds outputs, nor to delete an output whose hash does not match. No test requires either (CONV-10 only requires the error).
+
+The questions as asked, for the record:
+1. **Metadata order (a finding that affects cl. 11 itself).** safetensors 0.8.0 writes the `__metadata__` map in a random order on each call, so the recipe of the one-time conversion reproduces b1d44889… only by chance (1 in 5,040). The tests require the order of the Mac file (CONV-03, CONV-13, SELF-C02). Confirm that this is how cl. 11 is met. The other way would be the user relaxing "check the output sha256 against the Mac's", for example to "the same tensors and metadata".
+2. **Unsafe members.** The tests refuse the whole archive for any unsafe member, even one the command would not extract (CONV-06), as the one-time conversion did. Confirm this reading.
+3. **Tokenizer.** Cl. 11 says the command extracts the tokenizer, but not what it does with it. Decision 3 compared the archive copy with the downloaded `tokenizer/tokenizer.model`. Should the command check that the archive copy's sha256 equals `EDGE_TOKENIZER_SHA256` (and refuse otherwise)? Since the `.nemo` sha256 is checked first, this adds no safety. No test requires it now.
+4. **`pyyaml` is not a direct dependency.** It is installed only through transformers and huggingface_hub, but the convert command imports `yaml`. Should devops-builder add `pyyaml` to `pyproject.toml`? A lock diff touching only that package would be needed. No test requires it now.
+5. **Overwrite and partial outputs.** The one-time script refused to overwrite existing outputs. The tests do not require that, and they do not require removing an output whose hash differs (CONV-10 only requires the error). Should the command refuse an out folder that already holds the outputs, and remove a mismatching file?
+
+## 0010 clarification 13 questions (open, for research-lead; branch `qa-reviewer/edge-convert-tokenizer`)
+1. **The CLI form of a refusal.** The brief asked that a tokenizer mismatch raise `RuntimeError` through the CLI too. CONV-09 (cl. 11) already lets `main` either let the error through or return non-zero, so CONV-14's CLI cases follow that form, and a `main` that prints the error and returns 2 passes both. Should every CLI refusal let the `RuntimeError` through instead? Then CONV-09 and CONV-14 tighten together, in one change.
+2. **A missing tokenizer member (CONV-16).** qa's reading: an archive without a `*_tokenizer.model` member is refused, because a hash that cannot be checked is not a match. Confirm.
+3. **The other two tokenizer members.** `*_tokenizer.vocab` (1f4545e5…6de1) and `*_vocab.txt` (7683c26e…6a57) have recorded hashes (models-downloaded.md §2) but no constants, and cl. 13 names only `EDGE_TOKENIZER_SHA256`. No test checks them. Leave them unchecked?
+
+## 0010 clarification 15 questions (open, for research-lead; branch `qa-reviewer/edge-load-cer`)
+Cl. 15 (b) and (c) are applied: PCE-01, PCE-02 and PIECE-E02 above. Cl. 15 (a) is **not** applied: LOAD-E11 still asks for ≥ 565 of 570 identical, because the discrimination check that cl. 15 (a) requires first found a wrong front-end setting under the 1.0 % bound.
+
+**Discrimination check (cl. 15 (a)).** A scratch copy of `log_mel_features` with one setting changed at a time (not committed); the stored model, encoder and CTC head unchanged; greedy decode of all 570 TVSpeech clips against `eval/tvspeech.ctc_greedy.jsonl`. With the in-use settings the scratch front end equals `log_mel_features` bit for bit (checked on 5 clips), and it reproduces cl. 15's numbers exactly. CER = Σ character Levenshtein edits (unit cost, Unicode code points, spaces count, no normalization) / Σ published characters (153,744 with spaces; 149,452 without). Device MPS, fp32, one clip at a time.
+
+| Setting | Kind | CER | Edits | Identical | ≤ 10 edits | ≤ 1.0 %? |
+|---|---|---|---|---|---|---|
+| in-use constants (baseline) | — | 0.728 % | 1,119 | 304 | 551 | pass |
+| no pre-emphasis | wrong (builder) | 1.212 % | 1,863 | 186 | 540 | fail |
+| log guard 1e-5, added | wrong (builder) | 2.707 % | 4,162 | 71 | 434 | fail |
+| **log guard by clamp at 2^-24** | **wrong (builder)** | **0.869 %** | **1,336** | **265** | **546** | **pass** |
+| reflect padding | equivalent (builder) | 0.723 % | 1,111 | 301 | 555 | pass |
+| biased std | equivalent (builder) | 0.728 % | 1,119 | 304 | 551 | pass |
+| std + 0 | equivalent (builder) | 0.728 % | 1,119 | 304 | 551 | pass |
+| dither 1e-5 (seed = clip index) | inference condition (builder) | 0.762 % | 1,171 | 297 | 549 | pass |
+| magnitude, power 1 | wrong (qa extra) | 1.456 % | 2,239 | 163 | 520 | fail |
+| pre-emphasis 0.95 | wrong (qa extra) | 0.863 % | 1,327 | 259 | 547 | pass |
+| log guard by clamp at 1e-5 | wrong (qa extra) | 3.505 % | 5,389 | 49 | 385 | fail |
+| log10 instead of ln | equivalent (qa extra: the per-feature normalization removes the scale) | 0.728 % | 1,119 | 304 | 551 | pass |
+
+The first-80-clip identical counts reproduce the builder's (37, 22, 9, 34, 37). Without spaces, the baseline CER is 0.534 % and the clamp one 0.676 %.
+On the CPU (`MASKED_ASR_DEVICE=cpu`) the baseline, no pre-emphasis, clamp at 2^-24 and pre-emphasis 0.95 give exactly the same edits, identical and ≤ 10-edit counts as on MPS. A CUDA run has not been measured.
+
+**What this shows.** The 1.0 % bound catches gross front-end faults (no pre-emphasis, power 1, a wrong guard value), but not two subtle ones: the guard applied by clamp instead of by addition (0.869 %) and pre-emphasis 0.95 instead of 0.97 (0.863 %). Both are worse than the baseline by about 0.14 pt and 40 identical clips, so the data do favor the in-use settings, but the 1.0 % bound leaves room for both.
+
+**Questions:**
+1. **The bound.** The clamp guard at 2^-24, one of the builder's wrong settings, passes ≤ 1.0 %. Options: (A) adopt 1.0 % anyway, treating clamp-at-2^-24 as a small change rather than a broken front end; (B) a tighter CER bound such as ≤ 0.80 %, which passes the baseline (0.728 %), reflect padding (0.723 %) and dither 1e-5 (0.762 %) and fails every wrong setting above, with a 0.07 pt margin; (C) 1.0 % plus a second bound such as ≥ 285 identical clips (baseline 304, dither 297; clamp 265, pre-emphasis 0.95 259); (D) keep 1.0 % as the end-to-end check and add a front-end reference test (a new LOAD-E06e: `log_mel_features` equals qa's reference front end built from the cl. 1 constants, with the guard added, on synthetic audio that has near-silent bins), which pins add versus clamp and 0.97 exactly but tests our reading of NeMo's defaults, not the defaults themselves; (E) decision 6 (b), NeMo once. qa recommends (B) with (D): (B) because only the CER check validates the defaults against the published outputs, (D) because it catches a constant change without the 570-clip run. Any bound chosen after seeing these numbers should be fixed before the check is run again.
+2. **Pre-emphasis 0.95** was not one of the builder's settings; qa added it. It also passes 1.0 %. Should it count as a wrong setting the check must catch?
+3. **Device.** CPU and MPS agree exactly here. A CUDA (TF32 off) run may differ by a few clips; under (B) or (C), should qa measure the CUDA spread on the server before the bound is fixed?
