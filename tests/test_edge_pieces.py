@@ -23,7 +23,8 @@ Interface proposed by qa (docs/quality/catalog.md, "0010"):
         encode(text) -> (ids: list[int], offsets: list[(start, end)])
             # the downloaded tokenizer/tokenizer.model via sentencepiece (clarification 5);
             # half-open character offsets into `text`, contiguous, covering it; the `▁` of a
-            # space belongs to the piece after it
+            # space belongs to the piece after it; a leading standalone dummy-prefix `▁`
+            # (id 1880) gets (0, 0) and is left context, never a span piece (cl. 15 (c))
         encode_target(text) -> (ids, offsets)      # VocabError (align.vocab) if any id is <unk>
         decode(ids) -> str
         vocabulary() -> list[str]                  # the 2,048 pieces in id order
@@ -184,6 +185,9 @@ def test_span_pieces_overlap_rule():
     assert p.span_pieces(OFF_C, 3, 5) == (1, 2)
     assert p.span_pieces([(0, 2), (2, 5), (5, 7)], 2, 5) == (1, 2)
     assert p.span_pieces([(0, 2), (2, 5), (5, 7)], 0, 7) == (0, 3)
+    # cl. 15 (c): a standalone dummy-prefix ▁ has the range (0, 0), covers no character and is
+    # left context, never a span piece, even for a span that starts at character 0
+    assert p.span_pieces([(0, 0), (0, 4), (4, 9)], 0, 4) == (1, 2)
     with pytest.raises(ValueError):
         p.span_pieces(OFF_D, 4, 4)
 
@@ -196,7 +200,8 @@ def test_piece_cross_flags_a_piece_with_outside_characters():
     assert p.piece_cross(OFF_D, "ab uvwcd", 3, 6) is True  # "wc": 'c' is outside
     assert p.piece_cross(OFF_C, "ab rscd", 3, 5) is False  # " rs": only the space is outside
     assert p.piece_cross([(0, 3), (3, 5), (5, 8)], "abuvw cd", 2, 5) is True  # "abu": 'a', 'b' outside
-    assert p.piece_cross([(0, 2), (2, 5), (5, 8)], "ab uvw cd", 3, 5) is True  # " uv" fine, "w c" holds 'c'
+    # cl. 15 (b): span (3, 6) "uvw", as the comment means; the last piece now covers the text
+    assert p.piece_cross([(0, 2), (2, 5), (5, 9)], "ab uvw cd", 3, 6) is True  # " uv" fine; "w cd" holds 'c', 'd'
 
 
 def test_w_is_the_union_of_the_overlapping_pieces_frames():
@@ -368,13 +373,17 @@ def test_vocabulary_matches_the_model(edge_path):
 def test_encode_offsets_cover_the_text_and_decode_round_trips(edge_path, text):
     # PIECE-E02 (decision 8: SentencePiece encodes the text normally, with ▁): ids are pieces
     # (no blank), offsets are contiguous and cover the text, the ▁ of a space belongs to the
-    # piece after it, and decode gives the text back
+    # piece after it, and decode gives the text back. Cl. 15 (b), (c): the canonical encoding
+    # may start with SentencePiece's standalone dummy-prefix ▁ (id 1880), which covers no
+    # character and has the range (0, 0); every other range is non-empty
     p = mod("align.pieces")
     ids, offs = p.encode(text)
     assert len(ids) == len(offs) > 0
     assert all(0 <= i < 2048 for i in ids)
     assert offs[0][0] == 0 and offs[-1][1] == len(text)
-    assert all(a[1] == b[0] and a[0] < a[1] for a, b in zip(offs, offs[1:]))
+    k = 1 if offs[0] == (0, 0) and ids[0] == 1880 else 0  # SentencePiece's dummy prefix ▁: no character
+    assert all(a[1] == b[0] for a, b in zip(offs, offs[1:]))
+    assert all(a < b for a, b in offs[k:])
     for a, b in offs:
         assert text[a:b].strip() == text[a:b].lstrip(), (text, a, b)  # spaces only at a piece's start
     assert p.decode(ids) == text
