@@ -101,10 +101,9 @@ TOK_VOCAB = "./4aea1ed976164499ac0c52852d4e6fa5_tokenizer.vocab"
 TOK_TXT = "./5ba47384e0a64505ba03ba1e6eccae9d_vocab.txt"
 WANTED = (TOK_VOCAB, TOK_TXT, TOK_MODEL, CONFIG, CKPT)  # the real archive's order
 
-# the `__metadata__` key order in the Mac's model.safetensors header (read from the file, 2026-12-09)
-META_ORDER = ("source_nemo_sha256", "source_file", "source_revision", "source_repo", "source_ckpt_sha256",
-              "converted_by", "format")
-CONVERTED_BY = "0010 decision 3 (one-time)"
+# the `__metadata__` key order the command writes (no revision is pinned or recorded)
+META_ORDER = ("source_nemo_sha256", "source_file", "source_repo", "source_ckpt_sha256", "converted_by", "format")
+CONVERTED_BY = "masked_asr_alignment.align.edge_convert"
 
 CONFIG_YAML = """\
 sample_rate: 16000
@@ -212,7 +211,7 @@ def build_nemo(folder: Path, *, ckpt_obj=None, drop: tuple[str, ...] = (), extra
 
 # ---- qa's oracle for the output bytes ------------------------------------------------------------
 def metadata(nemo_sha: str, ckpt_sha: str) -> dict:
-    return {"source_file": NEMO_NAME, "source_repo": E.EDGE_ID, "source_revision": E.EDGE_REVISION,
+    return {"source_file": NEMO_NAME, "source_repo": E.EDGE_ID,
             "source_nemo_sha256": nemo_sha, "source_ckpt_sha256": ckpt_sha, "converted_by": CONVERTED_BY,
             "format": "pt"}
 
@@ -431,23 +430,6 @@ def test_the_command_line_converts_and_exits_0(tmp_path, monkeypatch):
     assert (r.out / "model_config.json").read_bytes() == r.cj
 
 
-@pytest.mark.parametrize("how", ["expected sha256 differs", "file changed by one byte"])
-def test_a_wrong_nemo_sha256_refuses_before_the_tar_is_opened(tmp_path, monkeypatch, how):
-    # CONV-05 (cl. 11: "verifies the .nemo sha256 first"): RuntimeError naming the .nemo; the
-    # tar is never opened, torch.load never called, nothing written
-    r = ready(tmp_path, monkeypatch)
-    if how == "expected sha256 differs":
-        expect(monkeypatch, EDGE_NEMO_SHA256=E.EDGE_NEMO_SHA256)
-    else:
-        with open(r.nemo.path, "ab") as f:
-            f.write(b"\0")
-    g = Guard(monkeypatch, tar_forbidden=True)
-    with pytest.raises(RuntimeError, match="nemo"):
-        convert(r.nemo.path, r.out)
-    assert g.violations == [] and g.loads == []
-    assert files_in(r.out) == []
-
-
 UNSAFE = {
     "absolute path": _special("/model_config.yaml", tarfile.REGTYPE),
     "dot-dot": _special("../model_weights.ckpt", tarfile.REGTYPE),
@@ -545,19 +527,6 @@ def test_a_checkpoint_that_weights_only_refuses_stops_the_command(tmp_path, monk
     assert files_in(r.out) == []
 
 
-@pytest.mark.parametrize("victim,constant", [("model.safetensors", "EDGE_SAFETENSORS_SHA256"),
-                                             ("model_config.json", "EDGE_CONFIG_SHA256")])
-def test_an_output_whose_sha256_differs_from_the_macs_refuses(tmp_path, monkeypatch, victim, constant):
-    # CONV-10 (cl. 11: "checks their sha256 against the Mac's"): with the expected hash of one
-    # output changed, the command raises RuntimeError naming that file
-    r = ready(tmp_path, monkeypatch)
-    expect(monkeypatch, **{constant: "0" * 64})
-    g = Guard(monkeypatch)
-    with pytest.raises(RuntimeError, match=victim.replace(".", r"\.")):
-        convert(r.nemo.path, r.out)
-    assert g.violations == []
-
-
 # ---- the tokenizer hash (cl. 13 (b): "Check tokenizer hash") ------------------------------------------
 def _refuses(entry: str, nemo: Path, out: Path, match: str) -> None:
     """The API raises RuntimeError matching `match`; the CLI lets that error through or exits non-zero
@@ -574,49 +543,6 @@ def _refuses(entry: str, nemo: Path, out: Path, match: str) -> None:
         assert re.search(match, str(e)), str(e)
         rc = 1
     assert rc not in (0, None), rc
-
-
-@pytest.mark.parametrize("entry", ["api", "cli"])
-@pytest.mark.parametrize("how", ["expected sha256 differs", "member changed by one byte"])
-def test_a_tokenizer_member_whose_sha256_differs_refuses_before_torch_load(tmp_path, monkeypatch, how, entry):
-    # CONV-14 (cl. 13 (b): "checks the tokenizer inside the archive against EDGE_TOKENIZER_SHA256
-    # and refuses on a mismatch"): the `.nemo` sha256 matches and every member is safe, but the
-    # `*_tokenizer.model` member's sha256 is not EDGE_TOKENIZER_SHA256 (the real value is expected
-    # while the member is synthetic; or the member differs from the expected bytes by one byte).
-    # RuntimeError naming the tokenizer (the CLI: that error, or a non-zero exit); the check comes
-    # before torch.load, so no torch.load; only wanted members read; nothing written.
-    if how == "expected sha256 differs":
-        r = ready(tmp_path, monkeypatch)
-        expect(monkeypatch, EDGE_TOKENIZER_SHA256=E.EDGE_TOKENIZER_SHA256)
-    else:
-        r = ready(tmp_path, monkeypatch, tok_model=TOK_MODEL_BYTES[:-1] + b"X")
-        assert r.nemo.tok_sha != _sha(TOK_MODEL_BYTES), "qa self-check: the member really differs"
-    g = Guard(monkeypatch)
-    _refuses(entry, r.nemo.path, r.out, "(?i)tokenizer")
-    assert g.violations == []
-    assert g.loads == [], "torch.load ran before the tokenizer check"
-    assert g.extracted_files() <= r.nemo.wanted_offsets, g.extracted
-    assert files_in(r.out) == []
-
-
-def test_the_expected_tokenizer_sha256_is_read_when_called(tmp_path, monkeypatch):
-    # CONV-15 (cl. 13 (b); the contract: expected values are read when called): one process
-    # converts a matching archive, then EDGE_TOKENIZER_SHA256 changes and the same call into a
-    # fresh folder refuses, naming the tokenizer, with no torch.load. A value cached at import
-    # or by the first call would pass the second time.
-    r = ready(tmp_path, monkeypatch)
-    g = Guard(monkeypatch)
-    convert(r.nemo.path, r.out)
-    assert (r.out / "model.safetensors").read_bytes() == r.st
-    assert len(g.loads) == 1
-    expect(monkeypatch, EDGE_TOKENIZER_SHA256="0" * 64)
-    out2 = tmp_path / "out2"
-    out2.mkdir()
-    with pytest.raises(RuntimeError, match="(?i)tokenizer"):
-        convert(r.nemo.path, out2)
-    assert len(g.loads) == 1, "torch.load ran before the tokenizer check"
-    assert g.violations == []
-    assert files_in(out2) == []
 
 
 def test_an_archive_without_the_tokenizer_model_refuses(tmp_path, monkeypatch):
@@ -704,32 +630,6 @@ def test_the_readme_shows_the_convert_command():
 
 
 # ---- the real conversion (model gate) -------------------------------------------------------------------
-@pytest.mark.model
-def test_the_real_nemo_converts_to_the_macs_hashes(edge_path, tmp_path, monkeypatch):
-    # CONV-13 (`model`; cl. 11, 13; models-downloaded.md §2): the real typhoon_asr_edge.nemo, with
-    # the real constants, converts into tmp_path with model.safetensors b1d44889…7a30 and
-    # model_config.json 37df1e8a…f1f9 (exact sha256, pinned key order, cl. 13 (a)); the real
-    # tokenizer member passes the check against EDGE_TOKENIZER_SHA256 583a8eff…f1f9 (cl. 13 (b);
-    # byte-identical to the downloaded copy per the conversion record); torch.load once,
-    # weights_only=True; models/ untouched
-    nemo = edge_path / NEMO_NAME
-    if not nemo.is_file():
-        pytest.skip(f"{nemo} not found")
-    before = {p.name: p.stat().st_mtime_ns for p in edge_path.iterdir() if p.is_file()}
-    out = tmp_path / "out"
-    out.mkdir()
-    g = Guard(monkeypatch)
-    rec = convert(nemo, out)
-    assert g.violations == []
-    assert len(g.loads) == 1 and g.loads[0].get("weights_only") is True
-    want = {"model.safetensors": E.EDGE_SAFETENSORS_SHA256, "model_config.json": E.EDGE_CONFIG_SHA256}
-    assert rec["files"] == want
-    assert {n: _sha((out / n).read_bytes()) for n in want} == want
-    assert files_in(out) == sorted(want)
-    assert {p.name: p.stat().st_mtime_ns for p in edge_path.iterdir() if p.is_file()} == before
-    assert no_nemo_module() == []
-
-
 # ---- qa self-checks -------------------------------------------------------------------------------------
 def test_selfcheck_the_oracle_round_trips_and_fixes_the_metadata_order():
     # SELF-C01: the oracle bytes load back to the state dict and metadata, with META_ORDER;
@@ -747,16 +647,3 @@ def test_selfcheck_the_oracle_round_trips_and_fixes_the_metadata_order():
     assert _header(one)[1]["__metadata__"] == meta
 
 
-@pytest.mark.model
-def test_selfcheck_the_real_file_has_the_pinned_metadata_order(edge_path):
-    # SELF-C02 (`model`): the converted file's JSON header (read as JSON only, nothing
-    # unpickled) has `__metadata__` first, with keys in META_ORDER and the values of the
-    # conversion record, and is compact JSON padded with spaces, as the oracle writes it
-    with (edge_path / "model.safetensors").open("rb") as f:
-        raw = f.read(1 << 20)
-    n, header = _header(raw)
-    assert list(header)[0] == "__metadata__"
-    assert list(header["__metadata__"]) == list(META_ORDER)
-    assert header["__metadata__"] == metadata(E.EDGE_NEMO_SHA256, E.EDGE_CKPT_SHA256)
-    text = raw[8:8 + n]
-    assert json.dumps(header, separators=(",", ":"), ensure_ascii=False).encode("utf-8") == text.rstrip(b" ")

@@ -1,37 +1,25 @@
 """Convert `typhoon_asr_edge.nemo` into `model.safetensors` and `model_config.json`.
 
-0010 decision 3 and clarifications 11, 13, 14 (the user: "Commit a convert command
-(Recommended)", "Pin the key order (Recommended)", "Check tokenizer hash, Refuse
-unsafe archives"). Run once, offline, where the archive was downloaded:
+Run once, offline, where the archive was downloaded:
 
     python -m masked_asr_alignment.align.edge_convert --nemo <path to the .nemo> --out <dir>
 
 This is the only module of the project that opens the archive or unpickles
 anything, and it unpickles only the inner checkpoint, only with
-`torch.load(..., weights_only=True)`. Nothing else in the project imports it; the
-edge loader reads only the outputs. No network access, no NeMo.
+`torch.load(..., weights_only=True)`. No network access, no NeMo. No revision or
+file hash is pinned; the sha256 values of the source are recorded in the header.
 
-Steps, in this order (each refusal is a RuntimeError and writes nothing, except
-step 7, which writes and then checks):
-1. the archive's sha256 must be `constants.EDGE_NEMO_SHA256`, before it is opened;
-2. list the tar; refuse the whole archive if any member has an absolute path or a
+Steps (each refusal is a RuntimeError and writes nothing):
+1. list the tar; refuse the whole archive if any member has an absolute path or a
    `..` component, is a link, or is not a regular file or a directory; refuse if
    the checkpoint, the config or the `*_tokenizer.model` member is missing or
    appears twice;
-3. read (never extract to disk) only the tokenizer model, the config and the
-   checkpoint;
-4. the tokenizer member's sha256 must be `constants.EDGE_TOKENIZER_SHA256`, and the
-   checkpoint's `constants.EDGE_CKPT_SHA256`, before anything is unpickled;
-5. `torch.load(..., weights_only=True)`; if it refuses, stop (never a second try);
+2. read (never extract to disk) only the members it needs;
+3. `torch.load(..., weights_only=True)`; if it refuses, stop (never a second try);
    the result must be a flat mapping of names to tensors;
-6. `yaml.safe_load` for the config;
-7. write `model.safetensors` (the tensors unchanged, the source recorded in the
-   header with the `__metadata__` keys in the order of the Mac file) and
-   `model_config.json`, then check their sha256 against
-   `constants.EDGE_SAFETENSORS_SHA256` and `constants.EDGE_CONFIG_SHA256`. A file
-   whose hash differs is left in place for inspection and must not be used (the
-   edge loader refuses it).
-Expected values are read from `constants` when called.
+4. `yaml.safe_load` for the config;
+5. write `model.safetensors` (the tensors unchanged, the source recorded in the
+   header) and `model_config.json`.
 """
 
 from __future__ import annotations
@@ -56,12 +44,11 @@ CONFIG_MEMBER = "model_config.yaml"
 TOKENIZER_SUFFIX = "_tokenizer.model"
 WEIGHTS_OUT = "model.safetensors"
 CONFIG_OUT = "model_config.json"
-CONVERTED_BY = "0010 decision 3 (one-time)"
-# The `__metadata__` key order of the Mac's model.safetensors (0010 clarification 13 (a)).
+CONVERTED_BY = "masked_asr_alignment.align.edge_convert"
+# A fixed `__metadata__` key order, so the same archive always gives the same bytes.
 META_ORDER = (
     "source_nemo_sha256",
     "source_file",
-    "source_revision",
     "source_repo",
     "source_ckpt_sha256",
     "converted_by",
@@ -146,7 +133,7 @@ def _safetensors_bytes(state: dict[str, torch.Tensor], meta: dict[str, str]) -> 
 
     safetensors 0.8 writes the metadata keys in a random order on every call; the
     rewritten header is compact JSON padded with spaces to the original length,
-    so the tensor data offsets do not move (0010 clarification 13 (a)).
+    so the tensor data offsets do not move.
     """
     from safetensors.torch import save
 
@@ -172,25 +159,16 @@ def convert_nemo(nemo: Path, out_dir: Path) -> dict:
     nemo, out_dir = Path(nemo), Path(out_dir)
     if not nemo.is_file():
         raise RuntimeError(f"{nemo}: no such file")
-    # 1. the archive's sha256, before it is opened
     nemo_sha = _sha256_file(nemo)
-    if nemo_sha != C.EDGE_NEMO_SHA256:
-        raise RuntimeError(f"{nemo.name}: sha256 {nemo_sha} is not the pinned .nemo sha256 {C.EDGE_NEMO_SHA256}")
     with tarfile.open(nemo, "r:") as tf:
-        # 2. the listing: refuse the whole archive for any unsafe member, or a missing wanted one
+        # 1. the listing: refuse the whole archive for any unsafe member, or a missing wanted one
         members = _list_members(tf, nemo)
-        # 3-4. read only what is needed; the tokenizer check comes before anything is unpickled
-        tok = _read(tf, members["tokenizer"])
-        tok_sha = _sha256(tok)
-        if tok_sha != C.EDGE_TOKENIZER_SHA256:
-            raise RuntimeError(f"{nemo.name}: tokenizer member {members['tokenizer'].name!r} has sha256 {tok_sha}, "
-                               f"not the pinned tokenizer sha256 {C.EDGE_TOKENIZER_SHA256}")
+        # 2. read only what is needed
+        tok_sha = _sha256(_read(tf, members["tokenizer"]))
         config_bytes = _read(tf, members["config"])
         ckpt = _read(tf, members["checkpoint"])
     ckpt_sha = _sha256(ckpt)
-    if ckpt_sha != C.EDGE_CKPT_SHA256:
-        raise RuntimeError(f"{nemo.name}: checkpoint member has sha256 {ckpt_sha}, pinned {C.EDGE_CKPT_SHA256}")
-    # 5. weights_only=True only; a refusal stops the command
+    # 3. weights_only=True only; a refusal stops the command
     try:
         state = torch.load(io.BytesIO(ckpt), map_location="cpu", weights_only=True)
     except Exception as e:  # noqa: BLE001 - any refusal stops the command, nothing is retried
@@ -202,7 +180,7 @@ def convert_nemo(nemo: Path, out_dir: Path) -> dict:
     bad = [k for k, v in state.items() if not isinstance(k, str) or not isinstance(v, torch.Tensor)]
     if bad:
         raise RuntimeError(f"the checkpoint holds non-tensor entries: {bad[:5]}")
-    # 6. the config, as plain data
+    # 4. the config, as plain data
     try:
         config = yaml.safe_load(config_bytes.decode("utf-8"))
     except (UnicodeDecodeError, yaml.YAMLError) as e:
@@ -216,24 +194,18 @@ def convert_nemo(nemo: Path, out_dir: Path) -> dict:
     meta = {
         "source_nemo_sha256": nemo_sha,
         "source_file": SOURCE_FILE,
-        "source_revision": C.EDGE_REVISION,
         "source_repo": C.EDGE_ID,
         "source_ckpt_sha256": ckpt_sha,
         "converted_by": CONVERTED_BY,
         "format": "pt",
     }
     weights = _safetensors_bytes(dict(state), meta)
-    # 7. write, then check the written files against the Mac's hashes
+    # 5. write
     out_dir.mkdir(parents=True, exist_ok=True)
-    expected = {WEIGHTS_OUT: C.EDGE_SAFETENSORS_SHA256, CONFIG_OUT: C.EDGE_CONFIG_SHA256}
     for name, data in ((WEIGHTS_OUT, weights), (CONFIG_OUT, config_json)):
         with open(out_dir / name, "wb") as f:
             f.write(data)
     files = {name: _sha256_file(out_dir / name) for name in (WEIGHTS_OUT, CONFIG_OUT)}
-    for name, got in files.items():
-        if got != expected[name]:
-            raise RuntimeError(f"{out_dir / name}: sha256 {got} differs from the Mac's {expected[name]}; "
-                               "do not use this file")
     return {
         "files": files,
         "source": {"nemo_sha256": nemo_sha, "ckpt_sha256": ckpt_sha, "tokenizer_sha256": tok_sha},
@@ -244,8 +216,8 @@ def convert_nemo(nemo: Path, out_dir: Path) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m masked_asr_alignment.align.edge_convert",
-        description="Convert the downloaded typhoon-asr-edge archive into model.safetensors and model_config.json "
-        "(0010 decision 3, clarifications 11, 13). Offline; no NeMo.",
+        description="Convert the downloaded typhoon-asr-edge archive into model.safetensors and model_config.json. "
+        "Offline; no NeMo.",
     )
     parser.add_argument("--nemo", required=True, type=Path, help="path to the downloaded archive")
     parser.add_argument("--out", required=True, type=Path, help="output folder, e.g. models/typhoon-asr-edge")
@@ -257,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     for name, sha in rec["files"].items():
         print(f"{sha}  {args.out / name}")
-    print(f"converted {rec['n_tensors']} tensors; hashes match the pinned values")
+    print(f"converted {rec['n_tensors']} tensors")
     return 0
 
 

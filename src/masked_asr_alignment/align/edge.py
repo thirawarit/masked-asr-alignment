@@ -2,9 +2,10 @@
 
 The model is read only from the converted files in `models/typhoon-asr-edge/`:
 `model.safetensors` (weights) and `model_config.json` (the archive's YAML as plain
-JSON). Both, and `tokenizer/tokenizer.model`, are hash-checked against
-`constants` before anything is parsed. The original archive is never opened here;
-the one-time conversion is a separate command (0010 clarification 11).
+JSON), plus `tokenizer/tokenizer.model`. No revision or file hash is pinned: the
+loader uses whatever converted files are there, and records their sha256. The
+original archive is never opened here; the one-time conversion is a separate
+command (`align.edge_convert`).
 
 NeMo is not used. Re-implemented from the config and the state dict:
 - the front end (`log_mel_features`): pre-emphasis, centered STFT with the stored
@@ -36,7 +37,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from masked_asr_alignment import constants as C
-from masked_asr_alignment.align.model import MODELS_DIR_ENV, _check_revision, configure_fp32_numerics, device
+from masked_asr_alignment.align.model import MODELS_DIR_ENV, configure_fp32_numerics, device
 
 __all__ = [
     "EDGE_DIRNAME",
@@ -88,54 +89,30 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def _safetensors_metadata(path: Path) -> dict:
-    from safetensors import safe_open
-
-    with safe_open(str(path), framework="pt") as f:
-        return dict(f.metadata() or {})
+def _download_revision(d: Path, name: str) -> str | None:
+    """The commit named by the `hf download` record of `name`, if there is one (information only)."""
+    meta = d / ".cache" / "huggingface" / "download" / f"{name}.metadata"
+    try:
+        return meta.read_text(encoding="utf-8").splitlines()[0].strip() or None
+    except (OSError, IndexError):
+        return None
 
 
 def check_edge_files(edge_dir: Path | None = None) -> dict:
-    """Check the three files the project reads, before anything is parsed or loaded.
+    """Check that the three files the project reads are there, and record their sha256.
 
-    - sha256 of `model.safetensors`, `model_config.json` and `tokenizer/tokenizer.model`
-      against `constants` (read when called);
-    - the safetensors header names the pinned repo and revision and the recorded
-      sha256 of the source archive and of its inner checkpoint;
-    - the tokenizer's `hf download` record names `EDGE_REVISION`.
-
-    Raises FileNotFoundError for a missing file and RuntimeError, naming the file,
-    for any mismatch. Returns {"model_id", "revision", "files": {name: sha256}}.
+    Raises FileNotFoundError for a missing file. Returns {"model_id", "revision",
+    "files": {name: sha256}}; `revision` is the commit named by the tokenizer's
+    `hf download` record, or None. Nothing is compared to a pinned value.
     """
     d = Path(edge_dir) if edge_dir is not None else _find_edge_dir()
     paths = {name: d / name for name in (WEIGHTS_FILE, CONFIG_FILE, TOKENIZER_FILE)}
     for name, p in paths.items():
         if not p.is_file():
-            raise FileNotFoundError(f"{p} not found (the edge model needs {name}; see README, model files)")
-    expected = {
-        WEIGHTS_FILE: C.EDGE_SAFETENSORS_SHA256,
-        CONFIG_FILE: C.EDGE_CONFIG_SHA256,
-        TOKENIZER_FILE: C.EDGE_TOKENIZER_SHA256,
-    }
-    files: dict[str, str] = {}
-    for name in (WEIGHTS_FILE, CONFIG_FILE, TOKENIZER_FILE):
-        got = sha256_file(paths[name])
-        if got != expected[name]:
-            raise RuntimeError(f"{d.name}/{name}: sha256 {got} differs from the pinned {expected[name]}")
-        files[name] = got
-        if name == WEIGHTS_FILE:
-            meta = _safetensors_metadata(paths[name])
-            want = {
-                "source_repo": C.EDGE_ID,
-                "source_revision": C.EDGE_REVISION,
-                "source_nemo_sha256": C.EDGE_NEMO_SHA256,
-                "source_ckpt_sha256": C.EDGE_CKPT_SHA256,
-            }
-            for key, value in want.items():
-                if meta.get(key) != value:
-                    raise RuntimeError(f"{d.name}/{name}: header {key}={meta.get(key)!r}, pinned {value!r}")
-    _check_revision(d, TOKENIZER_FILE, C.EDGE_REVISION)
-    return {"model_id": C.EDGE_ID, "revision": C.EDGE_REVISION, "files": files}
+            raise FileNotFoundError(f"{p} not found (the edge model needs {name}; see README, get the model)")
+    files = {name: sha256_file(p) for name, p in paths.items()}
+    revision = _download_revision(d, TOKENIZER_FILE)
+    return {"model_id": C.EDGE_ID, "revision": revision, "files": files}
 
 
 # --------------------------------------------------------------------------- #
@@ -444,7 +421,7 @@ def build_edge(state_dict: dict, config: dict) -> nn.Module:
 class EdgeModel:
     module: EdgeModule
     device: str
-    record: dict  # check_edge_files(): model id, revision, file sha256 values
+    record: dict  # check_edge_files(): model id, revision (or None), file sha256 values
 
 
 @functools.lru_cache(maxsize=1)
@@ -464,7 +441,7 @@ def load_edge() -> EdgeModel:
 
     The device is resolved first, so an invalid or missing device stops before
     any file is read (0009 decision 2); TF32 is turned off (0009 decision 3);
-    then the files are checked (`check_edge_files`) before any weight is read.
+    then the files are listed and hashed (`check_edge_files`).
     """
     dev = device()
     configure_fp32_numerics()

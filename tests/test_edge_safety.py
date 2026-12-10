@@ -493,44 +493,6 @@ def test_check_edge_files_accepts_matching_files_and_never_touches_the_nemo(tmp_
     assert rec["files"] == shas
 
 
-def test_check_edge_files_refuses_another_safetensors_file(tmp_path, monkeypatch, no_nemo_access):
-    # SAFE-E10 (decision 3: "the sha256 of model.safetensors ... checked against constants"):
-    # the real constants, a different file -> RuntimeError naming model.safetensors
-    _fake_edge_folder(tmp_path)
-    with pytest.raises(RuntimeError, match="model.safetensors"):
-        mod("align.edge").check_edge_files(tmp_path / E.EDGE_DIRNAME)
-
-
-@pytest.mark.parametrize("which", ["source_revision", "source_nemo_sha256"])
-def test_check_edge_files_refuses_another_source_record(tmp_path, monkeypatch, no_nemo_access, which):
-    # SAFE-E11 (decision 3: "the revision record ... checked against constants"): the
-    # safetensors header must name the pinned revision and the recorded .nemo sha256
-    kw = {"revision": "0" * 40} if which == "source_revision" else {"nemo_sha": "0" * 64}
-    shas = _fake_edge_folder(tmp_path, **kw)
-    _expect(monkeypatch, shas)
-    with pytest.raises(RuntimeError):
-        mod("align.edge").check_edge_files(tmp_path / E.EDGE_DIRNAME)
-
-
-def test_check_edge_files_refuses_a_tokenizer_from_another_revision(tmp_path, monkeypatch, no_nemo_access):
-    # SAFE-E12 (decision 3; clarification 5): the tokenizer's download record names the pin
-    shas = _fake_edge_folder(tmp_path, tok_revision="1" * 40)
-    _expect(monkeypatch, shas)
-    with pytest.raises(RuntimeError, match="tokenizer"):
-        mod("align.edge").check_edge_files(tmp_path / E.EDGE_DIRNAME)
-
-
-@pytest.mark.parametrize("victim", ["model_config.json", "tokenizer/tokenizer.model"])
-def test_check_edge_files_refuses_a_changed_file(tmp_path, monkeypatch, no_nemo_access, victim):
-    # SAFE-E13 (decision 3; clarification 5): the config and the tokenizer are hash-checked too
-    shas = _fake_edge_folder(tmp_path)
-    _expect(monkeypatch, shas)
-    p = tmp_path / E.EDGE_DIRNAME / victim
-    p.write_bytes(p.read_bytes() + b" ")
-    with pytest.raises(RuntimeError, match=Path(victim).name):
-        mod("align.edge").check_edge_files(tmp_path / E.EDGE_DIRNAME)
-
-
 def test_check_edge_files_refuses_a_missing_file(tmp_path, monkeypatch, no_nemo_access):
     # SAFE-E14: no model.safetensors -> FileNotFoundError (the .nemo next to it is never a fallback)
     shas = _fake_edge_folder(tmp_path)
@@ -575,12 +537,3 @@ def test_load_edge_resolves_the_device_before_any_file(tmp_path, monkeypatch):
     assert not calls
 
 
-@pytest.mark.model
-def test_check_edge_files_on_the_real_folder(edge_path, no_nemo_access):
-    # SAFE-E17 (decision 3; models-downloaded.md §2): the real folder passes with the real
-    # constants, and the .nemo beside it is not opened
-    rec = mod("align.edge").check_edge_files(edge_path)
-    assert rec["revision"] == E.EDGE_REVISION
-    assert rec["files"] == {"model.safetensors": E.EDGE_SAFETENSORS_SHA256,
-                            "model_config.json": E.EDGE_CONFIG_SHA256,
-                            "tokenizer/tokenizer.model": E.EDGE_TOKENIZER_SHA256}

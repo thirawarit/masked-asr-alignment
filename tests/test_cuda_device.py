@@ -18,15 +18,15 @@ Proposed interface (qa, Phase A of 0009):
         3. else "mps" if torch.backends.mps.is_available();
         4. else "cpu".
         An empty MASKED_ASR_DEVICE counts as unset (as MASKED_ASR_MODELS_DIR does).
-    load_model_a() resolves the device before it reads any model file, so a
-        wrong or unavailable device stops the run before 3 GB are loaded.
+    align.edge.load_edge() resolves the device before it reads any model file, so a
+        wrong or unavailable device stops the run before anything is loaded.
     masked_asr_alignment.align.model.configure_fp32_numerics() -> None
         Sets torch.backends.cuda.matmul.allow_tf32 = False and
         torch.backends.cudnn.allow_tf32 = False (0009 decision 3), through these
         legacy flags only: torch 2.15 raises on reading them once the newer
         `fp32_precision` API has been mixed in. Needs no GPU; idempotent. The
-        model loader (`_load` or `load_model_a`) calls it.
-    align.emissions.clip_log_probs synchronizes on CUDA as it does on MPS
+        model loader (`load_edge` in align/edge.py) calls it.
+    align.emissions.edge_log_probs synchronizes on CUDA as it does on MPS
         (torch.cuda.synchronize or torch.accelerator.synchronize) and still
         returns the log-probs on the CPU.
 
@@ -147,13 +147,13 @@ def test_dev05_invalid_value_raises_value_error(fake_devices, monkeypatch, value
 
 
 def test_dev06_unavailable_device_stops_the_load_before_any_model_file(fake_devices, monkeypatch, tmp_path):
-    # DEV-06 (dec. 2; qa proposal: fail fast): with MASKED_ASR_DEVICE=cuda and no CUDA, load_model_a()
-    # raises the device error, not the revision check of the (empty) models folder, which comes later
+    # DEV-06 (dec. 2; qa proposal: fail fast): with MASKED_ASR_DEVICE=cuda and no CUDA, load_edge()
+    # raises the device error, not the file check of the (empty) models folder, which comes later
     fake_devices(cuda=False, mps=True)
     monkeypatch.setenv(ENV, "cuda")
     monkeypatch.setenv("MASKED_ASR_MODELS_DIR", str(tmp_path))
     with pytest.raises(RuntimeError, match=ENV):
-        model().load_model_a()
+        mod("align.edge").load_edge()
 
 
 def test_dev07_invalid_value_stops_the_load_before_any_model_file(fake_devices, monkeypatch, tmp_path):
@@ -162,34 +162,38 @@ def test_dev07_invalid_value_stops_the_load_before_any_model_file(fake_devices, 
     monkeypatch.setenv(ENV, "gpu")
     monkeypatch.setenv("MASKED_ASR_MODELS_DIR", str(tmp_path))
     with pytest.raises(ValueError, match=ENV):
-        model().load_model_a()
+        mod("align.edge").load_edge()
 
 
 # ---- DEV-08: emissions synchronize on CUDA as on MPS ------------------------------------
 def _fake_emissions(monkeypatch, dev: str):
-    """clip_log_probs with a fake model on `dev`; returns the list of synchronize calls."""
-    em, amodel = mod("align.emissions"), mod("align.model")
-    v = 80
+    """edge_log_probs with a fake edge model on `dev`; returns the list of synchronize calls."""
+    em = mod("align.emissions")
+    v = 2049
 
-    def head(h):
-        return torch.zeros(h.shape[0], h.shape[1], v)
+    class _Feats:  # stands in for the features tensor; `.to(dev)` must not need a real GPU
+        def unsqueeze(self, _):
+            return self
 
-    fake_model = SimpleNamespace(head=head, device=dev)
+        def to(self, *_a, **_k):
+            return self
 
-    def encoder_states(audio, sr):
-        n = mod("align.window").n_clip_frames(len(audio) / sr)
-        return torch.zeros(1, 1500, 8), n
+    class _Module:
+        def features(self, audio):
+            return _Feats()
 
-    for m in (em, amodel):
-        monkeypatch.setattr(m, "load_model_a", lambda: fake_model, raising=False)
-        monkeypatch.setattr(m, "encoder_states", encoder_states, raising=False)
+        def __call__(self, x):
+            return torch.zeros(1, mod("align.window").edge_n_frames(16000), v)
+
+    fake_model = SimpleNamespace(module=_Module(), device=dev)
+    monkeypatch.setattr(mod("align.edge"), "load_edge", lambda: fake_model)
     calls: list[str] = []
     monkeypatch.setattr(torch.cuda, "synchronize", lambda *a, **k: calls.append("cuda"))
     monkeypatch.setattr(torch.mps, "synchronize", lambda *a, **k: calls.append("mps"))
     if hasattr(torch, "accelerator"):
         monkeypatch.setattr(torch.accelerator, "synchronize", lambda *a, **k: calls.append("accelerator"),
                             raising=False)
-    lp = em.clip_log_probs(np.zeros(16000, dtype=np.float32), 16000)
+    lp = em.edge_log_probs(np.zeros(16000, dtype=np.float32), 16000)
     return lp, calls
 
 
@@ -203,7 +207,7 @@ def test_dev08_emissions_synchronize_on_the_gpu_and_return_cpu_fp32(monkeypatch,
     assert set(calls) & sync, f"no synchronize call for {dev}: {calls}"
     assert lp.device.type == "cpu"
     assert lp.dtype == torch.float32
-    assert tuple(lp.shape) == (50, 80)
+    assert tuple(lp.shape) == (13, 2049)
 
 
 # ---- TF32: exact fp32 (decision 3) ------------------------------------------------------
@@ -236,9 +240,9 @@ def test_tf32_02_configure_is_idempotent(tf32_on):
 
 
 def test_tf32_03_the_model_loader_calls_configure():
-    # TF32-03 (dec. 3: "set when the model loads"): `_load` or `load_model_a` in align/model.py calls
-    # configure_fp32_numerics (static: the real load needs the 3 GB weights; SMK-02 checks it for real)
-    tree = ast.parse((SRC / "align" / "model.py").read_text(encoding="utf-8"))
+    # TF32-03 (dec. 3: "set when the model loads"): `load_edge` in align/edge.py calls
+    # configure_fp32_numerics (static: the real load needs the weights)
+    tree = ast.parse((SRC / "align" / "edge.py").read_text(encoding="utf-8"))
     callers = set()
     for fn in ast.walk(tree):
         if isinstance(fn, ast.FunctionDef):
@@ -248,7 +252,7 @@ def test_tf32_03_the_model_loader_calls_configure():
                     name = f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else ""
                     if name == "configure_fp32_numerics":
                         callers.add(fn.name)
-    assert callers & {"_load", "load_model_a"}, f"configure_fp32_numerics is called from {sorted(callers)}"
+    assert callers & {"load_edge"}, f"configure_fp32_numerics is called from {sorted(callers)}"
 
 
 REDUCED_PRECISION = [

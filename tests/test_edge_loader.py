@@ -73,7 +73,7 @@ def test_frames_to_seconds_at_80_ms():
     c = mod("constants")
     assert w.frames_to_seconds((5, 11), frame_seconds=c.EDGE_FRAME_SECONDS) == (0.4, 0.88)
     assert w.frames_to_seconds((0, 376), frame_seconds=c.EDGE_FRAME_SECONDS) == (0.0, 30.08)
-    assert w.frames_to_seconds((5, 11)) == (0.1, 0.22)
+    assert w.frames_to_seconds((5, 11)) == (0.4, 0.88)  # edge's 80 ms frames are the default
 
 
 # ---- CTC helpers -------------------------------------------------------------------------------

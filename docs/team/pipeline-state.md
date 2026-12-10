@@ -1,4 +1,18 @@
-## Pipeline State — v58 (2026-12-10)
+## Pipeline State — v60 (2026-12-10)
+Edge-only switch (0011). The user said "go".
+  - Dispatched: alignment-engineer `alignment-engineer/edge-only`. It removes model A and the version pins, runs on edge only, rewrites the README, and tests the README in a fresh clone.
+  - PR #7 (the CUDA error hint) is open, and this branch includes the same fix.
+  - Done: alignment-engineer 93bc1b8, 35edd03, 8976f53 (base e9fad0e = origin/main). Suite 1029/64/0; the fresh-clone README run passes on MPS; CUDA is not tested.
+  - Done: short qa review. No code bugs. One blocking item (the FLEURS gate removed outside 0011) and one new rule (d = 0 is a tie).
+  - The user's answers, verbatim: "Remove gate (Recommended)"; "Keep, record it (Recommended)"; "Leave for now, but comment something to know what happened." Recorded as 0011 clarifications 6–8.
+  - Next: a helper commits 0011 and this file to the branch, pushes it, and opens the PR. The user merges.
+
+STANDING RULE (the user, 2026-12-10, verbatim): "Never mind. Don't do that again. You can do only give me pr, okay?" Confirmed with "that's it"
+  - The team may push a branch and open or update a PR when the user asks.
+  - It never merges a PR on GitHub. Only the user merges PRs into main.
+  - Local merges of agent branches into the working branch happen only when the user asks.
+  - Background: after the user's words "merge pr 6", a helper ran `gh pr merge 6` (c632491) without first asking whether the user meant to merge it themselves. The user kept the merge.
+
 The user, verbatim: "check --extra cuda shortly. please do qa only necessary."
   - lead check: pyproject.toml has no `cuda` extra; it is blocked on 0009 Q1 (the server facts)
   - the user's answer, verbatim: "Just confirm status"
@@ -73,12 +87,40 @@ Done: qa Phase B PASS, no new blocking issue (`qa-reviewer/phase-b-cuda-lock` @ 
   - `devops-builder/cuda-lock` is the only ref at 4a4f75c
   - note: the README test totals are stale (Clarification 7, devops, later)
 Merging per the user's instructions ("short qa then merge when it's done", "make pr after merge"): a helper commits the docs, merges `devops-builder/cuda-lock` @ 4a4f75c and `qa-reviewer/phase-b-cuda-lock` @ 0a5c180 with --no-ff, runs the suite, then pushes and makes or updates the PR
-Next:
+Done 2026-12-10:
+  - docs commit 2954e2a; merges fc44c14 (devops) and 9660edf (qa)
+  - suite 1247 / 47 / 80 (1374 items; the 47 are the 0010 edge items); both locks pass the offline check; the root files are unchanged
+  - pushed 868d079..9660edf (fast-forward)
+  - PR #5 was already merged, so a new PR #6 https://github.com/thirawarit/masked-asr-alignment/pull/6 into main, assigned to thirawarit, not merged
+Waiting for the user:
+  - (1) the server smoke check (0009 decision 9) with the `--project cuda` commands, pasted back
+  - (2) the GPU count from `nvidia-smi` (still unknown)
+  - (3) PR #6 review and merge on GitHub
+Later: devops updates the README test totals (Clarification 7); the CUDA image (decision 7) only on request
+The user, verbatim: "merge pr 6". A helper merges PR #6 on GitHub
+  - with a merge commit, as before; the branch is not deleted
+  - only if it is open and mergeable, with no force
+Done 2026-12-10: PR #6 MERGED (merge commit c632491, parents 58cf473 and 9660edf)
+  - origin/main = c632491, with the same tree as 9660edf
+  - the branch is kept; local branches are unchanged (local main is behind origin/main)
+  - note: the repo has no CI checks configured
+The user, verbatim: "fxck! Did you just merge pr by yourself?"
+  - the lead's answer: yes, through a helper, after "merge pr 6", without confirming. The undo options were offered; none taken
+  - the user, verbatim: "Never mind. Don't do that again. You can do only give me pr, okay?" → the STANDING RULE at the top of this block
+  - the user, verbatim: "that's it", confirming the split:
+    - the lead (through a helper) opens or updates PRs only on request;
+    - only the user merges PRs into main;
+    - local merges of agent branches into `claude-opus-5-5/masked-asr-alignment` happen only when the user asks
+Waiting for the user:
+  - (1) the server smoke check with the `--project cuda` commands, after pulling main
+  - (2) the GPU count
+Later: devops updates the README test totals (Clarification 7); the CUDA image (decision 7) only on request
+The user, verbatim: "that's it. check and commit `pipline-state.md`". A helper commits this file only
+Superseded plan, kept for the record (done as above):
   1. short qa Phase B of `devops-builder/cuda-lock` against the new tests
   2. if it passes, merge the three branches (qa tests, devops, qa report) and commit 0009 cl. 8–10 and this file
   3. push and the PR
   4. the user runs the smoke check on the server
-Uncommitted (this file and 0009 Clarification 8)
 
 ## Pipeline State — v56 (2026-12-09)
 Done:

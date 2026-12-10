@@ -40,24 +40,6 @@ def k():
     return mod("constants")
 
 
-def test_edge_pinned_repo_and_revision():
-    # CONE-01 (decision 2; models-downloaded.md §1)
-    c = k()
-    assert c.EDGE_ID == E.EDGE_ID
-    assert c.EDGE_REVISION == E.EDGE_REVISION
-
-
-def test_edge_file_hashes():
-    # CONE-02 (decision 3: "Record the sha256 of the .nemo, of the inner checkpoint and of the
-    # output .safetensors"; clarification 5: tokenizer.model 583a8eff…f1f9)
-    c = k()
-    assert c.EDGE_NEMO_SHA256 == E.EDGE_NEMO_SHA256
-    assert c.EDGE_CKPT_SHA256 == E.EDGE_CKPT_SHA256
-    assert c.EDGE_SAFETENSORS_SHA256 == E.EDGE_SAFETENSORS_SHA256
-    assert c.EDGE_CONFIG_SHA256 == E.EDGE_CONFIG_SHA256
-    assert c.EDGE_TOKENIZER_SHA256 == E.EDGE_TOKENIZER_SHA256
-
-
 def test_edge_front_end_constants():
     # CONE-03 (decision 4; clarification 1: NeMo defaults as named constants; the decision 6
     # check validates them, so this pins the names and values, not their truth)
@@ -115,26 +97,6 @@ RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 DECISION_0010 = Path(__file__).resolve().parents[1] / "docs" / "decisions" / "0010-model-typhoon-asr-edge.md"
 
 
-def test_the_approved_tvspeech_run_is_a_named_constant():
-    # CONE-11 (clarification 6: an edge FLEURS run needs "the run id the user approved, as
-    # recorded in the decision log"): EDGE_TVSPEECH_APPROVED_RUN_ID exists; None until the
-    # user approves, then a plain run folder name (no path separator)
-    c = k()
-    assert hasattr(c, "EDGE_TVSPEECH_APPROVED_RUN_ID")
-    v = c.EDGE_TVSPEECH_APPROVED_RUN_ID
-    assert v is None or (isinstance(v, str) and RUN_ID.fullmatch(v)), v
-
-
-def test_the_approved_tvspeech_run_is_in_the_decision_log():
-    # CONE-12 (clarification 6): once set, the id appears in 0010's decision log, where the lead
-    # records the user's approval; while None there is nothing to check
-    v = getattr(k(), "EDGE_TVSPEECH_APPROVED_RUN_ID", None)
-    if v is None:
-        return
-    assert DECISION_0010.is_file(), DECISION_0010
-    assert v in DECISION_0010.read_text(encoding="utf-8"), f"{v} is not recorded in {DECISION_0010.name}"
-
-
 def test_the_30_second_limit_stays():
     # CONE-08 (decision 7: "Clips stay <= 30 s")
     assert k().MAX_CLIP_SECONDS == pytest.approx(30.0)
@@ -147,16 +109,6 @@ def _sha(path) -> str:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
-
-
-@pytest.mark.model
-def test_edge_hashes_match_the_files(edge_path):
-    # CONE-09 (decision 3; models-downloaded.md §2): the converted files and the tokenizer
-    # have the pinned sha256 (recomputed here; the .nemo is not read)
-    c = k()
-    assert _sha(edge_path / "model.safetensors") == c.EDGE_SAFETENSORS_SHA256
-    assert _sha(edge_path / "model_config.json") == c.EDGE_CONFIG_SHA256
-    assert _sha(edge_path / "tokenizer" / "tokenizer.model") == c.EDGE_TOKENIZER_SHA256
 
 
 @pytest.mark.model

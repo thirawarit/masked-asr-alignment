@@ -642,7 +642,7 @@ def test_span_start_and_duration_come_from_w_in_seconds(rows):
 
     got = _spans(rows)
     for key in EXPECTED_SCORED:
-        start_s, end_s = frames_to_seconds(tuple(MAIN_PLAN[key]["window"]))
+        start_s, end_s = frames_to_seconds(tuple(MAIN_PLAN[key]["window"]), frame_seconds=0.02)  # model A run
         sp = got[key]
         for field in ("span_start", "span_duration"):
             assert isinstance(sp[field], (int, float)) and not isinstance(sp[field], bool), (key, field)
