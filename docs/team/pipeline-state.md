@@ -125,6 +125,12 @@ Next:
   - a merge helper merges `qa-reviewer/edge-load-cer` @ 3dbd579 and commits 0010 cl. 15 and this file
   - the LOAD-E11 bound change waits for the CUDA CER from the server
   - BLOCKED on the server: `nvidia-smi` and `uname -m` (0009 step 2), then the CUDA LOAD-E11 measurement
+Done 2026-12-10: `qa-reviewer/edge-load-cer` merged (eecd3d7); docs commit 72f835b
+  - suite 1234 / 61 / 0 / 80; nothing pushed
+User (2026-12-10), verbatim: "make pr". A helper pushes `claude-opus-5-5/masked-asr-alignment` and opens a PR to main (or updates the open one).
+Waiting for the user:
+  - (1) `nvidia-smi` and `uname -m` from the server
+  - (2) whether to start, during the wait, the settings test (qa) and the edge run driver as code only (evaluation-analyst)
 Answered (were the decisions for the user after the merge):
   - the LOAD-E11 criterion
   - the two test fixes
