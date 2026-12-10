@@ -35,7 +35,7 @@ This is non-commercial research ([0000](docs/decisions/0000-gate-1-model-and-dat
 
      Rendering video also needs `ffmpeg` ([docs/manim-setup.md](docs/manim-setup.md)). On a machine without the Pango headers, `uv sync --extra animations` stops with `RequiredDependencyException: pangocairo >= 1.30.0 is required`; the plain `uv sync` above does not need them. A plain `uv sync` removes Manim from an environment that had it; run the second command again to get it back. The full test suite (see [Tests](#tests)) expects the extra: the animation frame checks need Manim.
 
-   Then run everything with `uv run --frozen …`. `uv.lock` pins every dependency. The code runs in exact fp32 (TF32 off) on the device that `MASKED_ASR_DEVICE` names (`cuda`, `cuda:N`, `mps` or `cpu`); if it is unset, on CUDA, else MPS (Apple Silicon), else the CPU ([0009](docs/decisions/0009-cuda-gpu-support.md)). A requested device that is missing stops the run with an error; it never falls back. CUDA also needs a CUDA build of torch: the opt-in `cuda` extra of 0009 is not in `pyproject.toml` yet, so `uv sync` still installs CPU torch on Linux (see [Run on an NVIDIA GPU (CUDA)](#run-on-an-nvidia-gpu-cuda)). Plan for about 3.18 GB of model files and about 1.5 GB for the two built-in datasets ([0000](docs/decisions/0000-gate-1-model-and-data.md)). The fp32 weights take about 3 GB of memory, and the pipeline peaked at about 4.4–5.1 GB on MPS ([docs/build/docker.md](docs/build/docker.md)).
+   Then run everything with `uv run --frozen …`. `uv.lock` pins every dependency. The code runs in exact fp32 (TF32 off) on the device that `MASKED_ASR_DEVICE` names (`cuda`, `cuda:N`, `mps` or `cpu`); if it is unset, on CUDA, else MPS (Apple Silicon), else the CPU ([0009](docs/decisions/0009-cuda-gpu-support.md)). A requested device that is missing stops the run with an error; it never falls back. CUDA also needs a CUDA build of torch, which `uv sync` never installs (Linux gets CPU torch): a Linux x86_64 GPU server installs the separate `cuda/` project instead (see [Run on an NVIDIA GPU (CUDA)](#run-on-an-nvidia-gpu-cuda)). Plan for about 3.18 GB of model files and about 1.5 GB for the two built-in datasets ([0000](docs/decisions/0000-gate-1-model-and-data.md)). The fp32 weights take about 3 GB of memory, and the pipeline peaked at about 4.4–5.1 GB on MPS ([docs/build/docker.md](docs/build/docker.md)).
 
 2. **Put the model and data in place.** They are not in git: `data/`, `models/` and `media/` are git-ignored.
    - Model A goes under `models/typhoon-whisper-medium-ctc/` and `models/typhoon-whisper-medium/`; the commands are in [Download the model](#download-the-model). Raw datasets go under `data/raw/`.
@@ -166,7 +166,7 @@ HF_HUB_DISABLE_XET=1 uv run --frozen hf download typhoon-ai/typhoon-asr-edge \
 
 ## Run on an NVIDIA GPU (CUDA)
 
-The record is [0009](docs/decisions/0009-cuda-gpu-support.md). Device selection is in the code. **The CUDA install is not available yet** (see below).
+The record is [0009](docs/decisions/0009-cuda-gpu-support.md). Device selection is in the code; the CUDA install is the `cuda/` sub-project (Clarification 10), for Linux x86_64 only.
 
 **Device selection** (0009 decision 2 and clarifications 2 and 6):
 
@@ -176,28 +176,35 @@ The record is [0009](docs/decisions/0009-cuda-gpu-support.md). Device selection 
 - Every device runs in exact fp32 with TF32 off for matmul and cuDNN, with no bf16 or fp16 (decision 3). One GPU per process; clips are scored one at a time.
 - The scoring method and thresholds do not change (decision 8). A CUDA run is not compared with the MPS runs (decision 4), and a report that uses one says so in its Provenance section.
 
-**Install: not available yet.** The planned command is `uv sync --frozen --extra cuda` (0009 decision 1a), but the `cuda` extra is **not in `pyproject.toml` yet**. Today that command stops with ``error: Extra `cuda` is not defined in the project's `optional-dependencies` table``.
+**Install, on the server, from the repo root** (0009 Clarification 10):
 
-- The extra is 0009 step 2 (devops-builder). It waits for the server facts (0009 Q1): the CUDA build has to fit the server's NVIDIA driver (decision 6). The user runs these on the server and sends the output to research-lead:
+```sh
+uv sync --frozen --project cuda
+```
 
-  ```sh
-  nvidia-smi
-  uname -m
-  ```
-
-- **Until the extra exists,** `uv sync --frozen` on Linux installs CPU-only torch. The code then runs on the CPU, and `MASKED_ASR_DEVICE=cuda` stops with a `RuntimeError` saying that CUDA is not available.
+- `cuda/pyproject.toml` and its own lock `cuda/uv.lock` install this repo's package (editable, by path) with `torch 2.15.0+cu132` and `torchaudio 2.11.1+cu132` from `https://download.pytorch.org/whl/cu132`. Every other package has the same version as in the root `uv.lock`.
+- The build is CUDA 13.2. On an NVIDIA driver ≥ 580 (the server has 580.196, whose own limit is CUDA 13.0) it runs through CUDA 13.x minor-version compatibility, so the server smoke check below is the real test (Clarification 9).
+- The environment is `cuda/.venv`, apart from the root `.venv`. Run everything on the server with `uv run --frozen --project cuda …`. The working directory stays where you run it, the repo root, so paths and the `data/` and `models/` lookup are the same as in [Quick start](#quick-start).
+- On the server, do not use plain `uv sync` or `uv run`: they build the root `.venv` with CPU torch, and `MASKED_ASR_DEVICE=cuda` then stops with a `RuntimeError` saying that CUDA is not available.
+- `cuda/` locks for Linux x86_64 only. Elsewhere, including the Mac, `uv sync --project cuda` stops with ``The current Python platform is not compatible with the lockfile's supported environments``.
+- The root `pyproject.toml` and `uv.lock` have no CUDA in them; the Mac install, the Linux CPU install and the Docker image do not change.
 
 **Server smoke check, before the first real GPU run** (0009 decision 9 and clarification 1). The user runs it on the server, from the repo root, with the model ([Download the model](#download-the-model)) and the data in place. It checks that the model runs on CUDA; it does not compare scores with the MPS runs.
 
-1. Install with `uv sync --frozen --extra cuda`, once the extra exists.
-2. Run the `model` tests on CUDA with the command under **Markers** in [Tests](#tests), which uses `-rs`. It passes only with **0 failed AND 0 skipped**; a skip means the run did not use the GPU. That section also lists the folders the 22 items need.
-3. Run 5 clips on CUDA: the Quick start step 4 command, with `MASKED_ASR_DEVICE=cuda` added:
+1. Install with `uv sync --frozen --project cuda` (above).
+2. Run the `model` tests on CUDA. It passes only with **0 failed AND 0 skipped**; a skip, listed by `-rs`, means the run did not use the GPU. The 22 items need the folders listed under **Markers** in [Tests](#tests).
+
+   ```sh
+   MASKED_ASR_DEVICE=cuda MASKED_ASR_RUN_MODEL=1 uv run --frozen --project cuda pytest -m model -rs
+   ```
+
+3. Run 5 clips on CUDA: the Quick start step 4 command, with `MASKED_ASR_DEVICE=cuda` and `--project cuda` added:
 
    ```sh
    MASKED_ASR_DEVICE=cuda \
    MASKED_ASR_DATA_DIR=<main>/data MASKED_ASR_MODELS_DIR=<main>/models \
    HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
-     uv run --frozen python -m masked_asr_alignment.eval.run \
+     uv run --frozen --project cuda python -m masked_asr_alignment.eval.run \
        --manifest <main>/data/interim/manifests/tvspeech.jsonl \
        --out <main>/data/runs/<run-id>-cuda-smoke \
        --limit 5
@@ -206,12 +213,12 @@ The record is [0009](docs/decisions/0009-cuda-gpu-support.md). Device selection 
 4. Check the run's provenance in `run_manifest.json` (0009 decision 5, clarification 3):
 
    ```sh
-   uv run --frozen python -c "import json, sys; m = json.load(open(sys.argv[1])); print({k: m.get(k) for k in ('device', 'torch_version', 'cuda_version', 'gpu_name', 'tf32')})" <main>/data/runs/<run-id>-cuda-smoke/run_manifest.json
+   uv run --frozen --project cuda python -c "import json, sys; m = json.load(open(sys.argv[1])); print({k: m.get(k) for k in ('device', 'torch_version', 'cuda_version', 'gpu_name', 'tf32')})" <main>/data/runs/<run-id>-cuda-smoke/run_manifest.json
    ```
 
    It must show:
    - `device` `cuda` (or `cuda:N`);
-   - `cuda_version` set: the CUDA version torch was built with, not the driver's;
+   - `cuda_version` set, `13.2` for this build: the CUDA version torch was built with, not the driver's;
    - `gpu_name` set to the GPU's name;
    - `tf32` `{'cuda_matmul': False, 'cudnn': False}`.
 
@@ -465,10 +472,10 @@ uv run --frozen pytest
 - The suite has **1011 items** in 37 files ([docs/quality/catalog.md](docs/quality/catalog.md), "Tests"). With the model tests off, a run on 2026-12-04 gave **982 passed, 29 skipped, 0 failed**. The 29 skips are 19 `model` items and 10 animation font cases for fonts that are not installed.
 - **Markers** (registered in `tests/conftest.py`):
   - `model` needs `models/`. It is **skipped unless `MASKED_ASR_RUN_MODEL=1`**, even when `models/` is present, because these tests load about 3 GB and peak at about 5 GB. Run them with `MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model`.
-  - The `model` tests run on the device that `MASKED_ASR_DEVICE` selects. If it names a device this machine lacks, every `model` item skips with a reason naming the variable. The GPU smoke check ([0009](docs/decisions/0009-cuda-gpu-support.md), decision 9, run on the server before the first real GPU run) is:
+  - The `model` tests run on the device that `MASKED_ASR_DEVICE` selects. If it names a device this machine lacks, every `model` item skips with a reason naming the variable. The GPU smoke check ([0009](docs/decisions/0009-cuda-gpu-support.md), decision 9, run on the server from the repo root before the first real GPU run, after `uv sync --frozen --project cuda`) is:
 
     ```sh
-    MASKED_ASR_DEVICE=cuda MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model -rs
+    MASKED_ASR_DEVICE=cuda MASKED_ASR_RUN_MODEL=1 uv run --frozen --project cuda pytest -m model -rs
     ```
 
     It passes only with **0 failed and 0 skipped**: on 2026-12-09 the same 22 items gave `22 passed` on MPS. A skip (listed by `-rs`) means the run did not use the GPU.
@@ -516,6 +523,7 @@ docs/
   quality/     test catalog and QA reports
   build/       docker.md
   team/        the agent team
+cuda/          the CUDA (cu132) install for a Linux x86_64 GPU server: pyproject.toml, uv.lock
 Dockerfile, .dockerignore, pyproject.toml, uv.lock, .python-version
 data/, models/, media/    git-ignored, local only
 ```
