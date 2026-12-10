@@ -9,7 +9,7 @@
   - Numerics: "Exact fp32, TF32 off (Recommended)"
   - Equivalence check: "Skip the check"
   - GPU Docker: "Include a CUDA image"
-- Still open: Q1 (server facts from `nvidia-smi` and `uname -m`)
+- Still open: Q1 (server facts from `nvidia-smi` and `uname -m`). Partly answered 2026-12-10 (x86_64, driver 580.196, H100); see Clarification 8
 - Author: research-lead
 - The user's words, verbatim:
   - "How to use GPUs for run a model in this project."
@@ -116,6 +116,70 @@ These are lead decisions within the accepted text. The user can overrule any of 
 
 6. **`cuda:N` (after the alignment-engineer build and qa Phase B):** N is plain ASCII digits with no leading zero, as `torch.device` requires. `cuda:01`, Thai or Arabic-Indic digits, and a trailing newline raise `ValueError`. The conftest gate in the tests uses the same pattern with fullmatch, so these values fail instead of skipping.
 7. **README test totals:** devops-builder updates them once, at the end of its step 5, using qa's numbers.
+
+## Clarification 8: server facts, partial answer to Q1 (2026-12-10)
+- The user's words, verbatim: "x86_64 NVML library version: 580.196 (H100)". Before that, also verbatim: "prepare --extra cuda now."
+- What this gives us:
+  - architecture x86_64;
+  - NVIDIA driver 580.196 (NVML reports the driver version);
+  - GPU H100 (sm_90).
+- `[ASSUMPTION]` The 580 driver series supports CUDA up to 13.0 (NVIDIA's compatibility table). devops-builder confirms this from NVIDIA's published table and records the source.
+- Still unknown: the GPU count and the CUDA version line from `nvidia-smi`. Step 2 doesn't need them.
+- Lead rule for decision 6 (the user can overrule it):
+  - use the newest PyTorch CUDA index whose CUDA version is ≤ the driver's maximum and that has torch 2.15.0 and torchaudio 2.11.1 cp313 wheels for manylinux x86_64 with sm_90;
+  - the cuda source may be limited to Linux x86_64;
+  - if no such index exists, devops-builder stops (Clarification 5).
+- Decision 7 (the CUDA image) is not started with this; it waits for the user's request.
+
+## Clarification 9: cu132 through CUDA minor-version compatibility (2026-12-10)
+- devops-builder found:
+  - the R580 maximum is CUDA 13.0 (NVIDIA CUDA 13.5 Update 1 release notes, Table 2);
+  - no PyTorch index ≤ cu130 has torch 2.15.0 / torchaudio 2.11.1; only cu132 and cu134 have them.
+- The user's choice, verbatim: "cu132 via compat (Recommended)"
+- This overrides the "≤ driver maximum" part of Clarification 8:
+  - lock `https://download.pytorch.org/whl/cu132` for the `cuda` extra, limited to Linux x86_64;
+  - torch stays 2.15.0 and torchaudio 2.11.1 on every device (PKG-06).
+- It relies on NVIDIA's CUDA 13.x minor-version compatibility on drivers ≥ 580. Features that need a newer driver, and PTX JIT, are not guaranteed.
+- The server smoke check (decision 9) is the real test, including sm_90 on the H100. No separate sm_90 check is made before the lock.
+
+## Clarification 10: a separate CUDA lock, amending decision 1 (a) (2026-12-10)
+- devops-builder found that decision 1's `[ASSUMPTION]` fails. With uv 0.7.8, one `uv.lock` can't keep Linux on CPU torch by default and also switch to cu132 with `--extra cuda`.
+  - The only layout that locks needs `--no-group cpu` and moves the Mac torch source.
+- The user's choice, verbatim: "Separate CUDA lock (Recommended)"
+- **What changes:**
+  - the CUDA install lives in a sub-project `cuda/`, with its own `cuda/pyproject.toml` and `cuda/uv.lock`;
+  - it depends on the root package by path, and takes torch 2.15.0+cu132 and torchaudio 2.11.1+cu132 from `https://download.pytorch.org/whl/cu132`;
+  - it is limited to Linux x86_64 (for example with `tool.uv.environments`).
+- **Server commands**, replacing `--extra cuda` everywhere, including decision 9:
+  - install: `uv sync --frozen --project cuda`
+  - run: `uv run --frozen --project cuda …`
+  - the smoke check: `MASKED_ASR_DEVICE=cuda MASKED_ASR_RUN_MODEL=1 uv run --frozen --project cuda pytest -m model -rs`, then the 5-clip run the same way
+  - `[ASSUMPTION]` the run's working directory stays the repo root, so the data and model paths are unchanged. devops-builder verifies this, or documents the exact form.
+- **What doesn't change:**
+  - the root `pyproject.toml` and `uv.lock` are byte-identical;
+  - there is no `cuda` extra in the root;
+  - the Mac install, the Linux CPU default and the CPU Docker image are unchanged (`cuda/` may be added to `.dockerignore`);
+  - the torch release on every device (PKG-06).
+- The CUDA image (decision 7) isn't started; it would use this sub-project later.
+- If the root's Linux `pytorch-cpu` source leaks into the sub-project's resolve and uv 0.7.8 can't override it, devops-builder stops and reports.
+- qa-reviewer rewrites PKG-01..11 and CDOC-01 for this layout. The guards keep their meaning: one torch release, the default install unchanged, no `+cu` in the root lock.
+
+## Clarification 11: after the devops build (`devops-builder/cuda-lock` @ 4a4f75c, 2026-12-10)
+These are lead decisions; the user can overrule any of them.
+1. **The leak fix is adopted.** uv applies the root package's own sources through the path dependency, so `cuda/pyproject.toml` uses `override-dependencies` to put torch and torchaudio on cu132.
+   - `cuda/uv.lock` is seeded from the root `uv.lock` before `uv lock --project cuda`, so every shared package has the root's version.
+   - The tests check resolved package entries, not raw `whl/cpu` text, which also appears in the root's `requires-dist` metadata.
+2. **CDOC-02** takes the Clarification 10 form `uv run --frozen --project cuda pytest -m model -rs`, not `UV_PROJECT=cuda`.
+3. **Stale `--extra cuda` text in tests:**
+   - the `tests/conftest.py` skip message, the smoke-test docstring and the CDK tests of the future CUDA image change to the `--project cuda` form;
+   - the CUDA image itself is still not started.
+4. **A drift guard is added.** One static test checks that every package shared by the root `uv.lock` and `cuda/uv.lock` has the same version, apart from torch and torchaudio local tags. This extends the meaning of PKG-06 (one release everywhere), and re-locking follows the seed procedure in `cuda/pyproject.toml`.
+
+## Clarification 12: after qa's test update (`qa-reviewer/cuda-lock-tests` @ bf9160c, 2026-12-10)
+These are lead decisions; the user can overrule any of them.
+1. **PKG-07 keeps requiring a `[tool.uv.sources]` entry** for the cu132 index, alongside the override. The delivered layout has it, and naming the index explicitly is clearer.
+2. **When decision 7 (the CUDA image) starts,** `.dockerignore` must not exclude `cuda/pyproject.toml` or `cuda/uv.lock`. The CUDA image needs them. No test is added now.
+3. **PKG-12, plus PKG-10's spot check, is enough for now.** No full comparison of the Linux dependency sets. The seed procedure keeps them aligned, and the server smoke check covers imports.
 
 ## Questions for the user (at the gate)
 1. Server facts: what do `nvidia-smi` and `uname -m` show (driver version, CUDA version, GPU count, x86_64 or aarch64)?

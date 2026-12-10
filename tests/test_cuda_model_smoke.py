@@ -1,6 +1,7 @@
 """0009 decision 9: the `model` tests run on the device MASKED_ASR_DEVICE selects (all `model`).
 
-On the server: `MASKED_ASR_DEVICE=cuda MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model`.
+On the server (0009 Clarification 10):
+`MASKED_ASR_DEVICE=cuda MASKED_ASR_RUN_MODEL=1 uv run --frozen --project cuda pytest -m model -rs`.
 On the Mac they run on MPS (or whatever MASKED_ASR_DEVICE names). When the
 requested device is not available, conftest.py skips every `model` test with a
 reason naming MASKED_ASR_DEVICE (SELF-05, SELF-06), instead of failing or
