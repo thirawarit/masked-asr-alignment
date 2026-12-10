@@ -95,7 +95,27 @@ If `models/` or `data/` are somewhere else, point to them with `MASKED_ASR_MODEL
 
 The tie threshold and the digit-leak threshold are not fixed yet; until they are, the run uses raw differences and writes `"unset"` for them in `summary.json` and `run_manifest.json`.
 
-## 6. Tests
+## 6. Winners per clip
+
+Turn the run into one JSON line per clip, with the winning reading of each number span written into the clip's text:
+
+```sh
+uv run --frozen python -m masked_asr_alignment.eval.winners --run data/runs/tvspeech-smoke --manifest data/interim/manifests/tvspeech.jsonl --out data/winners/tvspeech-smoke.jsonl
+```
+
+On the NVIDIA server:
+
+```sh
+uv run --frozen --project cuda python -m masked_asr_alignment.eval.winners --run data/runs/tvspeech-smoke --manifest data/interim/manifests/tvspeech.jsonl --out data/winners/tvspeech-smoke.jsonl
+```
+
+Each line holds the clip id, its text with the winners put in, a `status` (`clear`, `unclear` or `no_numbers`), and one entry per number span: the winning reading (`digit` or `cardinal`), its text, the score difference, and where the span is in the audio (`span_start`, `span_duration`, in seconds).
+
+- `--manifest` must be the manifest the run used.
+- `--out` must be outside the run folder.
+- It loads no model.
+
+## 7. Tests
 
 ```sh
 uv run --frozen pytest -q

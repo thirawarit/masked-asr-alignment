@@ -287,6 +287,18 @@ def test_winners_of_an_edge_run_use_80_ms_frames(fake):
     assert span["span_duration"] == pytest.approx(round((w[1] - w[0]) * 0.08, 3))
 
 
+@pytest.mark.parametrize(("summary", "manifest", "want"), [
+    ({"model": "edge", "frame_seconds": 0.08}, {}, 0.08),
+    ({"model": "edge"}, {}, 0.08),                 # edge run without frame_seconds: still 80 ms
+    ({}, {"model": "edge"}, 0.08),
+    ({}, {}, 0.02),                                # old model A run
+    ({"model": "model_a"}, {}, 0.02),
+])
+def test_winners_frame_seconds_follow_the_run_model(summary, manifest, want):
+    # ERUN-21 (decision 7): an edge run's winners use 80 ms frames, never model A's 20 ms default
+    assert mod("eval.winners").run_frame_seconds(summary, manifest) == pytest.approx(want)
+
+
 def test_the_cli_runs_edge_by_default(fake):
     # ERUN-16 (decision 1): `main` runs edge
     man = fake.manifest("tvspeech", "tvspeech", TV)

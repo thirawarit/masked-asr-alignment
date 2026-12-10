@@ -214,7 +214,20 @@ def _best_variants(records: Sequence[Mapping[str, Any]], eps: float, eps_dec: fl
 
 
 UNSET = "unset"  # a threshold not fixed yet; the run used 0
-MODEL_A_FRAME_SECONDS = 0.02  # runs recorded before edge have no `frame_seconds`
+MODEL_A_FRAME_SECONDS = 0.02  # old model A runs: records without a `model` key, no `frame_seconds`
+
+
+def run_frame_seconds(run_summary: Mapping[str, Any], run_manifest: Mapping[str, Any]) -> float:
+    """Seconds per frame of a run: its recorded `frame_seconds`; else 0.08 for an edge run
+    (`model` "edge" in either file); else 0.02 (an old model A run)."""
+    for doc in (run_summary, run_manifest):
+        if doc.get("frame_seconds"):
+            return float(doc["frame_seconds"])
+    if metrics.EDGE in (run_summary.get("model"), run_manifest.get("model")):
+        from masked_asr_alignment.constants import EDGE_FRAME_SECONDS
+
+        return float(EDGE_FRAME_SECONDS)
+    return MODEL_A_FRAME_SECONDS
 
 
 def _seconds(window: Sequence[int], frame_seconds: float) -> tuple[float, float]:
@@ -226,7 +239,7 @@ def _seconds(window: Sequence[int], frame_seconds: float) -> tuple[float, float]
 
 
 def _scored_spans(records: Sequence[Mapping[str, Any]], eps: float, eps_dec: float,
-                  frame_seconds: float = MODEL_A_FRAME_SECONDS) -> dict[tuple[str, str], dict]:
+                  frame_seconds: float) -> dict[tuple[str, str], dict]:
     """(clip_id, span_id) -> the span object of a scored span (winner or tie), by 0007's rules."""
     mains = {(r["dataset"], r["clip_id"], r["span_id"], r["reading"]): r for r in records if r["main"]}
     best = _best_variants(records, eps, eps_dec)
@@ -381,8 +394,7 @@ def _export(run_dir: Path, manifest: Path, out: Path, *, overwrite: bool = False
     clips = _checked_manifest(run_dir, manifest, dataset, run_manifest)
 
     records = read_score_records(run_dir / SCORES_FILENAME)
-    scored = _scored_spans(records, eps, eps_dec,
-                           float(run_summary.get("frame_seconds") or MODEL_A_FRAME_SECONDS))
+    scored = _scored_spans(records, eps, eps_dec, run_frame_seconds(run_summary, run_manifest))
     excl = _read_jsonl(run_dir / EXCLUSIONS_FILENAME)
     items: dict[tuple[str, str], list[dict]] = {}
     for x in excl:
