@@ -71,6 +71,41 @@ User answers (2026-12-10), verbatim:
 Next:
   1. a merge helper merges `devops-builder/pyyaml` @ 1f955f4, `qa-reviewer/phase-b-pyyaml` @ 7675ef3 and `qa-reviewer/edge-convert-tokenizer` @ 5ac0695, and commits the docs
   2. alignment-engineer starts the 0010 core build
+Done 2026-12-10: three merges and the docs commit (262dde6) on `claude-opus-5-5/masked-asr-alignment`
+  - merges: f803715, a46d3a3, f0df41f
+  - suite 1148 / 113 / 34 / 80 (1375 items), as expected; nothing pushed
+BUILD: alignment-engineer dispatched on `alignment-engineer/edge-core` from 262dde6
+  - the 0010 core build: loader, convert command, loader check, pieces and W, leak
+  - its definition of done is the alignment-engineer line of the 0010 catalog
+Delivered: alignment-engineer `alignment-engineer/edge-core` @ 67baa53
+  - DoD passes except LOAD-E11, PCE-02 (4th assertion) and PIECE-E02 (dummy-prefix case)
+    - LOAD-E11: 304 / 570 identical, 0.73 % CER; diagnosis: the publisher's inference noise (bf16, batching)
+    - PCE-02 and PIECE-E02: the builder says the tests are wrong
+  - convert command reproduces both hashes
+  - counts: gate off 1223 / 62 / 0 / 90; gate on 1266 / 64 / 0 / 45
+  - open questions for the user:
+    - the LOAD-E11 criterion: accept with a new criterion, or run decision 6 (b) (NeMo once)
+    - PCE-02 and PIECE-E02 corrections
+    - README line 134 is partly stale
+User (2026-12-10), verbatim: "do short qa review, commit and merge when it's done"
+  - qa narrowed to a short Phase B
+  - merge `alignment-engineer/edge-core` and the qa report branch after qa, unless qa finds a NEW blocking problem beyond the three known items
+  - merging does not settle LOAD-E11, PCE-02 or PIECE-E02; they stay open for the user
+QUALITY_CHECK: qa Phase B (short) → `qa-reviewer/phase-b-edge-core` @ e744f06
+  - FAIL only on the 3 known items; no new blocking problem
+  - counts confirmed: gate off 1223 / 62 / 0 / 90, gate on 1266 / 64 / 0 / 45; no pass→fail; safety, models/ and model A clean
+  - LOAD-E11 confirmed: 304 / 570, CER 0.728 %
+    - testable alternatives: (A) corpus CER ≤ 1.0 %; (B) ≥ 542 clips within 10 edits (observed 551)
+    - or decision 6 (b), running NeMo once
+  - PCE-02: the test is wrong (span should be (3, 6)); fix proposed
+  - PIECE-E02: the test is too strict for the dummy-prefix `▁` (id 1880, range (0, 0)); fix proposed
+  - both test fixes need the user's approval
+Merging per the user's instruction: a helper merges edge-core @ 67baa53 and the qa report @ e744f06
+After the merge, decisions for the user:
+  - the LOAD-E11 criterion
+  - the two test fixes
+  - the dummy prefix counts as left context
+  - LOAD-E11 questions the approved spec (decision 6 (a): ≥ 99 % [ASSUMPTION]), so it goes to the user (GATE_2 path)
 Earlier, running from fef368a:
   - qa `qa-reviewer/edge-convert-tokenizer` (tokenizer-hash CONV test)
   - devops `devops-builder/pyyaml`
