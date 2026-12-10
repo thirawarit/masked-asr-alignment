@@ -6,9 +6,10 @@ the Dockerfile is absent, as DOCK-01 … 06 do, i.e. inside the image):
     and its CUDA guard.
 CDK-01 … 12 (definition of done for devops-builder, 0009 order of work step 5;
 they skip while the tree has no CUDA target):
-    the CUDA image is pinned, uses `--extra cuda`, runs non-root and offline,
-    holds no weights or data, uses the same .dockerignore, and checks that
-    `torch.version.cuda` is set.
+    the CUDA image is pinned, installs the `cuda/` sub-project with
+    `uv sync --frozen --project cuda` (0009 Clarifications 10, 11), runs non-root
+    and offline, holds no weights or data, uses the same .dockerignore, and
+    checks that `torch.version.cuda` is set.
 
 Where the CUDA target is looked for (qa proposal; either is accepted):
     1. `Dockerfile.cuda` at the repo root (its last stage is the image), or
@@ -38,6 +39,11 @@ CPU_BASES = {
 }
 CUDA_GUARD = "assert torch.version.cuda is None"
 COPY_ALLOWLIST = {"pyproject.toml", "uv.lock", ".python-version", "README.md", "src", "tests"}
+# The CUDA image also needs the sub-project's two files (0009 Clarification 10); the CPU image does not.
+CUDA_COPY_ALLOWLIST = COPY_ALLOWLIST | {"cuda/pyproject.toml", "cuda/uv.lock"}
+# `--project cuda`, `--project=cuda` or a path ending in `/cuda` (e.g. `/app/cuda`)
+PROJECT_CUDA = re.compile(r"(^|\s)--project(\s+|=)(\S*/)?cuda/?(\s|$)")
+EXTRA_CUDA = re.compile(r"--extra(\s+|=)cuda\b")
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 
 
@@ -199,14 +205,15 @@ def test_dock09_cpu_runtime_is_the_default_target_and_keeps_the_cuda_guard():
 
 @needs_dockerfile
 def test_dock10_cpu_image_syncs_without_the_cuda_extra():
-    # DOCK-10 (0009 dec. 1a, 7): every `uv sync` of the CPU image is `--frozen --extra animations`, never
-    # `--extra cuda`, and no CPU stage is built on a CUDA image
+    # DOCK-10 (0009 dec. 1a, 7; Cl. 10): every `uv sync` of the CPU image is `--frozen --extra animations`,
+    # never `--extra cuda` or `--project cuda`, and no CPU stage is built on a CUDA image
     ins, stages = _cpu()
     syncs = [a for _, _, a in _of(ins, stages, {"RUN"}) if re.search(r"\buv\s+sync\b", a)]
     assert syncs
     for s in syncs:
         flags = re.search(r"\buv\s+sync\b(.*)$", s).group(1)
-        assert "--extra cuda" not in flags and "--all-extras" not in flags, s
+        assert not EXTRA_CUDA.search(flags) and "--all-extras" not in flags, s
+        assert not PROJECT_CUDA.search(flags), s
         assert "--frozen" in flags and "--extra animations" in flags, s
     assert not [b for b in _external_bases(ins, stages) if "cuda" in b.lower()]
 
@@ -236,14 +243,16 @@ def test_cdk02_cuda_image_runs_on_a_cuda_runtime_base():
 
 
 @needs_cuda_target
-def test_cdk03_every_uv_sync_is_frozen_with_the_cuda_extra():
-    # CDK-03 (dec. 7: `uv sync --frozen --extra cuda [--extra animations]`): packages come from uv.lock
-    # only, and every sync takes the CUDA torch
+def test_cdk03_every_uv_sync_is_frozen_with_the_cuda_project():
+    # CDK-03 (dec. 7, as amended by Cl. 10, 11: `uv sync --frozen --project cuda`): packages come from
+    # cuda/uv.lock only, and every sync takes the CUDA torch; no `--extra cuda` (it does not exist)
     _, ins, _, stages = _cuda()
     runs = [a for _, _, a in _of(ins, stages, {"RUN"})]
     syncs = [r for r in runs if re.search(r"\buv\s+sync\b", r)]
     assert syncs, "no `uv sync` in the CUDA image"
-    assert all("--frozen" in s and "--extra cuda" in s for s in syncs), syncs
+    flags = [re.search(r"\buv\s+sync\b(.*)$", s).group(1) for s in syncs]
+    assert all("--frozen" in f and PROJECT_CUDA.search(f) for f in flags), syncs
+    assert not [s for s in syncs if EXTRA_CUDA.search(s)], syncs
     assert not [r for r in runs if re.search(r"\b(pip|pip3)\s+install\b|\buv\s+pip\s+install\b|\buv\s+add\b", r)]
 
 
@@ -270,18 +279,18 @@ def test_cdk05_final_user_is_not_root():
 @needs_cuda_target
 def test_cdk06_copy_and_bind_mounts_use_the_allowlist_only():
     # CDK-06 (dec. 7: "the same .dockerignore"; as DOCK-03): no ADD; COPY and bind mounts from the
-    # context only for the allowlist
+    # context only for the allowlist, plus cuda/pyproject.toml and cuda/uv.lock (Cl. 10)
     _, ins, _, stages = _cuda()
     assert not _of(ins, stages, {"ADD"})
     bad = []
     for _, kw, args in _of(ins, stages, {"COPY", "RUN"}):
         if kw == "COPY" and "--from" not in args:
             *sources, _ = [t for t in args.split() if not t.startswith("--")]
-            bad += [s for s in (x.strip("/").removeprefix("./") for x in sources) if s not in COPY_ALLOWLIST]
+            bad += [s for s in (x.strip("/").removeprefix("./") for x in sources) if s not in CUDA_COPY_ALLOWLIST]
         for m in re.finditer(r"--mount=type=bind,([^\s]+)", args):
             opts = dict(kv.split("=", 1) for kv in m.group(1).split(",") if "=" in kv)
             src = opts.get("source", opts.get("src", ".")).strip("/").removeprefix("./")
-            if "from" not in opts and src not in COPY_ALLOWLIST:
+            if "from" not in opts and src not in CUDA_COPY_ALLOWLIST:
                 bad.append(src)
     assert not bad, f"context files outside the allowlist: {bad}"
 
