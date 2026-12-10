@@ -187,6 +187,38 @@ These are lead decisions within the accepted text:
     - **(a) CLI refusal.** The user's answer, verbatim: "Either is fine (Recommended)". `main` may let the `RuntimeError` through, or print the error and return non-zero. CONV-09 and CONV-14 are unchanged.
     - **(b) Missing tokenizer member.** The user's answer, verbatim: "Yes, refuse (Recommended)". An archive without `*_tokenizer.model` is refused, as CONV-16 requires.
     - **(c) Other tokenizer files.** The user's answer, verbatim: "Leave unchecked (Recommended)". `*_tokenizer.vocab` and `*_vocab.txt` are not hash-checked. [ASSUMPTION] Decoding uses only `tokenizer.model`.
+15. **The loader check criterion and piece ranges (decided by the user, 2026-12-10; amends decision 6 (a) and extends decision 9 (a), after the edge core build @ 67baa53 and qa @ e744f06).**
+    - **Evidence.**
+      - Our fp32, one-clip-at-a-time loader matches `eval/tvspeech.ctc_greedy.jsonl` exactly on 304 of 570 clips, with a corpus CER of 0.728 % (1,119 edits in 153,744 characters); 551 clips are within 10 edits.
+      - qa confirmed these numbers.
+      - alignment-engineer's diagnosis: the publisher's inference conditions (bf16, batched padding) each change about a quarter of 30 s clips, while wrong front-end constants make the match worse.
+      - Details are in docs/build/edge-core.md.
+    - **(a) The new pass mark for LOAD-E11.**
+      - The user's answer, verbatim: "CER ≤ 1.0 % (Recommended)".
+      - The corpus character error rate of our greedy CTC decode against the published text, over all 570 TVSpeech clips, must be ≤ 1.0 %. This replaces "identical text on ≥ 99 % (≥ 565 of 570)".
+      - Every mismatch is still listed.
+      - The bound is adopted only after qa shows that each wrong front-end setting from alignment-engineer's experiments fails it, so the check can still catch a broken front end. If any wrong setting passes, qa reports back before the test changes.
+    - **(b) The test fixes are approved.**
+      - The user's answer, verbatim: "Approve both (Recommended)".
+      - PCE-02's 4th assertion uses span (3, 6), as its comment means.
+      - PIECE-E02 allows a leading dummy-prefix piece `▁` (id 1880) with range (0, 0).
+    - **(c) The dummy prefix is left context.**
+      - The user's answer, verbatim: "Yes, left context (Recommended)".
+      - A standalone dummy-prefix `▁` covers no characters, gets the range (0, 0), and never counts as a span piece.
+      - The canonical encoding (decision 9 (a)) keeps it.
+    - **(d) The discrimination check failed for 1.0 %, so (a) is superseded (qa `qa-reviewer/edge-load-cer` @ 3dbd579).**
+      - **CER definition:** character Levenshtein edits summed over the 570 clips, unit cost, Unicode code points, spaces counted, no normalization, divided by 153,744 reference characters.
+      - **Results.** Our settings give 0.728 % (304 identical). Two wrong settings pass 1.0 %:
+        - log guard by clamp at 2^-24: 0.869 %;
+        - pre-emphasis 0.95: 0.863 %.
+      - Equivalent settings give 0.723–0.762 %. CPU and MPS give identical results.
+      - The user's answer, verbatim: "≤ 0.80 % + settings test (Recommended)". The option read: "Bound of 0.80 %: passes our settings and the equivalent ones, fails every wrong setting tested (margin 0.07 pt). Plus a new test that checks the front end directly: log guard added (not clamped) and pre-emphasis 0.97."
+      - **LOAD-E11 becomes:** corpus CER ≤ 0.80 % over all 570 clips, with every mismatch listed.
+      - **A new front-end test** pins the log guard as added (not clamped) and pre-emphasis 0.97.
+    - **(e) CUDA first.**
+      - The user's answer, verbatim: "Wait for the server". The option read: "Don't fix the bound until the CUDA error rate has been measured on the server. The edge work waits too."
+      - The 0.80 % bound is not put into the test until the CUDA CER (fp32, TF32 off) has been measured on the server and presented to the user. Until then LOAD-E11 keeps "≥ 565 of 570 identical" and fails.
+      - The edge work that depends on an accepted loader (calibration runs, decision 11) waits.
 4. **The offline install workaround is accepted.** Exact lock pins with `--no-deps`, including torch's runtime dependencies, all from the local cache; nothing was fetched.
 
 ## Open questions for the user (at the gate)

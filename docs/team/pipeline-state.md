@@ -101,7 +101,31 @@ QUALITY_CHECK: qa Phase B (short) → `qa-reviewer/phase-b-edge-core` @ e744f06
   - PIECE-E02: the test is too strict for the dummy-prefix `▁` (id 1880, range (0, 0)); fix proposed
   - both test fixes need the user's approval
 Merging per the user's instruction: a helper merges edge-core @ 67baa53 and the qa report @ e744f06
-After the merge, decisions for the user:
+Done 2026-12-10: edge-core merged on `claude-opus-5-5/masked-asr-alignment`
+  - merges 43b2ce7 and d52fc4f; docs commit 5c0cbf0
+  - suite 1233 / 62 / 0 / 80; nothing pushed
+User answers (2026-12-10), verbatim:
+  - loader check: "CER ≤ 1.0 % (Recommended)"
+  - test fixes: "Approve both (Recommended)"
+  - ▁ marker: "Yes, left context (Recommended)"
+  These are recorded as 0010 clarification 15.
+TEST_SPEC: qa Phase A update dispatched → `qa-reviewer/edge-load-cer`, from 5c0cbf0
+  - LOAD-E11 changes to CER ≤ 1.0 %, after checking that the wrong front-end settings fail it
+  - the PCE-02 and PIECE-E02 fixes
+Delivered: qa `qa-reviewer/edge-load-cer` @ 3dbd579 (tests 2ea9779, catalog 3dbd579)
+  - stopped at the discrimination check: clamp 2^-24 gives 0.869 % and pre-emphasis 0.95 gives 0.863 %, both pass 1.0 %, so LOAD-E11 is unchanged
+  - the PCE-02 and PIECE-E02 fixes applied, plus a PCE-01 dummy-prefix assertion
+  - counts: gate off 1224 / 61 / 0 / 90; gate on 1268 / 62 / 0 / 45
+User answers (2026-12-10), verbatim:
+  - bound: "≤ 0.80 % + settings test (Recommended)"
+  - CUDA: "Wait for the server"
+  - merge: "Merge now (Recommended)"
+  These are recorded as 0010 cl. 15 (d)–(e).
+Next:
+  - a merge helper merges `qa-reviewer/edge-load-cer` @ 3dbd579 and commits 0010 cl. 15 and this file
+  - the LOAD-E11 bound change waits for the CUDA CER from the server
+  - BLOCKED on the server: `nvidia-smi` and `uname -m` (0009 step 2), then the CUDA LOAD-E11 measurement
+Answered (were the decisions for the user after the merge):
   - the LOAD-E11 criterion
   - the two test fixes
   - the dummy prefix counts as left context
