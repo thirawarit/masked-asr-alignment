@@ -12,7 +12,14 @@ import torch
 import torch.nn.functional as F
 import torchaudio.functional as AF
 
-__all__ = ["force_align", "char_frame_ranges", "sentence_ctc_loss"]
+__all__ = ["TooFewFrames", "force_align", "char_frame_ranges", "sentence_ctc_loss", "ctc_greedy_ids"]
+
+
+class TooFewFrames(ValueError):
+    """The target needs more frames than the clip has (targets + repeats > T).
+
+    Such a candidate is skipped and logged, never forced (0010 decision 7).
+    """
 
 
 def _check(log_probs: torch.Tensor, target_ids: Sequence[int], blank: int) -> tuple[torch.Tensor, list[int]]:
@@ -28,7 +35,7 @@ def _check(log_probs: torch.Tensor, target_ids: Sequence[int], blank: int) -> tu
         raise ValueError(f"target id outside the vocabulary of size {v}")
     repeats = sum(1 for a, b in zip(ids, ids[1:]) if a == b)
     if len(ids) + repeats > t_len:
-        raise ValueError(f"target of {len(ids)} characters ({repeats} repeats) does not fit in {t_len} frames")
+        raise TooFewFrames(f"target of {len(ids)} labels ({repeats} repeats) does not fit in {t_len} frames")
     return log_probs.detach().to(device="cpu", dtype=torch.float32).contiguous(), ids
 
 
@@ -84,3 +91,20 @@ def sentence_ctc_loss(log_probs: torch.Tensor, target_ids: Sequence[int], blank:
         zero_infinity=False,
     )
     return float(loss.item())
+
+
+def ctc_greedy_ids(log_probs: torch.Tensor, blank: int) -> list[int]:
+    """Greedy CTC decode: the argmax label of each frame, repeats collapsed, blanks dropped.
+
+    A blank between two equal labels keeps both (0010 decision 6, the loader check).
+    """
+    if log_probs.ndim != 2:
+        raise ValueError(f"log_probs must be (T, V), got shape {tuple(log_probs.shape)}")
+    best = log_probs.detach().to("cpu").argmax(dim=-1).tolist()
+    out: list[int] = []
+    prev = None
+    for label in best:
+        if label != prev and label != blank:
+            out.append(int(label))
+        prev = label
+    return out
