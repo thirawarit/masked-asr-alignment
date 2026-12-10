@@ -136,8 +136,13 @@ def _checked_settings(run_dir: Path, run_summary: dict, run_manifest: dict) -> d
     """
     s_path, m_path = run_dir / SUMMARY_FILENAME, run_dir / MANIFEST_FILENAME
     problems = []
+    edge = run_summary.get("model") == metrics.EDGE
     for s_key, m_key in _SETTINGS.items():
         s_val, m_val = run_summary.get(s_key), run_manifest.get(m_key)
+        if edge and s_key == "eps_dec":  # edge has no decoder: eps_dec is null in both files
+            if s_val is not None or m_val is not None:
+                problems.append(f"an edge run must record eps_dec null, got {s_val!r} / {m_val!r}")
+            continue
         if s_val is None:
             problems.append(f"{s_path} records no {s_key!r}")
         if m_val is None:
@@ -164,7 +169,7 @@ def resummarize(run_dir: Path, manifest: Path, out: Path, *, overwrite: bool = F
     lacks a scored clip.
     """
     from masked_asr_alignment.data.manifest import read_manifest
-    from masked_asr_alignment.eval.run import _git_state
+    from masked_asr_alignment.eval.run import _git_state, main_split
 
     run_dir = Path(run_dir)
     manifest = Path(manifest)
@@ -185,6 +190,8 @@ def resummarize(run_dir: Path, manifest: Path, out: Path, *, overwrite: bool = F
     settings = _checked_settings(run_dir, run_summary, run_manifest)
     dataset = run_summary["dataset"]
     eps, eps_dec = settings["eps"], settings["eps_dec"]
+    if eps == "unset":  # a threshold not fixed yet; the run used 0
+        eps = 0.0
     n_resamples, seed = int(settings["n_resamples"]), int(settings["seed"])
 
     clips = read_manifest(manifest)
@@ -210,6 +217,8 @@ def resummarize(run_dir: Path, manifest: Path, out: Path, *, overwrite: bool = F
     if missing:
         raise ValueError(f"{len(missing)} scored clips are not in {manifest}, e.g. {missing[0]!r}")
 
+    # edge FLEURS: the main result is the test split (0010 decision 13 (a))
+    results, _ = main_split(results, clips, dataset, run_summary.get("model"))
     rule = grouping.grouping_key(dataset)
     summary = metrics.summarize(results, eps, eps_dec, n_resamples=n_resamples, seed=seed) if results else None
     group_ci = None

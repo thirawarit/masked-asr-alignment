@@ -61,6 +61,9 @@ __all__ = [
     "scorer_agreement",
     "per_char_flip_share",
     "decoder_mean_flip_share",
+    "per_piece_flip_share",
+    "MODEL_A",
+    "EDGE",
     "silver_accuracy",
     "prior_check",
     "summarize",
@@ -69,6 +72,8 @@ __all__ = [
     "group_cis",
 ]
 
+MODEL_A = "model_a"  # old runs (records without a `model` key)
+EDGE = "edge"  # typhoon-asr-edge, the project's model
 DIGIT = "digit"
 CARDINAL = "cardinal"
 TIE = "tie"
@@ -112,9 +117,16 @@ class SpanResult:
     dec_mean_ce_digit: float | None = None
     dec_mean_ce_cardinal: float | None = None
     bpe_cross: bool = False
+    model: str = MODEL_A
+    per_piece_digit: float | None = None
+    per_piece_cardinal: float | None = None
+    piece_cross: bool = False
 
     def __post_init__(self) -> None:
-        expected = DECODER if self.digit_leak else CTC
+        if self.model not in (MODEL_A, EDGE):
+            raise ValueError(f"{self.clip_id}/{self.span_id}: unknown model {self.model!r}")
+        # edge has only its CTC head (0010 decision 5); model A: decoder iff digit_leak (0002 change 1)
+        expected = CTC if self.model == EDGE else DECODER if self.digit_leak else CTC
         if self.scorer != expected:
             raise ValueError(
                 f"{self.clip_id}/{self.span_id}: scorer {self.scorer!r} but digit_leak={self.digit_leak} "
@@ -144,8 +156,8 @@ def decoder_delta(r: SpanResult) -> float:
 
 
 def span_winner(d: float, eps: float) -> str:
-    """"tie" if |d| < eps (strict), else "cardinal" for d > 0 and "digit" for d < 0."""
-    if abs(d) < eps:
+    """"tie" if |d| < eps (strict) or d == 0 (also with eps 0), else "cardinal" for d > 0, "digit" for d < 0."""
+    if abs(d) < eps or d == 0:
         return TIE
     return CARDINAL if d > 0 else DIGIT
 
@@ -182,7 +194,8 @@ def _sign_winner(d: float) -> str:
 
 
 def _left_out(r: SpanResult) -> bool:
-    return r.latin_adjacent or r.single_digit
+    # edge: digit_leak spans are excluded from the main figures (0010 decision 10)
+    return r.latin_adjacent or r.single_digit or (r.model == EDGE and r.digit_leak)
 
 
 def _kept(results: Iterable[SpanResult]) -> list[SpanResult]:
@@ -339,6 +352,24 @@ def per_char_flip_share(results: Sequence[SpanResult], eps: float) -> float | No
     return _rate(sum(a != b for a, b in rows), len(rows))
 
 
+def _piece_flip_rows(results: Iterable[SpanResult], eps: float) -> list[tuple[str, str]]:
+    out = []
+    for r in _kept(results):
+        if r.per_piece_digit is None or r.per_piece_cardinal is None:
+            continue
+        main = span_winner(delta(r), eps)
+        if main == TIE:
+            continue
+        out.append((main, _sign_winner(r.per_piece_cardinal - r.per_piece_digit)))
+    return out
+
+
+def per_piece_flip_share(results: Sequence[SpanResult], eps: float) -> float | None:
+    """Share of kept, non-tied edge spans whose per-piece winner (sign only) differs (0010 decision 12)."""
+    rows = _piece_flip_rows(results, eps)
+    return _rate(sum(a != b for a, b in rows), len(rows))
+
+
 def _decoder_flip_rows(results: Iterable[SpanResult], eps_dec: float) -> tuple[list[tuple[str, str]], int]:
     out = []
     n_bpe = 0
@@ -467,7 +498,19 @@ def _group_summary(
     labelled = [r for r in kept if r.label is not None]
     silver_n = sum(1 for r in labelled if winner(r, eps, eps_dec) != TIE)
 
+    edge = {}
+    if rows and rows[0].model == EDGE:  # 0010 decisions 9 (a), 10, 12
+        piece_rows = _piece_flip_rows(rows, eps)
+        edge = {
+            "n_piece_cross": sum(r.piece_cross for r in rows),
+            "piece_cross_share": _rate(sum(r.piece_cross for r in rows), len(rows)),
+            "digit_leak_share": _rate(sum(r.digit_leak for r in rows), len(rows)),
+            "per_piece_flip_share": _rate(sum(a != b for a, b in piece_rows), len(piece_rows)),
+            "n_per_piece_flip": len(piece_rows),
+        }
+
     return {
+        **edge,
         # counts
         "n_clips": len({r.clip_id for r in rows}),
         "n_spans": len(rows),
@@ -536,6 +579,9 @@ def _one_dataset(results: Sequence[SpanResult]) -> list[SpanResult]:
     datasets = sorted({r.dataset for r in rows})
     if len(datasets) != 1:
         raise ValueError(f"results mix datasets {datasets}; each dataset is summarized on its own (0001 §8)")
+    models = sorted({r.model for r in rows})
+    if len(models) != 1:
+        raise ValueError(f"results mix models {models}; model A and edge results are never pooled (0010)")
     return rows
 
 

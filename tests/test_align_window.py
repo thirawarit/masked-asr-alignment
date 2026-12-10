@@ -64,31 +64,19 @@ def test_common_window_is_symmetric():
     assert w.common_window((3, 8), (4, 9)) == w.common_window((4, 9), (3, 8))
 
 
-def test_frames_to_seconds_uses_20ms_frames():
-    # WIN-07
+def test_frames_to_seconds_uses_80ms_frames():
+    # WIN-07 (edge: 80 ms frames)
     s, e = win().frames_to_seconds((3, 8))
-    assert s == pytest.approx(0.06)
-    assert e == pytest.approx(0.16)
-
-
-@pytest.mark.parametrize(("dur", "frames"), [(1.0, 50), (10.0, 500), (30.0, 1500)])
-def test_n_clip_frames_integer_seconds(dur, frames):
-    # WIN-08
-    assert win().n_clip_frames(dur) == frames
-
-
-def test_n_clip_frames_never_exceeds_the_30s_window():
-    # WIN-09
-    w = win()
-    assert w.n_clip_frames(29.74) <= 1500
-    assert 100 <= w.n_clip_frames(2.01) <= 101
+    assert s == pytest.approx(0.24)
+    assert e == pytest.approx(0.64)
 
 
 def test_window_seconds_stay_inside_clip():
     # WIN-10: time interval of a W that ends at the clip end is inside the clip
     w = win()
     dur = 2.0
-    n = w.n_clip_frames(dur)
-    start, end = w.candidate_window([(0, 10), (12, 20), (30, 40)], 2, 3, n)
+    n = w.edge_n_frames(int(dur * 16000))
+    start, end = w.candidate_window([(0, 5), (6, 10), (15, 20)], 2, 3, n)
     s, e = w.frames_to_seconds((start, end))
-    assert 0.0 <= s < e <= dur + 1e-9
+    # edge's centered STFT gives n // 160 + 1 mel frames, so the last 80 ms frame can reach past the end
+    assert 0.0 <= s < e <= dur + 0.08 + 1e-9

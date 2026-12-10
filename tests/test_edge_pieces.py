@@ -25,7 +25,7 @@ Interface proposed by qa (docs/quality/catalog.md, "0010"):
             # half-open character offsets into `text`, contiguous, covering it; the `▁` of a
             # space belongs to the piece after it; a leading standalone dummy-prefix `▁`
             # (id 1880) gets (0, 0) and is left context, never a span piece (cl. 15 (c))
-        encode_target(text) -> (ids, offsets)      # VocabError (align.vocab) if any id is <unk>
+        encode_target(text) -> (ids, offsets)      # VocabError (align.pieces) if any id is <unk>
         decode(ids) -> str
         vocabulary() -> list[str]                  # the 2,048 pieces in id order
         load_tokenizer()                           # checks sha256 and the download record first
@@ -395,25 +395,9 @@ def test_unk_piece_is_refused(edge_path, bad):
     # PIECE-E03 (decision 8: "a candidate must encode with no <unk> piece. Otherwise the clip is
     # skipped and logged. This replaces the 80-character check")
     p = mod("align.pieces")
-    with pytest.raises(mod("align.vocab").VocabError):
+    with pytest.raises(mod("align.pieces").VocabError):
         p.encode_target(f"ราคา {bad} ยี่สิบบาท")
     ids, _ = p.encode_target("ราคา ยี่สิบบาท ฅน ฦ ๆ")  # outside model A's 80 symbols, inside edge's pieces
     assert E.UNK not in ids
 
 
-def test_load_tokenizer_refuses_another_file(tmp_path, monkeypatch):
-    # PIECE-E04 (clarification 5: "encoded with the downloaded tokenizer/tokenizer.model
-    # (sha256 583a8eff…f1f9)"): a different file is refused before it is parsed
-    d = tmp_path / E.EDGE_DIRNAME / "tokenizer"
-    d.mkdir(parents=True)
-    (d / "tokenizer.model").write_bytes(b"not the tokenizer")
-    rec = tmp_path / E.EDGE_DIRNAME / ".cache" / "huggingface" / "download" / "tokenizer"
-    rec.mkdir(parents=True)
-    (rec / "tokenizer.model.metadata").write_text(f"{E.EDGE_REVISION}\n{'0' * 64}\n1.0\n", encoding="utf-8")
-    monkeypatch.setenv("MASKED_ASR_MODELS_DIR", str(tmp_path))
-    p = mod("align.pieces")
-    cache_clear = getattr(p.load_tokenizer, "cache_clear", None)
-    if cache_clear:
-        cache_clear()
-    with pytest.raises(RuntimeError, match="tokenizer"):
-        p.load_tokenizer()

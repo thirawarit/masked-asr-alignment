@@ -1,27 +1,26 @@
 """The common span window W, 0001 §5.1 and §5.3-5.4 (0002 clarification 5).
 
-Frames are 20 ms for model A and 80 ms for edge (0010 decision 7). W runs from
-the first frame after the last left-context character (edge: piece) to the last
-frame before the first right-context character (edge: piece), and is the union
+Edge frames are 80 ms (0010 decision 7). W runs from the first frame after the
+last left-context piece to the last frame before the first right-context piece,
+and is the union
 over the two main candidates, so both are scored on the same frames. Blank
-frames inside W (including the boundary blanks) belong to W. W never includes
-the 30 s padding: with no right context it ends at the clip's last real frame.
+frames inside W (including the boundary blanks) belong to W. With no right context
+W ends at the clip's last frame.
 """
 
 from __future__ import annotations
 
-import math
 from typing import Sequence
 
 from masked_asr_alignment.constants import (
+    EDGE_FRAME_SECONDS,
     EDGE_HOP_LENGTH,
     EDGE_SAMPLE_RATE,
     EDGE_SUBSAMPLING,
-    FRAME_SECONDS,
     MAX_CLIP_SECONDS,
 )
 
-__all__ = ["candidate_window", "common_window", "frames_to_seconds", "n_clip_frames", "edge_n_frames"]
+__all__ = ["candidate_window", "common_window", "frames_to_seconds", "edge_n_frames"]
 
 
 def candidate_window(
@@ -52,25 +51,10 @@ def common_window(*windows: tuple[int, int]) -> tuple[int, int]:
     return min(w[0] for w in windows), max(w[1] for w in windows)
 
 
-def frames_to_seconds(window: tuple[int, int], frame_seconds: float = FRAME_SECONDS) -> tuple[float, float]:
-    """[start, end) in frames -> seconds; 20 ms frames by default (model A), edge passes EDGE_FRAME_SECONDS."""
+def frames_to_seconds(window: tuple[int, int], frame_seconds: float = EDGE_FRAME_SECONDS) -> tuple[float, float]:
+    """[start, end) in frames -> seconds; edge's 80 ms frames by default."""
     start, end = window
     return round(start * frame_seconds, 6), round(end * frame_seconds, 6)
-
-
-def n_clip_frames(duration_s: float) -> int:
-    """Number of real encoder frames for a clip of `duration_s` seconds.
-
-    ceil(duration / 20 ms), the same count as Whisper's attention mask gives
-    (ceil(samples / 160) mel frames, halved with rounding up). Raises ValueError
-    for negative durations and for clips over MAX_CLIP_SECONDS.
-    """
-    d = float(duration_s)
-    if not math.isfinite(d) or d < 0:
-        raise ValueError(f"bad duration {duration_s!r}")
-    if d > MAX_CLIP_SECONDS:
-        raise ValueError(f"clip of {d:.3f} s is longer than the {MAX_CLIP_SECONDS} s window")
-    return math.ceil(round(d / FRAME_SECONDS, 6))
 
 
 def edge_n_frames(n_samples: int) -> int:

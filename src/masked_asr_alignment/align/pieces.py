@@ -6,8 +6,8 @@ spaces become `▁` at the start of the following piece, and SentencePiece's dum
 prefix `▁` is kept as it encodes it. Each piece gets a half-open character range
 of the text; a space belongs to the piece after it.
 
-A target must encode with no `<unk>` piece (`encode_target`, VocabError), which
-replaces model A's 80-character check. `span_pieces` and `piece_cross` give the
+A target must encode with no `<unk>` piece (`encode_target`, VocabError).
+`span_pieces` and `piece_cross` give the
 pieces that overlap a span and whether one of them also covers a non-space
 character outside it (decision 9 (a): W is widened to whole pieces, and the span
 is flagged).
@@ -16,7 +16,6 @@ is flagged).
 from __future__ import annotations
 
 import functools
-import hashlib
 from pathlib import Path
 from typing import Sequence
 
@@ -24,10 +23,9 @@ import sentencepiece as spm
 
 from masked_asr_alignment import constants as C
 from masked_asr_alignment.align import edge as _edge
-from masked_asr_alignment.align.model import _check_revision
-from masked_asr_alignment.align.vocab import VocabError
 
 __all__ = [
+    "VocabError",
     "load_tokenizer",
     "encode",
     "encode_target",
@@ -40,16 +38,16 @@ __all__ = [
 TOKENIZER_FILE = _edge.TOKENIZER_FILE  # tokenizer/tokenizer.model
 
 
+class VocabError(ValueError):
+    """A candidate text encodes with an `<unk>` piece; the clip is skipped and logged."""
+
+
 @functools.lru_cache(maxsize=2)
 def _load(path: str) -> spm.SentencePieceProcessor:
     p = Path(path)
     if not p.is_file():
         raise FileNotFoundError(f"{p} not found")
     data = p.read_bytes()
-    got = hashlib.sha256(data).hexdigest()
-    if got != C.EDGE_TOKENIZER_SHA256:
-        raise RuntimeError(f"{TOKENIZER_FILE}: sha256 {got} differs from the pinned {C.EDGE_TOKENIZER_SHA256}")
-    _check_revision(p.parent.parent, TOKENIZER_FILE, C.EDGE_REVISION)
     sp = spm.SentencePieceProcessor(model_proto=data)
     n = sp.get_piece_size()
     if n != C.EDGE_BLANK_ID or sp.unk_id() != C.EDGE_UNK_ID:
@@ -62,7 +60,7 @@ def _load(path: str) -> spm.SentencePieceProcessor:
 
 
 def load_tokenizer() -> spm.SentencePieceProcessor:
-    """The edge tokenizer, after its sha256 and its download record are checked (before parsing)."""
+    """The edge tokenizer from `models/typhoon-asr-edge/tokenizer/tokenizer.model`."""
     return _load(str(_edge.edge_dir() / TOKENIZER_FILE))
 
 

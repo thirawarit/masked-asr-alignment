@@ -86,6 +86,9 @@ DS = "fleurs_th_th"
 CTC, DEC = "ctc", "decoder"
 
 
+EPS, EPS_DEC = 0.02, 0.5  # model A's fixed thresholds (0004 decision 2); old runs use them
+
+
 def var():
     return mod("eval.variants")
 
@@ -182,13 +185,13 @@ def test_a_cardinal_family_variant_is_compared_with_the_main_cardinal_only():
     c = _consts()
     recs = (span("c1", digit=V(ss=-0.5), cardinal=V(ss=-1.0), variants={"cardinal_jud": V(ss=-0.8)})
             + span("c2", digit=V(ss=-1.0), cardinal=V(ss=-0.5), variants={"cardinal_mong": V(ss=-0.7)}))
-    got = _by_reading(var().compare_variants(recs, c.EPS, c.EPS_DEC))
+    got = _by_reading(var().compare_variants(recs, EPS, EPS_DEC))
     jud, mong = got[("c1", "s0", "cardinal_jud")], got[("c2", "s0", "cardinal_mong")]
     assert (jud.main_reading, jud.outcome) == ("cardinal", "variant")
     assert jud.margin == pytest.approx(0.2)
     assert (mong.main_reading, mong.outcome) == ("cardinal", "main")
     assert mong.margin == pytest.approx(-0.2)
-    assert _flagged(recs, c.EPS, c.EPS_DEC) == set()  # neither beats both main readings
+    assert _flagged(recs, EPS, EPS_DEC) == set()  # neither beats both main readings
 
 
 @pytest.mark.parametrize("scorer", [CTC, DEC])
@@ -205,11 +208,11 @@ def test_digit_o_is_compared_with_the_main_digit(scorer):
         recs = span("p1", fmt="phone", scorer=DEC, digit=V(ce=30.0), cardinal=V(ce=20.0),
                     variants={"digit_o": V(ce=25.0)})
         want = 5.0
-    (comp,) = var().compare_variants(recs, c.EPS, c.EPS_DEC)
+    (comp,) = var().compare_variants(recs, EPS, EPS_DEC)
     assert (comp.reading, comp.main_reading, comp.scorer, comp.outcome) == ("digit_o", "digit", scorer, "variant")
     assert comp.margin == pytest.approx(want)
     assert comp.format == "phone" and comp.dataset == DS
-    assert _flagged(recs, c.EPS, c.EPS_DEC) == set()
+    assert _flagged(recs, EPS, EPS_DEC) == set()
 
 
 # ---- rule 1: the deciding scorer's measure and tie rule ----------------------------------------
@@ -226,13 +229,13 @@ def test_ctc_comparison_uses_the_span_score_and_eps():
         "cardinal_jud": V(ss=-0.61, **adverse_good),
         "cardinal_nueng": V(ss=-0.3, **adverse_bad),
     })
-    got = _by_reading(var().compare_variants(recs, c.EPS, c.EPS_DEC))
+    got = _by_reading(var().compare_variants(recs, EPS, EPS_DEC))
     want = {"cardinal_mong": ("tie", 0.01), "cardinal_jud": ("tie", -0.01), "cardinal_nueng": ("variant", 0.3)}
     for name, (outcome, margin) in want.items():
         comp = got[("c1", "s0", name)]
         assert (comp.scorer, comp.measure, comp.outcome) == (CTC, "span_score", outcome), name
         assert comp.margin == pytest.approx(margin), name
-    assert _flagged(recs, c.EPS, c.EPS_DEC) == {("c1", "s0")}  # cardinal_nueng: -0.3 > -0.6 + 0.02 and > -1.0
+    assert _flagged(recs, EPS, EPS_DEC) == {("c1", "s0")}  # cardinal_nueng: -0.3 > -0.6 + 0.02 and > -1.0
 
 
 def test_decoder_comparison_uses_the_summed_span_ce_and_eps_dec():
@@ -249,13 +252,13 @@ def test_decoder_comparison_uses_the_summed_span_ce_and_eps_dec():
                     "cardinal_jud": V(ss=-5.0, ce=2.0, sent=80.0, dec_mean_ce=9.0),
                     "cardinal_nueng": V(ss=0.0, ce=12.0, sent=1.0, dec_mean_ce=0.0),
                 })
-    got = _by_reading(var().compare_variants(recs, c.EPS, c.EPS_DEC))
+    got = _by_reading(var().compare_variants(recs, EPS, EPS_DEC))
     want = {"cardinal_mong": ("tie", -0.02), "cardinal_jud": ("variant", 8.98), "cardinal_nueng": ("main", -1.02)}
     for name, (outcome, margin) in want.items():
         comp = got[("t1", "s0", name)]
         assert (comp.scorer, comp.measure, comp.outcome) == (DEC, "dec_span_ce", outcome), name
         assert comp.margin == pytest.approx(margin), name
-    assert _flagged(recs, c.EPS, c.EPS_DEC) == {("t1", "s0")}  # 10.2 - 2.0 = 8.2 > 0.5
+    assert _flagged(recs, EPS, EPS_DEC) == {("t1", "s0")}  # 10.2 - 2.0 = 8.2 > 0.5
 
 
 @pytest.mark.parametrize(
@@ -279,7 +282,7 @@ def test_decoder_comparison_moves_to_the_sentence_ce_when_either_reading_crosses
     recs = span("t1", scorer=DEC, digit=V(ce=40.0, sent=60.0, cross=digit_cross),
                 cardinal=V(ce=10.0, sent=20.0, cross=cardinal_cross),
                 variants={"cardinal_mong": V(ce=2.0, sent=30.0, cross=variant_cross)})
-    (comp,) = var().compare_variants(recs, c.EPS, c.EPS_DEC)
+    (comp,) = var().compare_variants(recs, EPS, EPS_DEC)
     assert comp.measure == measure
     if measure == "dec_sentence_ce":
         assert (comp.outcome, comp.margin) == ("main", pytest.approx(-10.0))
@@ -308,7 +311,7 @@ def test_variant_best_ctc_needs_more_than_eps_over_the_better_main(eps, best_mai
     other = best_main - 0.5
     d, k = (best_main, other) if better == "digit" else (other, best_main)
     recs = span("c1", digit=V(ss=d), cardinal=V(ss=k), variants={"cardinal_jud": V(ss=variant)})
-    assert _flagged(recs, eps, c.EPS_DEC) == ({("c1", "s0")} if flagged else set())
+    assert _flagged(recs, eps, EPS_DEC) == ({("c1", "s0")} if flagged else set())
 
 
 @pytest.mark.parametrize("better", ["digit", "cardinal"])
@@ -322,10 +325,10 @@ def test_variant_best_decoder_needs_more_than_eps_dec_over_the_better_main(varia
     # CE 10.0 and the other 14.0. Flagged only when 10.0 - variant CE > ε_dec = 0.5
     # (10.0 - 9.5 == 0.5 exactly: not flagged)
     c = _consts()
-    assert c.EPS_DEC == 0.5
+    assert EPS_DEC == 0.5
     d, k = (10.0, 14.0) if better == "digit" else (14.0, 10.0)
     recs = span("t1", scorer=DEC, digit=V(ce=d), cardinal=V(ce=k), variants={"cardinal_mong": V(ce=variant_ce)})
-    assert _flagged(recs, c.EPS, c.EPS_DEC) == ({("t1", "s0")} if flagged else set())
+    assert _flagged(recs, EPS, EPS_DEC) == ({("t1", "s0")} if flagged else set())
 
 
 @pytest.mark.parametrize("scorer", [CTC, DEC])
@@ -342,8 +345,8 @@ def test_beating_one_main_reading_is_not_enough(scorer, beats):
     else:
         d, k = (5.0, 40.0) if beats == "paired-main-only" else (40.0, 5.0)
         recs = span("c1", scorer=DEC, digit=V(ce=d), cardinal=V(ce=k), variants={"cardinal_jud": V(ce=20.0)})
-    assert _flagged(recs, c.EPS, c.EPS_DEC) == set()
-    (comp,) = var().compare_variants(recs, c.EPS, c.EPS_DEC)
+    assert _flagged(recs, EPS, EPS_DEC) == set()
+    (comp,) = var().compare_variants(recs, EPS, EPS_DEC)
     assert comp.outcome == ("variant" if beats == "paired-main-only" else "main")
 
 
@@ -357,8 +360,8 @@ def test_one_variant_that_beats_both_is_enough_and_the_span_is_listed_once():
             + span("c1", sid="s1", scorer=DEC, digit=V(ce=12.0), cardinal=V(ce=10.0),
                    variants={"cardinal_mong": V(ce=11.0), "cardinal_jud": V(ce=30.0)})
             + span("c1", sid="s2", fmt="plain", digit=V(ss=-1.0), cardinal=V(ss=-0.5)))
-    assert _flagged(recs, c.EPS, c.EPS_DEC) == {("c1", "s0")}
-    rows = var().summarize_variant_best(recs, c.EPS, c.EPS_DEC)
+    assert _flagged(recs, EPS, EPS_DEC) == {("c1", "s0")}
+    rows = var().summarize_variant_best(recs, EPS, EPS_DEC)
     assert rows["overall"]["n_variant_best"] == 1
     assert _pairs(rows["overall"]["variant_best_spans"]) == {("c1", "s0")}
 
@@ -381,7 +384,7 @@ def test_variant_best_uses_the_sentence_ce_when_a_token_crosses(where, which):
     recs = span("t1", scorer=DEC, digit=V(ce=20.0, sent=40.0, cross=m_cross),
                 cardinal=V(ce=10.0, sent=30.0, cross=m_cross), variants={"cardinal_jud": v})
     want = set() if which == "span-ce-would-flag" else {("t1", "s0")}
-    assert _flagged(recs, c.EPS, c.EPS_DEC) == want
+    assert _flagged(recs, EPS, EPS_DEC) == want
 
 
 # ---- the flag changes no main figure ------------------------------------------------------------
@@ -410,13 +413,13 @@ def test_the_flag_changes_no_main_figure_or_ci():
 
     def figures(rs):
         res = io.span_results_from_records(rs)
-        return (metrics.summarize(res, c.EPS, c.EPS_DEC, n_resamples=50, seed=c.BOOTSTRAP_SEED),
-                metrics.group_cis(res, groups, c.EPS, c.EPS_DEC, n_resamples=50, seed=c.BOOTSTRAP_SEED))
+        return (metrics.summarize(res, EPS, EPS_DEC, n_resamples=50, seed=c.BOOTSTRAP_SEED),
+                metrics.group_cis(res, groups, EPS, EPS_DEC, n_resamples=50, seed=c.BOOTSTRAP_SEED))
 
     before = figures(recs)
     frozen = copy.deepcopy(recs)
-    flagged = _flagged(recs, c.EPS, c.EPS_DEC)
-    rows = var().summarize_variant_best(recs, c.EPS, c.EPS_DEC)
+    flagged = _flagged(recs, EPS, EPS_DEC)
+    rows = var().summarize_variant_best(recs, EPS, EPS_DEC)
     assert recs == frozen
     assert flagged == {("k1", "s0"), ("k3", "s0"), ("k5", "s0"), ("d1", "s0"), ("d3", "s0"), ("d5", "s0")}
     assert rows["overall"]["n_variant_best"] == 6
@@ -468,7 +471,7 @@ def test_counts_and_shares_per_format_and_overall_with_latin_adjacent_separate(r
     # counted separately; every flagged span is listed. Shares are over the main spans
     # (n_main) and over the latin_adjacent spans; None when there are none.
     c = _consts()
-    rows = var().summarize_variant_best(_toy_counts(), c.EPS, c.EPS_DEC)
+    rows = var().summarize_variant_best(_toy_counts(), EPS, EPS_DEC)
     assert set(rows) == set(TOY_COUNTS)
     n, k, share, spans, nl, kl, share_l, spans_l = TOY_COUNTS[row]
     r = rows[row]
@@ -483,7 +486,7 @@ def test_counts_and_shares_per_format_and_overall_with_latin_adjacent_separate(r
 def test_flagged_spans_include_latin_adjacent_ones():
     # VAR-15 (0005 §3.2: "The report lists every flagged span")
     c = _consts()
-    assert _flagged(_toy_counts(), c.EPS, c.EPS_DEC) == {("A", "s0"), ("C", "s0"), ("E", "s0")}
+    assert _flagged(_toy_counts(), EPS, EPS_DEC) == {("A", "s0"), ("C", "s0"), ("E", "s0")}
 
 
 def test_rows_and_denominators_match_the_main_summary():
@@ -492,8 +495,8 @@ def test_rows_and_denominators_match_the_main_summary():
     c = _consts()
     recs = _toy_counts()
     res = mod("eval.run_io").span_results_from_records(recs)
-    main = mod("eval.metrics").summarize(res, c.EPS, c.EPS_DEC, n_resamples=20, seed=c.BOOTSTRAP_SEED)
-    rows = var().summarize_variant_best(recs, c.EPS, c.EPS_DEC)
+    main = mod("eval.metrics").summarize(res, EPS, EPS_DEC, n_resamples=20, seed=c.BOOTSTRAP_SEED)
+    rows = var().summarize_variant_best(recs, EPS, EPS_DEC)
     assert list(rows) == list(main)
     for name, r in rows.items():
         assert r["n_main"] == main[name]["n_main"], name
@@ -503,10 +506,10 @@ def test_rows_and_denominators_match_the_main_summary():
 def test_no_ci_for_variant_comparisons():
     # VAR-19 (0005 §3.1: "No CIs for variant comparisons")
     c = _consts()
-    rows = var().summarize_variant_best(_toy_counts(), c.EPS, c.EPS_DEC)
+    rows = var().summarize_variant_best(_toy_counts(), EPS, EPS_DEC)
     for name, r in rows.items():
         assert not [k for k in r if "ci" in k.split("_")], name
-    comps = var().compare_variants(_toy_counts(), c.EPS, c.EPS_DEC)
+    comps = var().compare_variants(_toy_counts(), EPS, EPS_DEC)
     assert comps
     assert not [f.name for f in dataclasses.fields(comps[0]) if "ci" in f.name.split("_")]
 
@@ -520,9 +523,9 @@ def test_refuses_mixed_datasets_and_a_variant_without_its_main_pair():
               if r["reading"] != "cardinal"]
     for recs in (mixed, orphan):
         with pytest.raises(ValueError):
-            var().compare_variants(recs, c.EPS, c.EPS_DEC)
+            var().compare_variants(recs, EPS, EPS_DEC)
         with pytest.raises(ValueError):
-            var().summarize_variant_best(recs, c.EPS, c.EPS_DEC)
+            var().summarize_variant_best(recs, EPS, EPS_DEC)
 
 
 def test_public_names():
@@ -560,14 +563,14 @@ def test_only_the_other_main_crossing_moves_every_comparison_to_the_sentence_ce(
         recs = span("t1", scorer=DEC, digit=other, cardinal=paired, variants={family: v})
     else:
         recs = span("t1", fmt="phone", scorer=DEC, digit=paired, cardinal=other, variants={family: v})
-    (comp,) = var().compare_variants(recs, c.EPS, c.EPS_DEC)
+    (comp,) = var().compare_variants(recs, EPS, EPS_DEC)
     assert comp.measure == "dec_sentence_ce"
     if which == "span-ce-would-win":
         assert (comp.outcome, comp.margin) == ("main", pytest.approx(-5.0))
-        assert _flagged(recs, c.EPS, c.EPS_DEC) == set()
+        assert _flagged(recs, EPS, EPS_DEC) == set()
     else:
         assert (comp.outcome, comp.margin) == ("variant", pytest.approx(10.0))
-        assert _flagged(recs, c.EPS, c.EPS_DEC) == {("t1", "s0")}
+        assert _flagged(recs, EPS, EPS_DEC) == {("t1", "s0")}
 
 
 def test_a_ctc_decided_span_uses_the_span_score_whatever_crosses():
@@ -578,10 +581,10 @@ def test_a_ctc_decided_span_uses_the_span_score_whatever_crosses():
     c = _consts()
     recs = span("c1", digit=V(ss=-1.0, sent=30.0, cross=True), cardinal=V(ss=-0.6, sent=20.0),
                 variants={"cardinal_mong": V(ss=-0.3, ce=80.0, sent=90.0, cross=True)})
-    (comp,) = var().compare_variants(recs, c.EPS, c.EPS_DEC)
+    (comp,) = var().compare_variants(recs, EPS, EPS_DEC)
     assert (comp.scorer, comp.measure, comp.outcome) == (CTC, "span_score", "variant")
     assert comp.margin == pytest.approx(0.3)
-    assert _flagged(recs, c.EPS, c.EPS_DEC) == {("c1", "s0")}
+    assert _flagged(recs, EPS, EPS_DEC) == {("c1", "s0")}
 
 
 @pytest.mark.parametrize(
@@ -605,11 +608,11 @@ def test_a_margin_exactly_at_the_threshold_is_a_tie(scorer, eps, main, variant, 
     c = _consts()
     if scorer == CTC:
         recs = span("c1", digit=V(ss=main - 5.0), cardinal=V(ss=main), variants={"cardinal_jud": V(ss=variant)})
-        e, e_dec = eps, c.EPS_DEC
+        e, e_dec = eps, EPS_DEC
     else:
         recs = span("c1", scorer=DEC, digit=V(ce=main + 20.0), cardinal=V(ce=main),
                     variants={"cardinal_jud": V(ce=variant)})
-        e, e_dec = c.EPS, c.EPS_DEC
+        e, e_dec = EPS, EPS_DEC
     (comp,) = var().compare_variants(recs, e, e_dec)
     assert comp.outcome == outcome
     assert _flagged(recs, e, e_dec) == (set() if outcome == "tie" else {("c1", "s0")})
@@ -636,11 +639,11 @@ def test_a_margin_exactly_at_minus_the_threshold_is_a_tie(scorer, eps, main, var
     c = _consts()
     if scorer == CTC:
         recs = span("c1", digit=V(ss=main - 5.0), cardinal=V(ss=main), variants={"cardinal_jud": V(ss=variant)})
-        e, e_dec = eps, c.EPS_DEC
+        e, e_dec = eps, EPS_DEC
     else:
         recs = span("c1", scorer=DEC, digit=V(ce=main + 20.0), cardinal=V(ce=main),
                     variants={"cardinal_jud": V(ce=variant)})
-        e, e_dec = c.EPS, c.EPS_DEC
+        e, e_dec = EPS, EPS_DEC
     (comp,) = var().compare_variants(recs, e, e_dec)
     assert comp.margin == pytest.approx(margin)
     assert comp.outcome == outcome
@@ -665,16 +668,16 @@ def test_a_variant_without_a_decoder_score_is_skipped_and_counted_on_decoder_spa
                    variants={"cardinal_mong": V(ss=0.0, **nodec)})
             + span("c1", sid="s1", fmt="plain", digit=V(ss=-1.0), cardinal=V(ss=-0.5),
                    variants={"cardinal_nueng": V(ss=-0.2, **nodec)}))
-    comps = var().compare_variants(recs, c.EPS, c.EPS_DEC)
+    comps = var().compare_variants(recs, EPS, EPS_DEC)
     assert {(x.span_id, x.reading) for x in comps} == {("s0", "cardinal_jud"), ("s1", "cardinal_nueng")}
     s1 = next(x for x in comps if x.span_id == "s1")
     assert (s1.scorer, s1.measure, s1.outcome) == (CTC, "span_score", "variant")
-    assert _flagged(recs, c.EPS, c.EPS_DEC) == {("c1", "s0"), ("c1", "s1")}
-    rows = var().summarize_variant_best(recs, c.EPS, c.EPS_DEC)
+    assert _flagged(recs, EPS, EPS_DEC) == {("c1", "s0"), ("c1", "s1")}
+    rows = var().summarize_variant_best(recs, EPS, EPS_DEC)
     assert {k: r["n_variants_skipped_no_decoder"] for k, r in rows.items()} == {"time": 2, "plain": 0, "overall": 2}
     assert rows["overall"]["n_variant_best"] == 2
     # and a table with no such variant counts 0 in every row
-    toy = var().summarize_variant_best(_toy_counts(), c.EPS, c.EPS_DEC)
+    toy = var().summarize_variant_best(_toy_counts(), EPS, EPS_DEC)
     assert all(r["n_variants_skipped_no_decoder"] == 0 for r in toy.values())
 
 

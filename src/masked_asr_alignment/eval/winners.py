@@ -127,8 +127,13 @@ def _checked_eps(run_dir: Path, run_summary: dict, run_manifest: dict) -> tuple[
     """eps and eps_dec, after checking summary.json and run_manifest.json both record them, non-null and equal."""
     s_path, m_path = run_dir / SUMMARY_FILENAME, run_dir / MANIFEST_FILENAME
     problems = []
+    edge = run_summary.get("model") == metrics.EDGE
     for key in ("eps", "eps_dec"):
         s_val, m_val = run_summary.get(key), run_manifest.get(key)
+        if edge and key == "eps_dec":  # edge has no decoder: eps_dec is null in both files
+            if s_val is not None or m_val is not None:
+                problems.append(f"an edge run must record eps_dec null, got {s_val!r} / {m_val!r}")
+            continue
         if s_val is None:
             problems.append(f"{s_path} records no {key!r}")
         if m_val is None:
@@ -137,7 +142,8 @@ def _checked_eps(run_dir: Path, run_summary: dict, run_manifest: dict) -> tuple[
             problems.append(f"{key!r} is {s_val!r} in {s_path.name} but {m_val!r} in {m_path.name}")
     if problems:
         raise ValueError("cannot export winners: " + "; ".join(problems))
-    return run_summary["eps"], run_summary["eps_dec"]
+    eps = run_summary["eps"]
+    return (0.0 if eps == UNSET else eps), run_summary["eps_dec"]
 
 
 def _checked_manifest(run_dir: Path, manifest: Path, dataset: str, run_manifest: dict) -> list:
@@ -207,15 +213,20 @@ def _best_variants(records: Sequence[Mapping[str, Any]], eps: float, eps_dec: fl
     return out
 
 
-def _seconds(window: Sequence[int]) -> tuple[float, float]:
+UNSET = "unset"  # a threshold not fixed yet; the run used 0
+MODEL_A_FRAME_SECONDS = 0.02  # runs recorded before edge have no `frame_seconds`
+
+
+def _seconds(window: Sequence[int], frame_seconds: float) -> tuple[float, float]:
     """(span_start, span_duration) in seconds, 3 decimals, from W in frames [start, end) (decision 3a)."""
     from masked_asr_alignment.align.window import frames_to_seconds
 
-    start_s, end_s = frames_to_seconds((int(window[0]), int(window[1])))
+    start_s, end_s = frames_to_seconds((int(window[0]), int(window[1])), frame_seconds=frame_seconds)
     return round(start_s, 3), round(end_s - start_s, 3)
 
 
-def _scored_spans(records: Sequence[Mapping[str, Any]], eps: float, eps_dec: float) -> dict[tuple[str, str], dict]:
+def _scored_spans(records: Sequence[Mapping[str, Any]], eps: float, eps_dec: float,
+                  frame_seconds: float = MODEL_A_FRAME_SECONDS) -> dict[tuple[str, str], dict]:
     """(clip_id, span_id) -> the span object of a scored span (winner or tie), by 0007's rules."""
     mains = {(r["dataset"], r["clip_id"], r["span_id"], r["reading"]): r for r in records if r["main"]}
     best = _best_variants(records, eps, eps_dec)
@@ -235,7 +246,7 @@ def _scored_spans(records: Sequence[Mapping[str, Any]], eps: float, eps_dec: flo
             win = d if decided == metrics.DIGIT else c
             status, reading = WINNER, decided
             reading_text = win["text"][win["span_start"]:win["span_end"]]
-        start_s, dur_s = _seconds(d["window"])
+        start_s, dur_s = _seconds(d["window"], frame_seconds)
         v = best.get(key)
         out[(res.clip_id, res.span_id)] = {
             "span_id": res.span_id,
@@ -370,7 +381,8 @@ def _export(run_dir: Path, manifest: Path, out: Path, *, overwrite: bool = False
     clips = _checked_manifest(run_dir, manifest, dataset, run_manifest)
 
     records = read_score_records(run_dir / SCORES_FILENAME)
-    scored = _scored_spans(records, eps, eps_dec)
+    scored = _scored_spans(records, eps, eps_dec,
+                           float(run_summary.get("frame_seconds") or MODEL_A_FRAME_SECONDS))
     excl = _read_jsonl(run_dir / EXCLUSIONS_FILENAME)
     items: dict[tuple[str, str], list[dict]] = {}
     for x in excl:

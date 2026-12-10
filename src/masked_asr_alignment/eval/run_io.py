@@ -18,7 +18,7 @@ import json
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
-from masked_asr_alignment.eval.metrics import SpanResult
+from masked_asr_alignment.eval.metrics import MODEL_A, SpanResult
 
 __all__ = [
     "REQUIRED_RECORD_KEYS",
@@ -89,14 +89,19 @@ def sha256_file(path: Path, chunk: int = 1 << 20) -> str:
     return h.hexdigest()
 
 
+def _setting(v: Any) -> Any:
+    """A threshold as written: a float, None, or a marker string such as "unset"."""
+    return v if v is None or isinstance(v, str) else float(v)
+
+
 def write_run_manifest(
     run_dir: Path,
     *,
     git_commit: str,
-    model_revisions: Mapping[str, str],
-    eps: float,
-    eps_dec: float,
-    leak_threshold: float,
+    model_revisions: Mapping[str, str | None],
+    eps: float | str,
+    eps_dec: float | None,
+    leak_threshold: float | str,
     dropped_clip_ids: Sequence[str],
     data_manifests: Mapping[str, Path] | None = None,
     extra: Mapping[str, Any] | None = None,
@@ -114,9 +119,9 @@ def write_run_manifest(
     man: dict[str, Any] = {
         "git_commit": str(git_commit),
         "model_revisions": dict(model_revisions),
-        "eps": float(eps),
-        "eps_dec": float(eps_dec),
-        "leak_threshold": float(leak_threshold),
+        "eps": _setting(eps),
+        "eps_dec": _setting(eps_dec),
+        "leak_threshold": _setting(leak_threshold),
         "dropped_clip_ids": [str(c) for c in dropped_clip_ids],
         "data_manifests": hashed,
     }
@@ -202,6 +207,10 @@ def span_results_from_records(records: Iterable[Mapping[str, Any]]) -> list[Span
                 dec_mean_ce_digit=d["dec_mean_ce"],
                 dec_mean_ce_cardinal=c["dec_mean_ce"],
                 bpe_cross=bool(d["span_bpe_cross"]),
+                model=d.get("model", MODEL_A),
+                per_piece_digit=d.get("per_piece"),
+                per_piece_cardinal=c.get("per_piece"),
+                piece_cross=bool(d.get("span_piece_cross", False)),
             )
         )
     return out

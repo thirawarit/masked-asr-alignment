@@ -1,17 +1,11 @@
-"""CTC span score over the common window W and the digit-leak detector, 0001 §5.3-§7.
+"""CTC span score over the common window W and the digit-leak detector (0001 §5.3-§7; 0010).
 
-Each full candidate transcript is force-aligned on the clip's emissions. W is
-the union of the two main candidates' windows (`align.window`), so both are
-scored on the same frames; variants are scored on the main pair's W and never
-widen it (0002 clarification 5). Per candidate, the raw values of §6 are kept:
-the best-path log-prob summed over W, the frames, blank frames and span
-characters, and the full-sentence all-paths CTC loss.
-
-Edge (0010) scores pieces instead of characters (`score_span_edge`): W is the
-union, over the main pair, of the frames of every piece that overlaps the span's
-characters (decision 9 (a)), and a span piece that also covers a character
-outside the span is flagged `piece_cross`. The digit-leak detector reads the
-digit pieces (`digit_leak_pieces`, decision 10).
+Each full candidate transcript is encoded into edge's SentencePiece pieces and
+force-aligned on the clip's emissions. W is the union, over the main pair, of the
+frames of every piece that overlaps the span's characters (0010 decision 9 (a));
+both readings are scored on the same frames and variants never widen W. A span
+piece that also covers a character outside the span is flagged `piece_cross`.
+The digit-leak detector reads the digit pieces (`digit_leak_pieces`, decision 10).
 """
 
 from __future__ import annotations
@@ -23,16 +17,14 @@ import torch
 
 from masked_asr_alignment.align.ctc import TooFewFrames, char_frame_ranges, force_align, sentence_ctc_loss
 from masked_asr_alignment.align.pieces import piece_cross, span_pieces
-from masked_asr_alignment.align.vocab import encode_target
 from masked_asr_alignment.align.window import candidate_window, common_window
-from masked_asr_alignment.constants import EDGE_BLANK_ID, EDGE_DIGIT_PIECE_IDS, LEAK_THRESHOLD
+from masked_asr_alignment.constants import EDGE_BLANK_ID, EDGE_DIGIT_PIECE_IDS
 from masked_asr_alignment.numbers.candidates import Candidate
 
-__all__ = ["CandidateScore", "window_stats", "score_span", "digit_leak", "score_span_edge", "digit_leak_pieces"]
+__all__ = ["CandidateScore", "window_stats", "score_span_edge", "digit_leak_pieces"]
 
 DIGIT = "digit"
 CARDINAL = "cardinal"
-DIGIT_SYMBOLS = tuple("0123456789")
 
 
 @dataclass(frozen=True)
@@ -49,14 +41,6 @@ class CandidateScore:
     span_score: float  # sum_logprob / n_frames (main measure)
     per_char: float  # sum_logprob / n_chars (sensitivity check)
     sentence_loss: float  # full-transcript all-paths CTC loss (cross-check)
-    # Decoder fields (0002), filled by scoring.decoder_score.attach_decoder.
-    dec_span_ce: float | None = None
-    dec_n_tokens: int | None = None
-    dec_mean_ce: float | None = None
-    dec_sentence_ce: float | None = None
-    dec_prior_subtracted: float | None = None
-    bpe_cross: bool = False
-    # Edge fields (0010 decisions 9 (a), 12), filled by score_span_edge.
     n_pieces: int | None = None  # span pieces of this candidate (pieces overlapping its span characters)
     per_piece: float | None = None  # sum_logprob / n_pieces (sensitivity check)
     piece_cross: bool = False  # a span piece also covers a non-space character outside the span
@@ -99,73 +83,6 @@ def _main_pair(candidates: Sequence[Candidate]) -> tuple[int, int]:
             f"{[candidates[i].reading for i in mains]}"
         )
     return digits[0], cardinals[0]
-
-
-def score_span(
-    log_probs: torch.Tensor, candidates: Sequence[Candidate], symbols: Sequence[str], blank: int = 0
-) -> list[CandidateScore]:
-    """Score every candidate of one span on the main pair's common window W.
-
-    `log_probs` are the clip's (T_clip, V) emissions, computed once and shared by
-    all candidates. Returns the scores in the order of `candidates`. Raises
-    ValueError unless there is exactly one main "digit" and one main "cardinal";
-    raises VocabError for an out-of-vocabulary target, before anything is aligned.
-    """
-    i_digit, i_cardinal = _main_pair(candidates)
-    for c in candidates:
-        if not 0 <= c.span_start < c.span_end <= len(c.text):
-            raise ValueError(f"{c.reading}: bad span [{c.span_start}, {c.span_end}) in a text of {len(c.text)}")
-    targets = [encode_target(c.text, symbols) for c in candidates]  # VocabError before aligning
-    lp = _cpu(log_probs)
-    t_len = lp.shape[0]
-    aligned = []
-    for c, ids in zip(candidates, targets):
-        path = force_align(lp, ids, blank=blank)
-        ranges = char_frame_ranges(path, len(ids), blank=blank)
-        own = candidate_window(ranges, c.span_start, c.span_end, t_len)
-        aligned.append((path, own, sentence_ctc_loss(lp, ids, blank=blank)))
-    w = common_window(aligned[i_digit][1], aligned[i_cardinal][1])
-    out = []
-    for c, (path, _own, sent) in zip(candidates, aligned):
-        total, n_frames, n_blank = window_stats(lp, path, w, blank=blank)
-        n_chars = c.span_end - c.span_start
-        out.append(
-            CandidateScore(
-                reading=c.reading,
-                main=c.main,
-                window=w,
-                sum_logprob=total,
-                n_frames=n_frames,
-                n_blank=n_blank,
-                n_chars=n_chars,
-                span_score=total / n_frames,
-                per_char=total / n_chars,
-                sentence_loss=sent,
-            )
-        )
-    return out
-
-
-def digit_leak(
-    log_probs: torch.Tensor,
-    window: tuple[int, int],
-    symbols: Sequence[str],
-    threshold: float = LEAK_THRESHOLD,
-) -> tuple[float, bool]:
-    """(max posterior of any digit symbol over the frames of W, flagged).
-
-    Uses the unconstrained emissions; digits are found by symbol ("0"-"9"), not
-    by index. Flagged if the maximum is above `threshold` (0001 §7).
-    """
-    lp = _cpu(log_probs)
-    start, end = int(window[0]), int(window[1])
-    if not 0 <= start < end <= lp.shape[0]:
-        raise ValueError(f"window ({start}, {end}) is empty or outside the {lp.shape[0]} frames")
-    digit_ids = [i for i, s in enumerate(symbols) if s in DIGIT_SYMBOLS]
-    if not digit_ids:
-        return 0.0, False
-    p = float(lp[start:end][:, digit_ids].exp().max().item())
-    return p, p > threshold
 
 
 Encoding = tuple[Sequence[int], Sequence[tuple[int, int]]]  # (piece ids, character offsets), from align.pieces

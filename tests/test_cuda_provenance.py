@@ -3,7 +3,7 @@
 No GPU is needed: the CUDA build and the GPU are faked (`torch.version.cuda`,
 `torch.cuda.is_available`, `torch.cuda.device_count`, `torch.cuda.current_device`,
 `torch.cuda.get_device_name`), and the run uses the fake model of
-`tests/test_eval_run.py`.
+`tests/_edge_helpers.py` (EdgeFake).
 
 Proposed interface (qa, Phase A of 0009):
     masked_asr_alignment.align.model.torch_provenance(dev: str) -> dict
@@ -32,7 +32,8 @@ import pytest
 import torch
 
 from _helpers import mod
-from test_eval_run import FLEURS, Fake
+from _edge_helpers import EdgeFake
+from test_edge_run import FLEURS
 
 KEYS = {"torch_version", "cuda_version", "gpu_name", "tf32"}
 GPUS = {0: "NVIDIA H100 80GB HBM3", 1: "NVIDIA H100 PCIe"}
@@ -117,20 +118,20 @@ def test_prov04_tf32_is_read_when_called_and_json_ready(tf32_mixed):
 
 
 # ---- the run manifest ----------------------------------------------------------------------
-class _DevFake(Fake):
-    """The fake model of test_eval_run.py, on a chosen device."""
+class _DevFake(EdgeFake):
+    """The fake edge model, on a chosen device."""
 
     dev = "cpu"
 
-    def load_model_a(self):
-        m = super().load_model_a()
+    def load_edge(self):
+        m = super().load_edge()
         m.device = self.dev
         return m
 
 
 def _run_manifest(tmp_path, monkeypatch, dev: str) -> dict:
+    _DevFake.dev = dev
     fake = _DevFake(tmp_path, monkeypatch)
-    fake.dev = dev
     man = fake.manifest("fleurs_th_th", "fleurs_th_th", FLEURS)
     out = fake.run(man, "out")
     return json.loads(out.files["manifest"].read_text(encoding="utf-8"))
