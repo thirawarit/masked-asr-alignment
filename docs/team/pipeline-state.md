@@ -1,3 +1,85 @@
+## Pipeline State — v58 (2026-12-10)
+The user, verbatim: "check --extra cuda shortly. please do qa only necessary."
+  - lead check: pyproject.toml has no `cuda` extra; it is blocked on 0009 Q1 (the server facts)
+  - the user's answer, verbatim: "Just confirm status"
+Dispatched: qa short status check, read-only, with no report file and no commit: PKG-01..11 and CDOC-01 only, plus what `uv sync --frozen --extra cuda` does
+Done: qa status check (base main 58cf473; read-only, nothing committed)
+  - no `cuda` extra in pyproject or uv.lock; `uv sync --frozen --extra cuda --dry-run` exits 2 ("Extra `cuda` is not defined")
+  - PKG + CDOC-01: 14 failed / 5 passed / 0 skipped; every failure is the missing extra or the README line; guards PKG-06 ×2, PKG-09 ×2 and PKG-11[default] pass
+  - no surprises; matches the catalog's pre-build state
+The user, verbatim: "prepare --extra cuda now." Then, on the CUDA-version question: "x86_64 NVML library version: 580.196 (H100)"
+  - recorded as 0009 Clarification 8 (Q1 partly answered). Lead rule: the newest PyTorch CUDA index ≤ the driver's maximum (580 → 13.0 [ASSUMPTION], devops confirms) with torch 2.15.0 and torchaudio 2.11.1 x86_64 wheels
+  - still unknown: GPU count; not needed for step 2
+Dispatched (BUILD, 0009 step 2): devops `devops-builder/cuda-extra` from the tip of `claude-opus-5-5/masked-asr-alignment`
+  - definition of done: PKG-01..11 and CDOC-01
+  - no CUDA image; no full CUDA wheel download
+Next: a short qa Phase B (PKG, CDOC-01, lock diff, no outcome change elsewhere), then GATE_MERGE
+The user (2026-12-10), verbatim: "short qa then merge when it's done"
+  - plan: when devops delivers, run a short qa Phase B
+  - if it passes with no NEW blocking problem, a helper merges the devops and qa branches with --no-ff into `claude-opus-5-5/masked-asr-alignment` and commits 0009 Clarification 8 and this file; no push
+  - if devops stops (no matching torch build) or qa blocks, go back to the user
+The user (2026-12-10), verbatim: "make pr after merge"
+  - after the merge, a helper pushes `claude-opus-5-5/masked-asr-alignment` with no force
+  - if PR #5 is still open, the push updates it, and the helper adds a comment summarising the cuda extra
+  - if PR #5 is merged or closed, it opens a new PR into main, assigned to thirawarit
+STOPPED: devops `devops-builder/cuda-extra` (Clarification 5); no commits, branch at 868d079
+  - the R580 maximum is CUDA 13.0 (NVIDIA release notes, Table 2), so the [ASSUMPTION] holds
+  - no index ≤ cu130 has torch 2.15.0 / torchaudio 2.11.1; cu130's newest are 2.14.1 / 2.11.0
+  - only cu132 and cu134 have them
+  - options for the user:
+    - A: cu132 through CUDA 13.x minor-version compatibility on driver 580
+    - B: upgrade the server driver to R595 or later
+    - C: an older torch everywhere (not recommended; needs a new decision)
+  - the qa, merge and PR plan is paused until the user decides
+The user, verbatim: "cu132 via compat (Recommended)". Recorded as 0009 Clarification 9
+Sent: devops continues on `devops-builder/cuda-extra` with cu132
+  - only metadata may be downloaded; it stops if uv needs full wheels
+  - no sm_90 pre-check
+  - then the plan resumes: short qa → merge → PR
+The user, verbatim: "You can not test cuda in here. I'll do it when I pull on my server."
+  - the Mac checks are static only (PKG, CDOC-01, lock diff); no CUDA run here
+  - the user runs the decision 9 smoke check on the server after pulling, and pastes the result back
+STOPPED again: devops (decision 1's [ASSUMPTION] fails); no commits, branch at 868d079, worktree gone
+  - uv 0.7.8 can't express "Linux CPU by default, `--extra cuda` → cu132" in one lock
+  - the only layout that locks needs `--no-group cpu` and moves the Mac torch source
+  - cu132 metadata resolves fine (127 packages, metadata only); it pulls nvidia-* 13.x up to 13.5 (covered by minor-version compatibility)
+  - options for the user:
+    - A: a second flag, `--no-group cpu` (not recommended)
+    - B: a separate CUDA lock in a sub-project (devops recommends)
+    - C: a newer uv
+    - D: an unlocked `uv pip install` on the server
+  - the qa, merge and PR plan stays paused
+The user, verbatim: "Separate CUDA lock (Recommended)". Recorded as 0009 Clarification 10 (the `cuda/` sub-project; `uv sync --frozen --project cuda`; the root files byte-identical)
+Dispatched in parallel from the tip of `claude-opus-5-5/masked-asr-alignment`:
+  - qa Phase A update `qa-reviewer/cuda-lock-tests`: PKG-01..11 and CDOC-01 rewritten for the sub-project
+  - devops `devops-builder/cuda-lock`: the sub-project, its lock, the README commands
+Delivered: devops `devops-builder/cuda-lock` @ 4a4f75c (7efb2bd cuda/, 4a4f75c README and docker.md)
+  - the root pyproject and uv.lock are byte-identical (sha256 checked)
+  - the root's cpu source leaked into the sub-project resolve; fixed with override-dependencies
+  - cuda/uv.lock: 95 packages, seeded from the root lock (shared versions equal); torch 2.15.0+cu132, torchaudio 2.11.1+cu132; metadata only
+  - suite 1223 / 62 / 90: +1 failure, CDOC-02 (the old command text)
+  - server download about 2.76 GB plus torch
+  - check before the merge: the harness reports the worktree branch as `worktree-agent-a7c62cc46d0b6b2f7`; the merge helper confirms which branch points at 4a4f75c
+Lead decisions: 0009 Clarification 11 (adopt the leak fix; CDOC-02 to the `--project cuda` form; stale `--extra cuda` test text; a lock drift guard). Sent to qa as additions
+Delivered: qa `qa-reviewer/cuda-lock-tests` @ bf9160c (4aaf629 PKG/CDOC/conftest/smoke docstring, 8690a9a CDK-03/06 and DOCK-10, bf9160c catalog)
+  - new PKG-12 (the drift guard)
+  - on the base, 9 intended failures; all pass against a scratch copy of devops 4a4f75c
+  - 12 mutants caught
+Lead decisions: 0009 Clarification 12 (PKG-07 keeps the source entry; the .dockerignore note for decision 7; PKG-12 is enough)
+QUALITY_CHECK: short qa Phase B `qa-reviewer/phase-b-cuda-lock` (scratch merge, full suite, root files byte-identical, both locks checked)
+Done: qa Phase B PASS, no new blocking issue (`qa-reviewer/phase-b-cuda-lock` @ 0a5c180, on top of bf9160c; report docs/quality/reports/2026-12-10-devops-builder-cuda-lock.md)
+  - scratch merge 1237 / 47 / 90 (1374 items); the 47 are the known 0010 edge items; no pass→fail
+  - the root pyproject.toml and uv.lock are byte-identical; both locks pass the offline check
+  - `devops-builder/cuda-lock` is the only ref at 4a4f75c
+  - note: the README test totals are stale (Clarification 7, devops, later)
+Merging per the user's instructions ("short qa then merge when it's done", "make pr after merge"): a helper commits the docs, merges `devops-builder/cuda-lock` @ 4a4f75c and `qa-reviewer/phase-b-cuda-lock` @ 0a5c180 with --no-ff, runs the suite, then pushes and makes or updates the PR
+Next:
+  1. short qa Phase B of `devops-builder/cuda-lock` against the new tests
+  2. if it passes, merge the three branches (qa tests, devops, qa report) and commit 0009 cl. 8–10 and this file
+  3. push and the PR
+  4. the user runs the smoke check on the server
+Uncommitted (this file and 0009 Clarification 8)
+
 ## Pipeline State — v56 (2026-12-09)
 Done:
   - README merges c2ab24e and ed82f07; docs commit b20893e
@@ -128,6 +210,8 @@ Next:
 Done 2026-12-10: `qa-reviewer/edge-load-cer` merged (eecd3d7); docs commit 72f835b
   - suite 1234 / 61 / 0 / 80; nothing pushed
 User (2026-12-10), verbatim: "make pr". A helper pushes `claude-opus-5-5/masked-asr-alignment` and opens a PR to main (or updates the open one).
+Done: PR #5 opened, https://github.com/thirawarit/masked-asr-alignment/pull/5
+  - pushed 6bced37..868d079 (docs commit 868d079); not merged
 Waiting for the user:
   - (1) `nvidia-smi` and `uname -m` from the server
   - (2) whether to start, during the wait, the settings test (qa) and the edge run driver as code only (evaluation-analyst)
