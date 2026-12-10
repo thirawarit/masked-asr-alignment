@@ -232,6 +232,9 @@ def test_model_a_reports_name_only_model_a_runs(data_path):
         pytest.skip(f"{root} not present")
     a_reports = run_reports(REPORTS_DIR)
     assert a_reports
+    named = {rid for p in a_reports for rid, _ in provenance_runs(p.read_text(encoding="utf-8"))}
+    if not all((root / rid).is_dir() for rid in named):
+        pytest.skip(f"the recorded model A runs are not under {root} (history, not in a fresh setup)")
     for p in a_reports:
         for rid, _ in provenance_runs(p.read_text(encoding="utf-8")):
             man = json.loads((root / rid / "run_manifest.json").read_text(encoding="utf-8"))

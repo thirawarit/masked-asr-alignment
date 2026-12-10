@@ -305,6 +305,10 @@ def _runs_root(data_path: Path) -> Path:
     root = data_path / "runs"
     if not root.is_dir():
         pytest.skip(f"{root} not present")
+    # the reports are history: their runs exist only on the machine that made them, not in a fresh setup
+    named = {rid for p in REPORTS for rid, _ in provenance_runs(_read(p))}
+    if not all((root / rid).is_dir() for rid in named):
+        pytest.skip(f"the recorded runs the reports name are not under {root}")
     return root
 
 

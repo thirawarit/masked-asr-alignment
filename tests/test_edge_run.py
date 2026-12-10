@@ -348,11 +348,13 @@ def test_records_without_a_model_are_model_a(tmp_path):
 
 @pytest.mark.data
 def test_recorded_model_a_runs_stay_readable(data_path):
-    # ERUN-18 (decision 1): every recorded run under data/runs/ still reads back, as model A
-    runs = sorted(p for p in (data_path / "runs").glob("*/scores.jsonl")) if (data_path / "runs").is_dir() else []
-    if not runs:
-        pytest.skip("no recorded runs under data/runs/")
+    # ERUN-18 (decision 1): every recorded model A run under data/runs/ (records without a
+    # `model` key) still reads back, as model A; edge runs made on this machine are left out
     io = mod("eval.run_io")
+    found = sorted(p for p in (data_path / "runs").glob("*/scores.jsonl")) if (data_path / "runs").is_dir() else []
+    runs = [p for p in found if all("model" not in r for r in io.read_score_records(p))]
+    if not runs:
+        pytest.skip("no recorded model A runs under data/runs/")
     for p in runs:
         res = io.span_results_from_records(io.read_score_records(p))
         assert res and all(r.model == "model_a" for r in res), p.parent.name
