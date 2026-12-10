@@ -93,7 +93,8 @@ def model_device_skip_reason() -> str | None:
         if not torch.cuda.is_available():
             return (f"{DEVICE_ENV}={want} requested, but CUDA is not available here "
                     f"(torch {torch.__version__}, torch.version.cuda={torch.version.cuda}; "
-                    f"on an NVIDIA machine install with `uv sync --frozen --extra cuda`)")
+                    f"on an NVIDIA machine install with `uv sync --frozen --project cuda` and run with "
+                    f"`uv run --frozen --project cuda …`)")
         n, idx = torch.cuda.device_count(), int(m.group(1) or 0)
         if idx >= n:
             return f"{DEVICE_ENV}={want} requested, but this machine has {n} CUDA device(s)"

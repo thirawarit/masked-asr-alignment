@@ -3,10 +3,11 @@
 Only commands inside fenced code blocks count (prose mentions do not), with
 backslash continuation lines joined.
 
-CDOC-01        README: `uv sync --frozen --extra cuda` (devops-builder, step 2).
+CDOC-01        README: `uv sync --frozen --project cuda`, and no fenced `--extra cuda`
+               left (0009 Clarification 10; devops-builder, step 2).
 CDOC-02, 03    README: the smoke check `MASKED_ASR_DEVICE=cuda MASKED_ASR_RUN_MODEL=1
-               uv run --frozen pytest -m model`, and no "no CUDA support" claim left
-               (alignment-engineer, step 3, when the device switch exists).
+               uv run --frozen --project cuda pytest -m model -rs` (Clarifications 10,
+               11), and no "no CUDA support" claim left.
 CDOC-04, 05    docs/build/docker.md: the two smoke checks in the CUDA container with
                `docker run --gpus all` (devops-builder, step 5; skip while there is no
                CUDA Docker target, like CDK-01 … 12).
@@ -56,17 +57,35 @@ needs_cuda_docs = pytest.mark.skipif(
 )
 
 
+def _uv_cuda(cmd: str, verb: str) -> str | None:
+    """The flags after `uv <verb>` if they hold `--frozen` and `--project cuda` (or `--project=cuda`), else None."""
+    m = re.search(rf"\buv\s+{verb}\b(.*)$", cmd)
+    if m is None:
+        return None
+    flags = m.group(1)
+    ok = re.search(r"(^|\s)--frozen(\s|$)", flags) and re.search(r"(^|\s)--project(\s+|=)cuda/?(\s|$)", flags)
+    return flags if ok else None
+
+
 @needs_readme
 def test_cdoc01_readme_has_the_cuda_install():
-    # CDOC-01 (dec. 1a, 9 step 1)
-    assert _has(README, "uv sync --frozen --extra cuda"), "README: no fenced `uv sync --frozen --extra cuda`"
+    # CDOC-01 (dec. 1a and 9 step 1, as amended by Cl. 10): the install is `uv sync --frozen --project cuda`;
+    # `--extra cuda` is gone from every fenced command ("replacing `--extra cuda` everywhere")
+    cmds = _commands(README)
+    assert any(_uv_cuda(c, "sync") is not None for c in cmds), "README: no fenced `uv sync --frozen --project cuda`"
+    stale = [c for c in cmds if re.search(r"--extra(\s+|=)cuda\b", c)]
+    assert not stale, f"README still has `--extra cuda`: {stale}"
 
 
 @needs_readme
 def test_cdoc02_readme_has_the_smoke_check():
-    # CDOC-02 (dec. 9 step 2): the `model` tests on CUDA
-    assert _has(README, "MASKED_ASR_DEVICE=cuda", "MASKED_ASR_RUN_MODEL=1", "uv run --frozen pytest -m model"), \
-        "README: no fenced `MASKED_ASR_DEVICE=cuda MASKED_ASR_RUN_MODEL=1 uv run --frozen pytest -m model`"
+    # CDOC-02 (dec. 9 step 2, as amended by Cl. 10): the `model` tests on CUDA run in the cuda/ environment
+    # (Cl. 11 item 2: exactly the `--project cuda` form, with `-rs` so a skip shows (Cl. 1))
+    ok = [c for c in _commands(README) if "MASKED_ASR_DEVICE=cuda" in c and "MASKED_ASR_RUN_MODEL=1" in c
+          and re.search(r"(^|\s)pytest\s+(\S+\s+)*?-m\s+model(\s|$)", _uv_cuda(c, "run") or "")
+          and re.search(r"(^|\s)-rs(\s|$)", c)]
+    assert ok, ("README: no fenced `MASKED_ASR_DEVICE=cuda MASKED_ASR_RUN_MODEL=1 "
+                "uv run --frozen --project cuda pytest -m model -rs`")
 
 
 @needs_readme
